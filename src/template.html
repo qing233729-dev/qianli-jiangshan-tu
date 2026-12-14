@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>千里江山图 · 青绿山水数字长卷</title>
+  <!-- INJECT_CSS -->
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div id="loader">
+    <div class="loader-seal">千里<br />江山</div>
+    <div class="loader-title">千里江山图</div>
+    <div id="loader-sub" class="loader-sub">研墨调青绿…</div>
+    <div class="loader-bar"><div id="loader-fill" class="loader-fill"></div></div>
+  </div>
+
+  <div class="title-plaque ui-chrome">
+    <div class="plaque-seal">青绿<br />数绘</div>
+    <div class="plaque-text">
+      <h1>千里江山图</h1>
+      <p>北宋 · 王希孟意象选段 · 长桥水亭与主峰叠翠</p>
+    </div>
+  </div>
+
+  <div class="top-actions ui-chrome">
+    <button id="btn-auto" class="pill-btn" title="自动从右至左徐徐展卷 (空格)">自动展卷</button>
+    <button id="btn-living" class="pill-btn active" title="切换云雾/飞瀑/渔舟微动">入画微动</button>
+    <button id="btn-light" class="pill-btn" title="切换展陈光效">博物暖光</button>
+    <button id="btn-export" class="pill-btn" title="导出 4400×1280 高清长卷 PNG">导出长卷</button>
+    <button id="btn-hide-ui" class="pill-btn" title="隐藏界面纯享赏画 (H)">纯享赏画</button>
+  </div>
+
+  <button id="show-ui-btn" class="pill-btn" title="恢复工具栏 (H)">显示工具栏</button>
+
+  <div id="caption-card" class="caption-card ui-chrome">
+    三 · 长桥水亭 — 全卷最具代表性的长桥跨水名场面：木桩桥墩绵延江湾，桥心起十字重檐水亭，游人往来，远山浮于烟波。
+  </div>
+
+  <div class="bottom-dock ui-chrome">
+    <div class="dock-row">
+      <div class="chip-group" id="chapter-group">
+        <span class="group-label">名胜导览</span>
+      </div>
+      <div id="zoom-indicator" class="zoom-indicator">100%</div>
+    </div>
+    <div class="dock-row">
+      <div class="chip-group" id="stage-group">
+        <span class="group-label">五遍设色</span>
+      </div>
+    </div>
+    <div class="minimap-wrap" id="minimap-wrap" title="点击或拖动定位长卷视野">
+      <canvas id="minimap"></canvas>
+      <div id="minimap-viewport"></div>
+    </div>
+  </div>
+
+  <!-- INJECT_JS -->
+</body>
+</html>

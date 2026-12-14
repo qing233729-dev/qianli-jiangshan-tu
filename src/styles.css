@@ -1,0 +1,387 @@
+:root {
+  --bg-deep: #151310;
+  --panel-bg: rgba(24, 21, 17, 0.78);
+  --panel-border: rgba(206, 178, 125, 0.28);
+  --gold: #d8be89;
+  --gold-bright: #eedab0;
+  --text-main: #efe6d2;
+  --text-muted: rgba(239, 230, 210, 0.68);
+  --jade: #3c7c66;
+  --azurite: #235870;
+  --seal: #a83327;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #231e17 0%, #13110e 100%);
+  color: var(--text-main);
+  font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+#stage.dragging {
+  cursor: grabbing;
+}
+
+/* Loading Veil */
+#loader {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: radial-gradient(circle at 50% 48%, #2a2319 0%, #14110d 100%);
+  transition: opacity 0.65s ease, visibility 0.65s ease;
+}
+
+#loader.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loader-seal {
+  width: 58px;
+  height: 58px;
+  border: 2px solid var(--seal);
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  color: var(--seal);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  line-height: 1.1;
+  background: rgba(168, 51, 39, 0.08);
+  box-shadow: 0 0 28px rgba(168, 51, 39, 0.22);
+}
+
+.loader-title {
+  font-size: 28px;
+  letter-spacing: 0.35em;
+  padding-left: 0.35em;
+  color: var(--gold-bright);
+  font-weight: 500;
+}
+
+.loader-sub {
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
+}
+
+.loader-bar {
+  width: 240px;
+  height: 2px;
+  background: rgba(216, 190, 137, 0.18);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.loader-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--jade), var(--gold), var(--azurite));
+  transition: width 0.25s ease;
+}
+
+/* Museum UI Overlay */
+.ui-chrome {
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+body.ui-hidden .ui-chrome {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+/* Top-left Calligraphy Title Plaque */
+.title-plaque {
+  position: fixed;
+  top: 20px;
+  left: 22px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 12px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36);
+}
+
+.plaque-seal {
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  background: var(--seal);
+  color: #f3e6cc;
+  font-size: 11px;
+  line-height: 1.15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.plaque-text h1 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: var(--gold-bright);
+  line-height: 1.25;
+}
+
+.plaque-text p {
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Top-right Action Pills */
+.top-actions {
+  position: fixed;
+  top: 20px;
+  right: 22px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pill-btn {
+  appearance: none;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  padding: 7px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+  white-space: nowrap;
+}
+
+.pill-btn:hover {
+  background: rgba(45, 39, 30, 0.9);
+  border-color: rgba(238, 218, 176, 0.55);
+  color: var(--gold-bright);
+}
+
+.pill-btn.active {
+  background: linear-gradient(135deg, rgba(40, 95, 76, 0.82), rgba(26, 74, 96, 0.82));
+  border-color: rgba(216, 190, 137, 0.65);
+  color: #fff6e2;
+}
+
+/* Reveal UI Button when UI hidden */
+#show-ui-btn {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  z-index: 25;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+body.ui-hidden #show-ui-btn {
+  opacity: 0.72;
+  pointer-events: auto;
+}
+
+body.ui-clean #show-ui-btn {
+  display: none;
+}
+
+body.ui-hidden #show-ui-btn:hover {
+  opacity: 1;
+}
+
+/* Chapter Caption Toast */
+.caption-card {
+  position: fixed;
+  left: 50%;
+  bottom: 132px;
+  transform: translateX(-50%);
+  z-index: 18;
+  max-width: min(620px, 90vw);
+  padding: 9px 18px;
+  background: rgba(20, 18, 14, 0.76);
+  border: 1px solid rgba(216, 190, 137, 0.26);
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
+  color: var(--gold-bright);
+  text-align: center;
+  line-height: 1.5;
+  transition: opacity 0.35s ease;
+}
+
+/* Bottom Dock: Chapters + 5-Stage Pigment Breakdown + Minimap */
+.bottom-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: min(980px, calc(100vw - 28px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 10px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+}
+
+.dock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.group-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  margin-right: 4px;
+  flex-shrink: 0;
+}
+
+.chip-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  appearance: none;
+  border: 1px solid rgba(216, 190, 137, 0.2);
+  background: rgba(255, 245, 224, 0.04);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  padding: 4px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.chip:hover {
+  color: var(--gold-bright);
+  border-color: rgba(216, 190, 137, 0.45);
+  background: rgba(216, 190, 137, 0.1);
+}
+
+.chip.active {
+  color: #fff8e8;
+  border-color: rgba(238, 218, 176, 0.72);
+  background: linear-gradient(135deg, rgba(46, 108, 86, 0.78), rgba(27, 78, 102, 0.78));
+}
+
+.chip.stage-chip.active {
+  background: linear-gradient(135deg, rgba(164, 114, 54, 0.8), rgba(45, 104, 84, 0.82));
+}
+
+/* Miniature Handscroll Navigator */
+.minimap-wrap {
+  position: relative;
+  width: 100%;
+  height: 36px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(216, 190, 137, 0.28);
+  background: #2b241a;
+  cursor: pointer;
+}
+
+#minimap {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#minimap-viewport {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 1.5px solid var(--gold-bright);
+  background: rgba(238, 218, 176, 0.14);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.zoom-indicator {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  min-width: 52px;
+  text-align: right;
+}
+
+@media (max-width: 760px) {
+  .title-plaque {
+    top: 12px;
+    left: 12px;
+    padding: 7px 11px;
+  }
+  .plaque-text h1 {
+    font-size: 15px;
+  }
+  .plaque-text p {
+    display: none;
+  }
+  .top-actions {
+    top: 12px;
+    right: 12px;
+    gap: 5px;
+  }
+  .pill-btn {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .caption-card {
+    bottom: 162px;
+    font-size: 11.5px;
+  }
+}
