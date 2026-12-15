@@ -1,5 +1,7 @@
 # 千里江山图 · 青绿山水数字长卷 (v2.0)
 
+> **在线直连体验（GitHub Pages）**：https://qing233729-dev.github.io/qianli-jiangshan-tu/
+
 以纯代码（HTML5 Canvas 2D + 程序化宋画笔法引擎，零外部贴图、零运行时依赖）还原北宋王希孟《千里江山图》最经典的**长桥水亭与主峰叠翠选段**，并提供可交互的数字展卷、“五遍设色”分层解构与博物细观镜体验。
 
 ![全卷一览](docs/panorama.jpg)
