@@ -1,4 +1,4 @@
-// Master composition & 5-stage layered scroll renderer + 60fps living atmosphere overlay
+// Master composition v2 & 5-stage layered scroll renderer + 60fps living atmosphere overlay
 (function (global) {
   'use strict';
 
@@ -9,47 +9,47 @@
     {
       id: 'opening',
       name: '一 · 渔村沙汀',
-      en: 'Fishing Village & Sandbars',
-      focusX: 3920,
-      focusY: 735,
-      zoom: 1.08,
-      caption: '卷首平坡缓起，赭石沙汀探入澄江，古松与丹枫掩映临水茅舍，渔舟泊于芦苇之间。',
+      en: 'Fishing Village & Dip-Net',
+      focusX: 3925,
+      focusY: 755,
+      zoom: 1.12,
+      caption: '卷首平坡缓起，赭石沙汀探入澄江，古松垂柳与双勾夹叶树掩映竹篱茅舍，临水竹架渔罾与木栈码头相映成趣。',
     },
     {
       id: 'main-peak',
       name: '二 · 主峰飞瀑',
-      en: 'Monumental Main Peak & Cascade',
-      focusX: 3040,
+      en: 'Main Peak, Waterfall & Pagoda',
+      focusX: 3045,
       focusY: 575,
       zoom: 1.0,
-      caption: '主峰雄峙云端，下赭中绿上青，矾头复峰叠错；飞瀑三叠自岩峡垂落，半山招提隐于松岚。',
+      caption: '主峰雄峙云端，山巅远树苍茫，峭壁斧劈与坡陀披麻相参；三叠飞瀑绕卧石汇作山涧清溪，半山招提与五层古塔隐现松岚。',
     },
     {
       id: 'long-bridge',
       name: '三 · 长桥水亭',
       en: 'Iconic Long Bridge & Pavilion',
       focusX: 2225,
-      focusY: 740,
-      zoom: 1.16,
-      caption: '全卷最具代表性的长桥跨水名场面：木桩桥墩绵延江湾，桥心起十字重檐水亭，游人往来，远山浮于烟波。',
+      focusY: 745,
+      zoom: 1.18,
+      caption: '全卷最具代表性的长桥跨水名场面：桥头木坊接村径，桥心十字重檐水亭倒映澄波，携琴、执伞、挑担旅人往来其上。',
     },
     {
       id: 'layered-peaks',
       name: '四 · 叠嶂飞阁',
-      en: 'Layered Ridges & Hillside Pavilion',
-      focusX: 1380,
-      focusY: 645,
-      zoom: 1.04,
-      caption: '层峦叠嶂斜向深远推进，溪畔水磨坊与村舍相连，拱桥跨涧，山腰飞阁俯瞰万顷碧波。',
+      en: 'Layered Ridges & Watermill',
+      focusX: 1410,
+      focusY: 655,
+      zoom: 1.05,
+      caption: '层峦叠嶂斜向深远推进，溪畔水磨坊与临水垂柳相连，策杖高士行过拱桥，山腰飞阁俯瞰万顷烟波。',
     },
     {
       id: 'distant-water',
       name: '五 · 烟波远岫',
-      en: 'Tranquil River & Distant Peaks',
+      en: 'Tranquil River & Colophon',
       focusX: 520,
-      focusY: 705,
+      focusY: 700,
       zoom: 1.0,
-      caption: '平远收束全卷：江面豁然开阔，石青远岫如黛浮于云气之上，远帆点点，留白之处尽得宋画余韵。',
+      caption: '平远收束全卷：江面豁然开阔，石青远岫如黛浮于云气之上，远帆点点，卷尾墨题与朱白印章留白尽得宋画余韵。',
     },
   ];
 
@@ -64,15 +64,19 @@
     const { createRNG } = global.QLJS.prng;
     const { createMineralGrainCanvas } = global.QLJS.palette;
     const { renderSilkLayer } = global.QLJS.silk;
-    const { renderMountainRange, renderSandbar, renderWaterfall } = global.QLJS.mountain;
-    const { renderTreeGrove, renderShoreRocks, renderReeds, renderRiverWater, renderMistBand } = global.QLJS.nature;
+    const { renderMountainRange, renderSandbar, renderWaterfall, renderMountainStream } = global.QLJS.mountain;
+    const { drawWillow, renderTreeGrove, renderShoreRocks, renderReeds, renderRiverWater, renderMistBand } = global.QLJS.nature;
     const {
       renderIconicLongBridge,
+      renderWatersideGallery,
+      renderBoatDock,
+      renderDipNet,
       renderVillageCluster,
       renderMountainPavilion,
       renderMountainPath,
       renderArchedFootbridge,
       drawBoat,
+      renderInscription,
       renderSeal,
     } = global.QLJS.architecture;
 
@@ -107,11 +111,10 @@
     await tick(10, '铺陈古绢 · 经纬包浆…');
     renderSilkLayer(layers.silk, SCROLL_W, SCROLL_H, seed);
 
-    // STAGE 2: River Wash & Far Horizon Rolling Azurite Ridges (绵延远山)
+    // STAGE 2: River Wash & Far Horizon Rolling Azurite Ridges
     await tick(24, '淡墨远岫 · 烟波平远…');
     renderRiverWater(layers, SCROLL_W, SCROLL_H, seed);
 
-    // Far-left gentle rolling horizon range
     renderMountainRange(
       layers,
       {
@@ -132,7 +135,6 @@
       grainPattern
     );
 
-    // Central bay misty distant peaks cradling the Long Bridge skyline
     renderMountainRange(
       layers,
       {
@@ -153,7 +155,6 @@
       grainPattern
     );
 
-    // Far-right soft rolling ridge behind eastern fishing cove
     renderMountainRange(
       layers,
       {
@@ -173,15 +174,13 @@
       grainPattern
     );
 
-    // Soft far-horizon silk mist bands isolating distant peaks
     renderMistBand(layers.mist, { x0: 20, x1: 1280, y: 645, height: 120, alpha: 0.6, puffs: 22, seed: seed + 401 });
     renderMistBand(layers.mist, { x0: 1580, x1: 2880, y: 615, height: 130, alpha: 0.68, puffs: 24, bright: true, seed: seed + 402 });
     renderMistBand(layers.mist, { x0: 3360, x1: 4380, y: 645, height: 110, alpha: 0.56, puffs: 20, seed: seed + 403 });
 
-    // STAGE 3: Rear-Mid & Primary Monumental Song Mountain Ranges (层峦叠嶂 · 主峰雄峙)
-    await tick(48, '勾皴主峰 · 赭绿青叠染…');
+    // STAGE 3: Rear-Mid & Primary Monumental Song Mountain Ranges
+    await tick(48, '勾皴主峰 · 赭绿青叠染与山巅远树…');
 
-    // Back-mid flanking range behind left massif for deep layering (深远叠峰)
     renderMountainRange(
       layers,
       {
@@ -202,7 +201,6 @@
       grainPattern
     );
 
-    // Primary Left-Center Layered Range (第四境 · 叠嶂飞阁)
     const leftMidProfile = renderMountainRange(
       layers,
       {
@@ -224,7 +222,6 @@
       grainPattern
     );
 
-    // Back-mid eastern range behind Main Peak for sweeping Song depth
     renderMountainRange(
       layers,
       {
@@ -245,7 +242,6 @@
       grainPattern
     );
 
-    // THE SUPREME MAIN PEAK MASSIF (第二境 · 主峰雄峙与飞瀑峡谷)
     const mainPeakProfile = renderMountainRange(
       layers,
       {
@@ -267,7 +263,7 @@
       grainPattern
     );
 
-    // Anchor waterfall strictly INSIDE the actual rock saddle between x=2710 and x=3060 (never floating in sky!)
+    // Three-tier splitting waterfall anchored inside the actual mountain gorge
     const wfX = 2855;
     const saddleY = mainPeakProfile.getTopYAt(wfX);
     const waterfallMeta = renderWaterfall(layers, {
@@ -279,15 +275,13 @@
       tiers: 3,
     });
 
-    // Mid-ground drifting valley mist cushions separating mountain layers
     renderMistBand(layers.mist, { x0: 660, x1: 1880, y: 785, height: 88, alpha: 0.44, puffs: 18, seed: seed + 410 });
     renderMistBand(layers.mist, { x0: 1810, x1: 2640, y: 710, height: 96, alpha: 0.5, puffs: 18, bright: true, seed: seed + 411 });
     renderMistBand(layers.mist, { x0: 2750, x1: 3740, y: 805, height: 85, alpha: 0.44, puffs: 18, bright: true, seed: seed + 412 });
 
-    // STAGE 4: Foreground Peninsulas, Rolling Foothills & Winding Song Spits (近景长汀曲岸)
+    // STAGE 4: Foreground Peninsulas, Rolling Foothills & Winding Song Spits
     await tick(68, '近坡沙汀 · 矾头矶石…');
 
-    // Far-left framing headland (第五境左岸岬角)
     renderMountainRange(
       layers,
       {
@@ -307,7 +301,6 @@
     );
     renderSandbar(layers, { x: 430, y: 1072, rx: 195, ry: 34, greenCap: true, skew: 0.4, seed: seed + 67 });
 
-    // Left-center bridgehead hills & sweeping shoreline (长桥左岸坡脚)
     renderMountainRange(
       layers,
       {
@@ -328,7 +321,6 @@
     renderSandbar(layers, { x: 1785, y: 904, rx: 185, ry: 34, greenCap: true, skew: 0.3, seed: seed + 78 });
     renderSandbar(layers, { x: 1355, y: 932, rx: 175, ry: 28, greenCap: true, skew: -0.35, seed: seed + 79 });
 
-    // Right bridgehead peninsula & rolling foothills (长桥右岸半岛)
     renderMountainRange(
       layers,
       {
@@ -349,7 +341,6 @@
     renderSandbar(layers, { x: 2675, y: 906, rx: 180, ry: 34, greenCap: true, skew: -0.25, seed: seed + 89 });
     renderSandbar(layers, { x: 3130, y: 952, rx: 205, ry: 34, greenCap: true, skew: 0.3, seed: seed + 90 });
 
-    // Opening eastern village foothills & long layered sandy spits (第一境 · 渔村沙汀)
     renderMountainRange(
       layers,
       {
@@ -371,16 +362,30 @@
     renderSandbar(layers, { x: 3945, y: 956, rx: 215, ry: 36, greenCap: true, skew: 0.25, seed: seed + 101 });
     renderSandbar(layers, { x: 4195, y: 946, rx: 135, ry: 22, greenCap: false, skew: 0.4, seed: seed + 102 });
 
-    // Grounded elongated foreground framing spits tucked cleanly at the lower scroll border (NOT floating round ovals!)
     renderSandbar(layers, { x: 1090, y: 1255, rx: 320, ry: 62, greenCap: true, skew: 0.2, seed: seed + 103 });
     renderSandbar(layers, { x: 3260, y: 1260, rx: 360, ry: 66, greenCap: true, skew: -0.22, seed: seed + 104 });
 
-    // STAGE 5: Gongbi Architecture, Pine Groves, Grounded Paths, Boats & Seals (工笔界画点景)
-    await tick(86, '工笔界画 · 长桥水亭与古松村舍…');
+    // STAGE 5: Gongbi Architecture, Storytelling Vignettes, Flora, Colophon & Seals
+    await tick(86, '工笔界画 · 长桥水榭、古塔渔罾与松柳夹叶…');
 
     const dctx = layers.detail;
+    const willowRng = createRNG(seed + 711);
 
-    // Grounded ochre shoreline & bridgehead paths (only hugging actual village embankments!)
+    // Winding mountain brook emerging from waterfall cove into the river bay (山涧清溪)
+    renderMountainStream(
+      dctx,
+      [
+        { x: 2862, y: 838 },
+        { x: 2854, y: 874 },
+        { x: 2882, y: 904 },
+        { x: 2905, y: 932 },
+        { x: 2888, y: 958 },
+      ],
+      12,
+      24
+    );
+
+    // Grounded shoreline paths
     renderMountainPath(
       dctx,
       [
@@ -397,7 +402,7 @@
         { x: 2574, y: 878 },
         { x: 2645, y: 890 },
         { x: 2745, y: 898 },
-        { x: 2825, y: 885 },
+        { x: 2825, y: 888 },
       ],
       6.0
     );
@@ -412,23 +417,23 @@
       5.5
     );
 
-    // Hillside temple & pavilions anchored solidly onto real mountain shoulders!
+    // Hillside temple with 5-story Song timber pagoda + left viewing pavilions
     const templeY = Math.max(540, mainPeakProfile.getTopYAt(3245) + 185);
-    renderMountainPavilion(dctx, { x: 3245, y: templeY, scale: 1.05, isTemple: true });
+    renderMountainPavilion(dctx, { x: 3238, y: templeY, scale: 1.05, isTemple: true, hasPagoda: true });
 
     const leftPavY = Math.max(555, leftMidProfile.getTopYAt(1475) + 175);
     renderMountainPavilion(dctx, { x: 1475, y: leftPavY, scale: 0.92, isTemple: false });
 
     renderMountainPavilion(dctx, { x: 215, y: 895, scale: 0.96, isTemple: false });
 
-    // Pine & broadleaf groves framing the hillside pavilions and cliff folds
-    renderTreeGrove(dctx, { x: 3170, y: templeY + 12, spreadX: 52, spreadY: 16, count: 7, scale: 0.78, pineRatio: 0.65, seed: seed + 201 });
-    renderTreeGrove(dctx, { x: 3320, y: templeY + 14, spreadX: 52, spreadY: 16, count: 6, scale: 0.76, pineRatio: 0.6, seed: seed + 202 });
-    renderTreeGrove(dctx, { x: 2985, y: 762, spreadX: 85, spreadY: 20, count: 8, scale: 0.92, pineRatio: 0.5, autumnRatio: 0.22, seed: seed + 203 });
+    // Pine & jiaye groves framing hillside monasteries and cliff saddles
+    renderTreeGrove(dctx, { x: 3162, y: templeY + 12, spreadX: 52, spreadY: 16, count: 7, scale: 0.78, pineRatio: 0.6, jiayeRatio: 0.25, seed: seed + 201 });
+    renderTreeGrove(dctx, { x: 3328, y: templeY + 16, spreadX: 52, spreadY: 16, count: 6, scale: 0.76, pineRatio: 0.58, jiayeRatio: 0.24, seed: seed + 202 });
+    renderTreeGrove(dctx, { x: 2985, y: 762, spreadX: 85, spreadY: 20, count: 8, scale: 0.92, pineRatio: 0.45, jiayeRatio: 0.28, autumnRatio: 0.22, seed: seed + 203 });
     renderTreeGrove(dctx, { x: 1418, y: leftPavY + 12, spreadX: 56, spreadY: 16, count: 7, scale: 0.76, pineRatio: 0.6, seed: seed + 204 });
-    renderTreeGrove(dctx, { x: 1545, y: 735, spreadX: 78, spreadY: 20, count: 7, scale: 0.88, pineRatio: 0.45, autumnRatio: 0.22, seed: seed + 205 });
+    renderTreeGrove(dctx, { x: 1545, y: 735, spreadX: 78, spreadY: 20, count: 7, scale: 0.88, pineRatio: 0.42, jiayeRatio: 0.28, autumnRatio: 0.22, seed: seed + 205 });
 
-    // THE ICONIC CENTERPIECE: Long Wooden Trestle Bridge & Cross-Roofed Water Pavilion
+    // THE ICONIC CENTERPIECE: Long Trestle Bridge, Cross-Pavilion, Bridgehead Gates & Storytelling Travellers
     renderIconicLongBridge(dctx, {
       seed: seed + 301,
       xLeft: 1880,
@@ -438,7 +443,7 @@
       waterY: 904,
     });
 
-    // Left bridgehead village & watermill (长桥左岸水磨村舍)
+    // Left bridgehead village, watermill & boat landing dock
     renderVillageCluster(dctx, {
       seed: seed + 310,
       x: 1750,
@@ -449,12 +454,13 @@
       hasCourtyardWall: true,
       hasWaterwheel: true,
     });
+    renderBoatDock(dctx, 1695, 922, 48, -1);
     renderArchedFootbridge(dctx, 1515, 916, 1605, 908, 16);
 
-    // Right bridgehead market village (长桥右岸临水村落)
+    // Right bridgehead market village + overhanging Waterside Stilt Gallery (临水长廊水榭)
     renderVillageCluster(dctx, {
       seed: seed + 311,
-      x: 2682,
+      x: 2678,
       y: 880,
       scale: 0.98,
       houses: 4,
@@ -462,8 +468,10 @@
       hasCourtyardWall: true,
       hasWaterwheel: false,
     });
+    renderWatersideGallery(dctx, { x: 2778, y: 902, waterY: 936, scale: 0.92, dir: 1 });
+    renderArchedFootbridge(dctx, 2852, 908, 2912, 912, 11);
 
-    // Opening eastern fishing village cottages (第一境 · 渔村茅舍)
+    // Opening eastern fishing village cottages w/ bamboo fences, jetty & classic bamboo dip-net (临水渔罾!)
     renderVillageCluster(dctx, {
       seed: seed + 312,
       x: 3745,
@@ -472,35 +480,43 @@
       houses: 4,
       style: 'thatch',
       hasCourtyardWall: false,
-      hasWaterwheel: false,
+      hasBambooFence: true,
     });
     renderVillageCluster(dctx, {
       seed: seed + 313,
-      x: 4025,
+      x: 4018,
       y: 932,
       scale: 0.92,
       houses: 3,
       style: 'mixed',
       hasCourtyardWall: true,
-      hasWaterwheel: false,
     });
+    renderBoatDock(dctx, 3892, 970, 44, 1);
+    renderDipNet(dctx, 4156, 956, 1.05, 1);
 
-    // Rich shoreline pine & mixed-leaf groves
-    renderTreeGrove(dctx, { x: 145, y: 905, spreadX: 68, spreadY: 18, count: 7, scale: 1.02, pineRatio: 0.72, seed: seed + 210 });
-    renderTreeGrove(dctx, { x: 335, y: 1030, spreadX: 82, spreadY: 18, count: 7, scale: 1.06, pineRatio: 0.55, autumnRatio: 0.25, seed: seed + 211 });
-    renderTreeGrove(dctx, { x: 1375, y: 905, spreadX: 78, spreadY: 16, count: 8, scale: 1.02, pineRatio: 0.45, autumnRatio: 0.24, seed: seed + 212 });
-    renderTreeGrove(dctx, { x: 1655, y: 852, spreadX: 55, spreadY: 14, count: 6, scale: 0.94, pineRatio: 0.5, seed: seed + 213 });
-    renderTreeGrove(dctx, { x: 1848, y: 870, spreadX: 36, spreadY: 12, count: 5, scale: 0.92, pineRatio: 0.65, seed: seed + 214 });
-    renderTreeGrove(dctx, { x: 2595, y: 874, spreadX: 38, spreadY: 12, count: 5, scale: 0.94, pineRatio: 0.6, seed: seed + 215 });
-    renderTreeGrove(dctx, { x: 2782, y: 868, spreadX: 68, spreadY: 18, count: 7, scale: 0.98, pineRatio: 0.5, autumnRatio: 0.22, seed: seed + 216 });
-    renderTreeGrove(dctx, { x: 3130, y: 924, spreadX: 88, spreadY: 18, count: 8, scale: 1.04, pineRatio: 0.55, autumnRatio: 0.2, seed: seed + 217 });
-    renderTreeGrove(dctx, { x: 3610, y: 912, spreadX: 80, spreadY: 18, count: 8, scale: 1.04, pineRatio: 0.5, autumnRatio: 0.26, seed: seed + 218 });
-    renderTreeGrove(dctx, { x: 3885, y: 918, spreadX: 78, spreadY: 16, count: 8, scale: 1.02, pineRatio: 0.48, autumnRatio: 0.22, seed: seed + 219 });
-    renderTreeGrove(dctx, { x: 4135, y: 924, spreadX: 55, spreadY: 12, count: 5, scale: 0.92, pineRatio: 0.6, seed: seed + 220 });
+    // Graceful waterside weeping willows (临水垂柳) framing coves & bridgeheads
+    drawWillow(dctx, 1632, 912, 0.95, 1, willowRng);
+    drawWillow(dctx, 1858, 888, 0.9, 1, willowRng);
+    drawWillow(dctx, 2608, 892, 0.92, -1, willowRng);
+    drawWillow(dctx, 3668, 950, 0.96, -1, willowRng);
+    drawWillow(dctx, 3966, 956, 0.92, 1, willowRng);
 
-    // Foreground framing bottom-margin pine groves
-    renderTreeGrove(dctx, { x: 1085, y: 1232, spreadX: 145, spreadY: 16, count: 9, scale: 1.16, pineRatio: 0.68, autumnRatio: 0.2, seed: seed + 221 });
-    renderTreeGrove(dctx, { x: 3255, y: 1235, spreadX: 165, spreadY: 18, count: 10, scale: 1.18, pineRatio: 0.64, autumnRatio: 0.22, seed: seed + 222 });
+    // Rich shoreline pine, dotted-leaf & double-outline jiaye tree groves
+    renderTreeGrove(dctx, { x: 145, y: 905, spreadX: 68, spreadY: 18, count: 7, scale: 1.02, pineRatio: 0.65, jiayeRatio: 0.2, seed: seed + 210 });
+    renderTreeGrove(dctx, { x: 335, y: 1030, spreadX: 82, spreadY: 18, count: 7, scale: 1.06, pineRatio: 0.45, jiayeRatio: 0.3, autumnRatio: 0.22, seed: seed + 211 });
+    renderTreeGrove(dctx, { x: 1375, y: 905, spreadX: 78, spreadY: 16, count: 8, scale: 1.02, pineRatio: 0.42, jiayeRatio: 0.28, autumnRatio: 0.22, seed: seed + 212 });
+    renderTreeGrove(dctx, { x: 1655, y: 852, spreadX: 55, spreadY: 14, count: 6, scale: 0.94, pineRatio: 0.48, jiayeRatio: 0.26, seed: seed + 213 });
+    renderTreeGrove(dctx, { x: 1835, y: 868, spreadX: 36, spreadY: 12, count: 5, scale: 0.9, pineRatio: 0.6, jiayeRatio: 0.22, seed: seed + 214 });
+    renderTreeGrove(dctx, { x: 2595, y: 874, spreadX: 38, spreadY: 12, count: 5, scale: 0.92, pineRatio: 0.58, jiayeRatio: 0.24, seed: seed + 215 });
+    renderTreeGrove(dctx, { x: 2782, y: 868, spreadX: 68, spreadY: 18, count: 7, scale: 0.98, pineRatio: 0.45, jiayeRatio: 0.26, autumnRatio: 0.22, seed: seed + 216 });
+    renderTreeGrove(dctx, { x: 3130, y: 924, spreadX: 88, spreadY: 18, count: 8, scale: 1.04, pineRatio: 0.5, jiayeRatio: 0.28, autumnRatio: 0.2, seed: seed + 217 });
+    renderTreeGrove(dctx, { x: 3610, y: 912, spreadX: 80, spreadY: 18, count: 8, scale: 1.04, pineRatio: 0.46, jiayeRatio: 0.28, autumnRatio: 0.24, seed: seed + 218 });
+    renderTreeGrove(dctx, { x: 3885, y: 918, spreadX: 78, spreadY: 16, count: 8, scale: 1.02, pineRatio: 0.44, jiayeRatio: 0.28, autumnRatio: 0.22, seed: seed + 219 });
+    renderTreeGrove(dctx, { x: 4125, y: 924, spreadX: 55, spreadY: 12, count: 5, scale: 0.92, pineRatio: 0.55, jiayeRatio: 0.25, seed: seed + 220 });
+
+    // Foreground framing bottom-margin pine & jiaye groves
+    renderTreeGrove(dctx, { x: 1085, y: 1232, spreadX: 145, spreadY: 16, count: 9, scale: 1.16, pineRatio: 0.6, jiayeRatio: 0.24, autumnRatio: 0.18, seed: seed + 221 });
+    renderTreeGrove(dctx, { x: 3255, y: 1235, spreadX: 165, spreadY: 18, count: 10, scale: 1.18, pineRatio: 0.56, jiayeRatio: 0.26, autumnRatio: 0.2, seed: seed + 222 });
 
     // Shoreline boulders & reed marshes
     renderShoreRocks(layers, 475, 1082, 5, 1.05, seed + 240);
@@ -508,6 +524,7 @@
     renderShoreRocks(layers, 1898, 912, 4, 0.85, seed + 242);
     renderShoreRocks(layers, 2555, 914, 4, 0.88, seed + 243);
     renderShoreRocks(layers, 2860, 845, 6, 1.0, seed + 244);
+    renderShoreRocks(layers, 2905, 948, 5, 0.92, seed + 249);
     renderShoreRocks(layers, 3530, 966, 5, 0.95, seed + 245);
     renderShoreRocks(layers, 4235, 954, 4, 0.9, seed + 246);
     renderShoreRocks(layers, 1235, 1255, 6, 1.15, seed + 247);
@@ -519,16 +536,29 @@
     renderReeds(dctx, 3520, 980, 90, 14, seed + 253);
     renderReeds(dctx, 4225, 962, 75, 12, seed + 254);
 
-    // Moored boats resting along village shores
-    drawBoat(dctx, 1650, 938, 0.92, 1, 'fishing');
-    drawBoat(dctx, 2760, 936, 0.92, -1, 'awning');
-    drawBoat(dctx, 3845, 988, 0.96, -1, 'fishing');
-    drawBoat(dctx, 4270, 976, 0.9, -1, 'awning');
+    // Moored boats resting along village docks & shores
+    drawBoat(dctx, 1632, 938, 0.94, 1, 'awning');
+    drawBoat(dctx, 2765, 948, 0.92, -1, 'awning');
+    drawBoat(dctx, 3955, 986, 0.96, -1, 'fishing');
+    drawBoat(dctx, 4278, 978, 0.9, -1, 'awning');
 
-    // Vermilion opening & closing tribute seals
+    // Classical vertical ink title inscription tucked gracefully in the serene upper-left sky (卷尾题识)
+    renderInscription(
+      dctx,
+      166,
+      128,
+      [
+        { text: '千里江山图选段', size: 22, stepY: 28, spacingX: 34, alpha: 0.74 },
+        { text: '拟北宋王希孟青绿意韵', size: 15, stepY: 20, offsetY: 14, spacingX: 30, alpha: 0.62 },
+        { text: '岁次丙午数字手绘', size: 14, stepY: 19, offsetY: 30, spacingX: 28, alpha: 0.56 },
+      ],
+      seed + 850
+    );
+
+    // Vermilion opening & closing seals
     renderSeal(dctx, SCROLL_W - 88, 118, '千里江山', { size: 48, style: 'zhuwen', seed: seed + 901 });
-    renderSeal(dctx, 88, SCROLL_H - 132, '青绿数绘', { size: 42, style: 'baiwen', seed: seed + 902 });
-    renderSeal(dctx, 88, SCROLL_H - 74, '宋韵', { size: 36, style: 'zhuwen', seed: seed + 903 });
+    renderSeal(dctx, 104, 345, '青绿数绘', { size: 38, style: 'baiwen', seed: seed + 902 });
+    renderSeal(dctx, 88, SCROLL_H - 96, '宋韵', { size: 36, style: 'zhuwen', seed: seed + 903 });
 
     const animRng = createRNG(seed + 1337);
     const livingState = {
@@ -604,25 +634,25 @@
     const wf = state.waterfall;
     if (wf) {
       const span = wf.yBot - wf.yTop;
-      ctx.strokeStyle = rgba(PALETTE.detail.foam, 0.52);
-      ctx.lineWidth = 1.2;
-      for (let i = 0; i < 12; i++) {
+      ctx.strokeStyle = rgba(PALETTE.detail.foam, 0.54);
+      ctx.lineWidth = 1.25;
+      for (let i = 0; i < 14; i++) {
         const phase = (tSec * 0.55 + i * 0.23) % 1;
         const sy = wf.yTop + phase * span;
-        const sx = wf.x + Math.sin(i * 3.1) * wf.width * 0.4;
+        const sx = wf.x + Math.sin(i * 3.1) * wf.width * 0.42;
         const len = 14 + (i % 4) * 5;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
         ctx.lineTo(sx + Math.sin(phase * 6) * 2, Math.min(wf.yBot, sy + len));
         ctx.stroke();
       }
-      const puffA = 0.2 + 0.1 * Math.sin(tSec * 1.4);
-      const pg = ctx.createRadialGradient(wf.x, wf.yBot, 4, wf.x, wf.yBot, 46);
+      const puffA = 0.22 + 0.1 * Math.sin(tSec * 1.4);
+      const pg = ctx.createRadialGradient(wf.x, wf.yBot, 4, wf.x, wf.yBot, 48);
       pg.addColorStop(0, rgba(PALETTE.detail.foam, puffA));
       pg.addColorStop(1, rgba(PALETTE.detail.foam, 0));
       ctx.fillStyle = pg;
       ctx.beginPath();
-      ctx.ellipse(wf.x, wf.yBot, 52, 20, 0, 0, Math.PI * 2);
+      ctx.ellipse(wf.x, wf.yBot, 54, 20, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 

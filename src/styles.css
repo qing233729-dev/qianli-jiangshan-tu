@@ -234,7 +234,7 @@ body.ui-hidden #show-ui-btn:hover {
 .caption-card {
   position: fixed;
   left: 50%;
-  bottom: 132px;
+  bottom: 148px;
   transform: translateX(-50%);
   z-index: 18;
   max-width: min(620px, 90vw);

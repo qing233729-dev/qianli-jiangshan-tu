@@ -61,6 +61,19 @@ def main() -> int:
         page.wait_for_timeout(350)
         save_jpg_bytes(page.screenshot(), DOCS_DIR / "detail-layered.jpg")
 
+        page.evaluate("() => window.__QLJS_VIEWER__.setChapter('distant-water', true)")
+        page.wait_for_timeout(350)
+        save_jpg_bytes(page.screenshot(), DOCS_DIR / "detail-colophon.jpg")
+
+        # Macro close-ups (2.1x) to verify fine gongbi brushwork & vignettes
+        page.evaluate("() => window.__QLJS_VIEWER__.setCamera(2225, 860, 2.2)")
+        page.wait_for_timeout(300)
+        save_jpg_bytes(page.screenshot(), DOCS_DIR / "macro-bridge.jpg")
+
+        page.evaluate("() => window.__QLJS_VIEWER__.setCamera(3920, 915, 2.1)")
+        page.wait_for_timeout(300)
+        save_jpg_bytes(page.screenshot(), DOCS_DIR / "macro-village.jpg")
+
         # 4. Stage 1 pure ink draft (素绢墨稿)
         page.evaluate("() => { window.__QLJS_VIEWER__.setChapter('main-peak', true); window.__QLJS_VIEWER__.setStage(1); }")
         page.wait_for_timeout(1200)

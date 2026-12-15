@@ -1,26 +1,23 @@
-// Northern Song flora, shoreline rocks, reeds, calm river ripples & layered silk mist
+// Northern Song flora v2: pines, dotted-leaf trees, double-outline jiaye trees (夹叶树),
+// weeping willows (垂柳), shoreline rocks, reeds, calm river ripples & layered silk mist
 (function (global) {
   'use strict';
 
   // Gnarled Song pine tree (古松 — 曲干虬枝 + 层叠松针盘)
   function drawPine(ctx, x, y, scale, rng, depthAlpha = 1) {
     const { PALETTE, rgba, brushPath } = global.QLJS.palette;
-    const h = 42 * scale;
+    const h = 44 * scale;
     const lean = rng.range(-10, 10) * scale;
 
-    // Curved gnarled trunk
     const trunk = [];
     const segs = 6;
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
       const sway = Math.sin(t * Math.PI * 1.15) * (lean * 0.55);
-      trunk.push({
-        x: x + lean * t + sway,
-        y: y - h * t,
-      });
+      trunk.push({ x: x + lean * t + sway, y: y - h * t });
     }
     brushPath(ctx, trunk, {
-      width: Math.max(1.2, 3.1 * scale),
+      width: Math.max(1.2, 3.2 * scale),
       color: PALETTE.ink.deep,
       alpha: 0.9 * depthAlpha,
       taperStart: 0.05,
@@ -28,13 +25,12 @@
       rng,
     });
 
-    // Horizontal reaching pine boughs + layered fan-shaped needle pads (松针盘)
     const tiers = rng.int(3, 4);
     for (let t = 0; t < tiers; t++) {
       const frac = 0.42 + (t / (tiers - 1)) * 0.56;
       const idx = Math.min(trunk.length - 1, Math.floor(frac * (trunk.length - 1)));
       const anchor = trunk[idx];
-      const spread = (1 - t * 0.14) * 20 * scale;
+      const spread = (1 - t * 0.14) * 21 * scale;
 
       const sides = t === tiers - 1 ? [0] : [-1, 1];
       for (let s = 0; s < sides.length; s++) {
@@ -42,7 +38,6 @@
         const bx = anchor.x + dir * rng.range(spread * 0.45, spread);
         const by = anchor.y - rng.range(2, 6) * scale;
 
-        // Branch line
         brushPath(
           ctx,
           [
@@ -50,27 +45,19 @@
             { x: (anchor.x + bx) * 0.5, y: (anchor.y + by) * 0.5 + 2 * scale },
             { x: bx, y: by },
           ],
-          {
-            width: Math.max(0.7, 1.4 * scale),
-            color: PALETTE.ink.dark,
-            alpha: 0.85 * depthAlpha,
-            rng,
-          }
+          { width: Math.max(0.7, 1.45 * scale), color: PALETTE.ink.dark, alpha: 0.85 * depthAlpha, rng }
         );
 
-        // Layered pine needle crown pad (deep azurite-green under-shadow + malachite mid + crisp ink needles)
-        const pw = (13 - t * 1.4) * scale * rng.range(0.85, 1.2);
-        const ph = (4.8 - t * 0.3) * scale;
+        const pw = (13.5 - t * 1.4) * scale * rng.range(0.85, 1.2);
+        const ph = (5.0 - t * 0.3) * scale;
 
         ctx.save();
         ctx.translate(bx, by - 1.5 * scale);
-        // Under-shadow
         ctx.fillStyle = rgba(PALETTE.green.moss, 0.78 * depthAlpha);
         ctx.beginPath();
         ctx.ellipse(0, ph * 0.35, pw * 0.95, ph * 0.8, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Malachite needle mass
         ctx.fillStyle = rgba(rng.chance(0.5) ? PALETTE.green.deep : PALETTE.green.mid, 0.88 * depthAlpha);
         ctx.beginPath();
         ctx.ellipse(0, 0, pw, ph, 0, Math.PI, Math.PI * 2);
@@ -78,16 +65,14 @@
         ctx.closePath();
         ctx.fill();
 
-        // Subtle luminous malachite highlight along upper rim
-        ctx.fillStyle = rgba(PALETTE.green.light, 0.55 * depthAlpha);
+        ctx.fillStyle = rgba(PALETTE.green.light, 0.58 * depthAlpha);
         ctx.beginPath();
         ctx.ellipse(-pw * 0.15, -ph * 0.28, pw * 0.65, ph * 0.48, 0, Math.PI, Math.PI * 2);
         ctx.fill();
 
-        // Fine ink radiating pine-needle strokes (工笔松针)
-        ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.72 * depthAlpha);
+        ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.74 * depthAlpha);
         ctx.lineWidth = Math.max(0.5, 0.75 * scale);
-        const needles = Math.max(7, Math.floor(11 * scale));
+        const needles = Math.max(8, Math.floor(12 * scale));
         for (let k = 0; k < needles; k++) {
           const u = k / (needles - 1);
           const ang = Math.PI + u * Math.PI;
@@ -103,13 +88,12 @@
     }
   }
 
-  // Song dotted-leaf / broadleaf tree (点叶树 — 青绿 / 浅绿 / 丹枫赭叶)
+  // Song dotted-leaf broadleaf tree (点叶树)
   function drawBroadleaf(ctx, x, y, scale, style, rng, depthAlpha = 1) {
     const { PALETTE, rgba, brushPath, mossDot } = global.QLJS.palette;
-    const h = 34 * scale * rng.range(0.85, 1.25);
+    const h = 35 * scale * rng.range(0.85, 1.25);
     const lean = rng.range(-7, 7) * scale;
 
-    // Forked ink trunk
     const midX = x + lean * 0.5;
     const midY = y - h * 0.52;
     const topX = x + lean;
@@ -124,7 +108,6 @@
       ],
       { width: Math.max(1.0, 2.3 * scale), color: PALETTE.ink.dark, alpha: 0.88 * depthAlpha, rng }
     );
-    // Two side twigs
     brushPath(
       ctx,
       [
@@ -142,7 +125,6 @@
       { width: Math.max(0.65, 1.25 * scale), color: PALETTE.ink.dark, alpha: 0.8 * depthAlpha, rng }
     );
 
-    // Choose authentic Song foliage mineral color trio
     let colors;
     if (style === 'autumn') {
       colors = [PALETTE.detail.autumn, PALETTE.detail.autumnLight, PALETTE.ochre.rich];
@@ -154,11 +136,10 @@
       colors = [PALETTE.green.mid, PALETTE.green.deep, PALETTE.green.light];
     }
 
-    // Soft under-canopy wash
     const cx = topX;
     const cy = y - h * 0.78;
-    const rX = 16 * scale * rng.range(0.85, 1.2);
-    const rY = 12 * scale * rng.range(0.85, 1.15);
+    const rX = 16.5 * scale * rng.range(0.85, 1.2);
+    const rY = 12.2 * scale * rng.range(0.85, 1.15);
 
     ctx.save();
     ctx.fillStyle = rgba(colors[1], 0.45 * depthAlpha);
@@ -167,8 +148,7 @@
     ctx.fill();
     ctx.restore();
 
-    // Cluster of authentic Song foliage leaf dots (介字点/横点)
-    const dotCount = Math.max(16, Math.floor(28 * scale));
+    const dotCount = Math.max(18, Math.floor(30 * scale));
     for (let i = 0; i < dotCount; i++) {
       const a = rng.range(0, Math.PI * 2);
       const rad = Math.sqrt(rng.next());
@@ -186,7 +166,6 @@
       );
     }
 
-    // Delicate dark ink accent dots in lower shadow of canopy
     for (let i = 0; i < Math.floor(dotCount * 0.25); i++) {
       mossDot(
         ctx,
@@ -200,7 +179,134 @@
     }
   }
 
-  // Render an organic grove of mixed pines, malachite trees & subtle autumn accents (林木成丛)
+  // Authentic Northern Song gongbi double-outline leaf tree (夹叶树 — 丹枫/浅绿/杏白)
+  function drawJiayeTree(ctx, x, y, scale, tint, rng, depthAlpha = 1) {
+    const { PALETTE, rgba, brushPath } = global.QLJS.palette;
+    const h = 38 * scale * rng.range(0.88, 1.18);
+    const lean = rng.range(-8, 8) * scale;
+
+    // Graceful forked ink trunk with crab-claw twigs (蟹爪枝)
+    const midX = x + lean * 0.48;
+    const midY = y - h * 0.48;
+    const topX = x + lean;
+    const topY = y - h * 0.8;
+    brushPath(
+      ctx,
+      [
+        { x, y },
+        { x: midX, y: midY },
+        { x: topX, y: topY },
+      ],
+      { width: Math.max(1.1, 2.4 * scale), color: PALETTE.ink.deep, alpha: 0.9 * depthAlpha, rng }
+    );
+    const b1x = midX - 11 * scale;
+    const b1y = midY - 11 * scale;
+    const b2x = midX + 10.5 * scale;
+    const b2y = midY - 10 * scale;
+    brushPath(ctx, [{ x: midX, y: midY }, { x: b1x, y: b1y }], { width: 1.3 * scale, color: PALETTE.ink.dark, alpha: 0.85 * depthAlpha, rng });
+    brushPath(ctx, [{ x: midX, y: midY }, { x: b2x, y: b2y }], { width: 1.3 * scale, color: PALETTE.ink.dark, alpha: 0.85 * depthAlpha, rng });
+
+    const fillHex =
+      tint === 'cinnabar'
+        ? '#c76d3f'
+        : tint === 'blossom'
+        ? '#eae0c4'
+        : '#88b38c';
+
+    // Clusters of tiny ink-outlined leaves (双勾填色夹叶)
+    const centers = [
+      { cx: topX, cy: topY - 4 * scale, r: 12 * scale },
+      { cx: b1x - 2 * scale, cy: b1y - 2 * scale, r: 10 * scale },
+      { cx: b2x + 2 * scale, cy: b2y - 2 * scale, r: 10 * scale },
+    ];
+
+    ctx.save();
+    for (let c = 0; c < centers.length; c++) {
+      const ctr = centers[c];
+      const leaves = Math.max(10, Math.floor(14 * scale));
+      for (let i = 0; i < leaves; i++) {
+        const a = rng.range(0, Math.PI * 2);
+        const rad = Math.sqrt(rng.next()) * ctr.r;
+        const lx = ctr.cx + Math.cos(a) * rad * 1.15;
+        const ly = ctr.cy + Math.sin(a) * rad * 0.82;
+        const lr = rng.range(2.1, 3.3) * scale;
+        const rot = rng.range(-0.6, 0.6);
+
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(rot);
+        ctx.fillStyle = rgba(fillHex, rng.range(0.75, 0.94) * depthAlpha);
+        ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.72 * depthAlpha);
+        ctx.lineWidth = Math.max(0.55, 0.72 * scale);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, lr * 1.2, lr * 0.75, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Graceful waterside weeping willow (临水垂柳)
+  function drawWillow(ctx, x, y, scale, leanDir, rng, depthAlpha = 1) {
+    const { PALETTE, rgba, brushPath } = global.QLJS.palette;
+    const h = 40 * scale;
+    const lean = leanDir * 14 * scale;
+
+    const trunk = [
+      { x, y },
+      { x: x + lean * 0.45, y: y - h * 0.48 },
+      { x: x + lean, y: y - h * 0.86 },
+    ];
+    brushPath(ctx, trunk, {
+      width: Math.max(1.2, 2.7 * scale),
+      color: PALETTE.ink.dark,
+      alpha: 0.88 * depthAlpha,
+      taperEnd: 0.45,
+      rng,
+    });
+
+    const crownX = x + lean;
+    const crownY = y - h * 0.86;
+
+    // Soft jade-green willow canopy haze
+    ctx.save();
+    ctx.fillStyle = rgba(PALETTE.green.pale, 0.36 * depthAlpha);
+    ctx.beginPath();
+    ctx.ellipse(crownX + leanDir * 4 * scale, crownY + 4 * scale, 18 * scale, 11 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cascading delicate willow curtains (细垂柳丝)
+    const strands = Math.max(14, Math.floor(20 * scale));
+    for (let i = 0; i < strands; i++) {
+      const sx = crownX + rng.range(-17, 21) * scale;
+      const sy = crownY + rng.range(-6, 5) * scale;
+      const len = rng.range(18, 34) * scale;
+      const sway = leanDir * rng.range(2, 9) * scale;
+      ctx.strokeStyle = i % 3 === 0
+        ? rgba(PALETTE.green.mid, 0.78 * depthAlpha)
+        : rgba(PALETTE.green.light, 0.72 * depthAlpha);
+      ctx.lineWidth = Math.max(0.65, 1.0 * scale);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(sx + sway * 0.6, sy + len * 0.55, sx + sway, sy + len);
+      ctx.stroke();
+
+      // Tiny fine willow leaf ticks along strand
+      ctx.fillStyle = rgba(PALETTE.green.deep, 0.52 * depthAlpha);
+      for (let k = 0.25; k < 0.95; k += 0.25) {
+        const px = sx + sway * k;
+        const py = sy + len * k;
+        ctx.beginPath();
+        ctx.ellipse(px, py, 1.6 * scale, 0.75 * scale, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Organic grove of mixed pines, broadleaf, double-outline jiaye & autumn trees (林木成丛)
   function renderTreeGrove(ctx, spec) {
     const { createRNG } = global.QLJS.prng;
     const rng = createRNG(spec.seed || 444);
@@ -211,33 +317,44 @@
       spreadY = 14,
       count = 6,
       scale = 1.0,
-      pineRatio = 0.45,
+      pineRatio = 0.42,
       autumnRatio = 0.16,
+      jiayeRatio = 0.22,
       depthAlpha = 1.0,
     } = spec;
 
-    // Sort back-to-front by Y so closer trees cleanly overlap farther trees
     const trees = [];
     for (let i = 0; i < count; i++) {
       const tx = x + rng.gauss(0, spreadX * 0.48);
       const ty = y + rng.range(-spreadY * 0.5, spreadY * 0.5);
       const ts = scale * rng.range(0.76, 1.24);
-      const isPine = rng.chance(pineRatio);
-      const style = rng.chance(autumnRatio)
-        ? 'autumn'
-        : rng.chance(0.28)
-        ? 'pale'
-        : rng.chance(0.24)
-        ? 'azurite'
-        : 'green';
-      trees.push({ tx, ty, ts, isPine, style });
+      const roll = rng.next();
+      let kind = 'broadleaf';
+      let style = 'green';
+      if (roll < pineRatio) {
+        kind = 'pine';
+      } else if (roll < pineRatio + jiayeRatio) {
+        kind = 'jiaye';
+        style = rng.chance(0.45) ? 'cinnabar' : rng.chance(0.28) ? 'blossom' : 'jade';
+      } else {
+        style = rng.chance(autumnRatio)
+          ? 'autumn'
+          : rng.chance(0.28)
+          ? 'pale'
+          : rng.chance(0.24)
+          ? 'azurite'
+          : 'green';
+      }
+      trees.push({ tx, ty, ts, kind, style });
     }
     trees.sort((a, b) => a.ty - b.ty);
 
     for (let i = 0; i < trees.length; i++) {
       const t = trees[i];
-      if (t.isPine) {
+      if (t.kind === 'pine') {
         drawPine(ctx, t.tx, t.ty, t.ts, rng, depthAlpha);
+      } else if (t.kind === 'jiaye') {
+        drawJiayeTree(ctx, t.tx, t.ty, t.ts, t.style, rng, depthAlpha);
       } else {
         drawBroadleaf(ctx, t.tx, t.ty, t.ts, t.style, rng, depthAlpha);
       }
@@ -272,19 +389,17 @@
         c.closePath();
       };
 
-      // Ochre + green rock wash
       const ctx = layers.detail;
       ctx.save();
       trace(ctx);
       const g = ctx.createLinearGradient(rx, ry - h * 0.6, rx, ry + h * 0.4);
-      g.addColorStop(0, rgba(PALETTE.green.mid, 0.85));
+      g.addColorStop(0, rgba(PALETTE.green.mid, 0.86));
       g.addColorStop(0.55, rgba(PALETTE.ochre.mid, 0.88));
       g.addColorStop(1, rgba(PALETTE.ochre.dark, 0.78));
       ctx.fillStyle = g;
       ctx.fill();
       ctx.restore();
 
-      // Facet shadow & crisp ink contour
       cunfaStroke(ctx, rx + w * 0.06, ry - h * 0.58, rx + w * 0.16, ry + h * 0.3, {
         width: 1.1 * scale,
         color: PALETTE.ink.dark,
@@ -312,10 +427,10 @@
       const ry = y + rng.range(-4, 6);
       const blades = rng.int(4, 7);
       for (let b = 0; b < blades; b++) {
-        const h = rng.range(10, 22);
+        const h = rng.range(10, 23);
         const bend = rng.range(-8, 10);
         ctx.strokeStyle = rng.chance(0.5)
-          ? rgba(PALETTE.ink.dark, rng.range(0.45, 0.72))
+          ? rgba(PALETTE.ink.dark, rng.range(0.45, 0.74))
           : rgba(PALETTE.green.moss, rng.range(0.5, 0.78));
         ctx.lineWidth = rng.range(0.6, 1.1);
         ctx.beginPath();
@@ -327,31 +442,30 @@
     ctx.restore();
   }
 
-  // Tranquil Song silk water tone & fine horizontal gongbi ripple strokes (江水淡染与细波纹)
+  // Tranquil Song silk water tone, reflections & fine gongbi ripple clusters (江水淡染、倒影与鱼鳞水纹)
   function renderRiverWater(layers, W, H, seed) {
     const { createRNG, createNoise } = global.QLJS.prng;
     const { PALETTE, rgba } = global.QLJS.palette;
     const rng = createRNG(seed + 555);
     const noise = createNoise(seed + 556);
 
-    // Very subtle cool mineral-tinted water veil over the lower bay & open river stretches
     const ctx = layers.ochre;
     ctx.save();
     const wg = ctx.createLinearGradient(0, H * 0.48, 0, H);
     wg.addColorStop(0, rgba('#789488', 0));
     wg.addColorStop(0.28, rgba('#7b968a', 0.1));
-    wg.addColorStop(0.65, rgba('#6e8c84', 0.14));
-    wg.addColorStop(1, rgba('#607a73', 0.18));
+    wg.addColorStop(0.65, rgba('#6e8c84', 0.15));
+    wg.addColorStop(1, rgba('#607a73', 0.19));
     ctx.fillStyle = wg;
     ctx.fillRect(0, H * 0.48, W, H * 0.52);
     ctx.restore();
 
-    // Subtle soft turquoise-ochre shoreline water reflections beneath mountain bays
+    // Soft turquoise-ochre shoreline water reflections beneath mountain bays
     const reflBands = [
-      { x: 240, y: 1110, rx: 280, ry: 42, col: '#4a766d', a: 0.14 },
-      { x: 1580, y: 955, rx: 320, ry: 48, col: '#3e6f68', a: 0.16 },
-      { x: 2880, y: 970, rx: 380, ry: 52, col: '#3a6b65', a: 0.16 },
-      { x: 3860, y: 985, rx: 360, ry: 45, col: '#4b786c', a: 0.14 },
+      { x: 240, y: 1110, rx: 300, ry: 44, col: '#4a766d', a: 0.15 },
+      { x: 1580, y: 955, rx: 340, ry: 50, col: '#3e6f68', a: 0.17 },
+      { x: 2880, y: 970, rx: 400, ry: 54, col: '#3a6b65', a: 0.17 },
+      { x: 3860, y: 985, rx: 370, ry: 46, col: '#4b786c', a: 0.15 },
     ];
     for (let i = 0; i < reflBands.length; i++) {
       const rb = reflBands[i];
@@ -369,33 +483,32 @@
       ctx.restore();
     }
 
-    // Fine Song-style delicate undulating horizontal water ripples (水波细纹)
+    // Fine Song-style layered water ripple banks (细波纹与浅水鱼鳞纹)
     const dctx = layers.detail;
     dctx.save();
-    // Place ripples in the open water zones (far left expanse, central bay, lower foreground water, right entrance)
     const waterZones = [
-      { x0: 30, x1: 1120, y0: 760, y1: 1245, density: 1.0 },
-      { x0: 1580, x1: 2740, y0: 780, y1: 1245, density: 1.15 },
-      { x0: 2740, x1: 4370, y0: 985, y1: 1245, density: 0.95 },
-      { x0: 3820, x1: 4380, y0: 760, y1: 1020, density: 0.85 },
+      { x0: 30, x1: 1160, y0: 760, y1: 1245, density: 1.25 },
+      { x0: 1580, x1: 2740, y0: 780, y1: 1245, density: 1.4 },
+      { x0: 2740, x1: 4370, y0: 985, y1: 1245, density: 1.15 },
+      { x0: 3820, x1: 4380, y0: 760, y1: 1020, density: 1.0 },
     ];
 
     for (let z = 0; z < waterZones.length; z++) {
       const zone = waterZones[z];
-      const count = Math.floor(((zone.x1 - zone.x0) * (zone.y1 - zone.y0)) / 3400 * zone.density);
+      const count = Math.floor(((zone.x1 - zone.x0) * (zone.y1 - zone.y0)) / 2700 * zone.density);
       for (let i = 0; i < count; i++) {
         const rx = rng.range(zone.x0, zone.x1);
         const ry = rng.range(zone.y0, zone.y1);
         const depthT = (ry - 720) / (H - 720);
-        const len = rng.range(18, 52) * (0.65 + 0.55 * depthT);
-        const amp = rng.range(0.6, 1.8) * (0.6 + 0.5 * depthT);
-        const freq = rng.range(0.14, 0.24);
-        const light = rng.chance(0.45);
+        const len = rng.range(20, 58) * (0.65 + 0.55 * depthT);
+        const amp = rng.range(0.65, 1.9) * (0.6 + 0.5 * depthT);
+        const freq = rng.range(0.14, 0.25);
+        const light = rng.chance(0.46);
 
         dctx.strokeStyle = light
-          ? rgba(PALETTE.silk.mistBright, rng.range(0.14, 0.3))
-          : rgba(PALETTE.ink.mid, rng.range(0.1, 0.24));
-        dctx.lineWidth = rng.range(0.55, 1.05);
+          ? rgba(PALETTE.silk.mistBright, rng.range(0.16, 0.34))
+          : rgba(PALETTE.ink.mid, rng.range(0.12, 0.26));
+        dctx.lineWidth = rng.range(0.55, 1.08);
         dctx.beginPath();
         const segs = 12;
         for (let k = 0; k <= segs; k++) {
@@ -412,7 +525,6 @@
     dctx.restore();
   }
 
-  // Soft silk-colored horizontal valley mist band (烟岚云气) separating depth planes
   function renderMistBand(ctx, spec) {
     const { createRNG } = global.QLJS.prng;
     const { PALETTE, rgba } = global.QLJS.palette;
@@ -451,6 +563,8 @@
   global.QLJS.nature = {
     drawPine,
     drawBroadleaf,
+    drawJiayeTree,
+    drawWillow,
     renderTreeGrove,
     renderShoreRocks,
     renderReeds,

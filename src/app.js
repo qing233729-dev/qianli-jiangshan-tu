@@ -10,11 +10,11 @@
   ];
 
   const STAGES = [
-    { id: 1, name: '一 · 素绢墨稿', targets: { ink: 1, ochre: 0, green: 0, blue: 0, detail: 0, mist: 0 } },
-    { id: 2, name: '二 · 赭石打底', targets: { ink: 1, ochre: 1, green: 0, blue: 0, detail: 0, mist: 0.25 } },
-    { id: 3, name: '三 · 石绿赋彩', targets: { ink: 1, ochre: 1, green: 1, blue: 0, detail: 0, mist: 0.55 } },
-    { id: 4, name: '四 · 石青点染', targets: { ink: 1, ochre: 1, green: 1, blue: 1, detail: 0, mist: 0.85 } },
-    { id: 5, name: '五 · 全卷成画', targets: { ink: 1, ochre: 1, green: 1, blue: 1, detail: 1, mist: 1 } },
+    { id: 1, name: '一 · 素绢墨稿', note: '第一遍 · 素绢墨稿 — 淡墨勾勒峰峦矾头与披麻斧劈皴法', targets: { ink: 1, ochre: 0, green: 0, blue: 0, detail: 0, mist: 0 } },
+    { id: 2, name: '二 · 赭石打底', note: '第二遍 · 赭石打底 — 暖赭铺染山脚沙汀与向阳峭壁亮面', targets: { ink: 1, ochre: 1, green: 0, blue: 0, detail: 0, mist: 0.25 } },
+    { id: 3, name: '三 · 石绿赋彩', note: '第三遍 · 石绿赋彩 — 三绿二绿层叠罩染山腰苍翠丘壑', targets: { ink: 1, ochre: 1, green: 1, blue: 0, detail: 0, mist: 0.55 } },
+    { id: 4, name: '四 · 石青点染', note: '第四遍 · 石青点染 — 头青二青重染峰巅，缀以山巅远树与苔点', targets: { ink: 1, ochre: 1, green: 1, blue: 1, detail: 0, mist: 0.85 } },
+    { id: 5, name: '五 · 全卷成画', note: '第五遍 · 全卷成画 — 补入工笔界画长桥水榭、古塔渔罾、烟岚题识与印章', targets: { ink: 1, ochre: 1, green: 1, blue: 1, detail: 1, mist: 1 } },
   ];
 
   async function init() {
@@ -62,6 +62,11 @@
     const layerAlpha = { ...STAGES[currentStage - 1].targets };
     let livingEnabled = initLiving;
     let autoUnroll = false;
+    let demoTimer = null;
+    let loupeEnabled = false;
+    let pointerX = -999;
+    let pointerY = -999;
+    let pointerInCanvas = false;
     let lightIdx = 0;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
     let viewW = window.innerWidth;
@@ -192,21 +197,38 @@
       btn.className = 'chip stage-chip';
       btn.dataset.stage = String(st.id);
       btn.textContent = st.name;
-      btn.addEventListener('click', () => setStage(st.id));
+      btn.addEventListener('click', () => {
+        stopStageDemo();
+        setStage(st.id);
+        captionEl.textContent = st.note;
+        updateActionButtons();
+      });
       stageGroup.appendChild(btn);
     }
 
     // Top-right action buttons
     const btnAuto = document.getElementById('btn-auto');
+    const btnDemo = document.getElementById('btn-demo');
+    const btnLoupe = document.getElementById('btn-loupe');
     const btnLiving = document.getElementById('btn-living');
     const btnLight = document.getElementById('btn-light');
     const btnExport = document.getElementById('btn-export');
     const btnHideUi = document.getElementById('btn-hide-ui');
     const btnShowUi = document.getElementById('show-ui-btn');
 
+    function stopStageDemo() {
+      if (demoTimer !== null) {
+        clearInterval(demoTimer);
+        demoTimer = null;
+      }
+    }
+
     function updateActionButtons() {
       btnAuto.classList.toggle('active', autoUnroll);
       btnAuto.textContent = autoUnroll ? '暂停展卷' : '自动展卷';
+      btnDemo.classList.toggle('active', demoTimer !== null);
+      btnDemo.textContent = demoTimer !== null ? '停止演示' : '设色演示';
+      btnLoupe.classList.toggle('active', loupeEnabled);
       btnLiving.classList.toggle('active', livingEnabled);
       btnLiving.textContent = livingEnabled ? '入画微动' : '静观古画';
       btnLight.textContent = LIGHTING_PRESETS[lightIdx].label;
@@ -219,6 +241,31 @@
         cam.ty = SCROLL_H * 0.54;
         cam.tzoom = 1.05;
       }
+      updateActionButtons();
+    });
+
+    btnDemo.addEventListener('click', () => {
+      if (demoTimer !== null) {
+        stopStageDemo();
+        updateActionButtons();
+        return;
+      }
+      setStage(1);
+      captionEl.textContent = STAGES[0].note;
+      demoTimer = setInterval(() => {
+        if (currentStage >= 5) {
+          stopStageDemo();
+          updateActionButtons();
+          return;
+        }
+        setStage(currentStage + 1);
+        captionEl.textContent = STAGES[currentStage - 1].note;
+      }, 2800);
+      updateActionButtons();
+    });
+
+    btnLoupe.addEventListener('click', () => {
+      loupeEnabled = !loupeEnabled;
       updateActionButtons();
     });
 
@@ -274,6 +321,9 @@
     });
 
     canvas.addEventListener('pointermove', (e) => {
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      pointerInCanvas = true;
       if (!dragging) return;
       const dx = e.clientX - lastPX;
       const dy = e.clientY - lastPY;
@@ -283,6 +333,10 @@
       cam.tx -= dx / scale;
       cam.ty -= dy / scale;
       clampCameraTargets();
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+      pointerInCanvas = false;
     });
 
     const endDrag = () => {
@@ -355,8 +409,14 @@
       } else if (e.key === 'ArrowRight') {
         cam.tx += 220 / cam.zoom;
         clampCameraTargets();
+      } else if (e.key === 'm' || e.key === 'M') {
+        loupeEnabled = !loupeEnabled;
+        updateActionButtons();
       } else if (e.key >= '1' && e.key <= '5') {
+        stopStageDemo();
         setStage(parseInt(e.key, 10));
+        captionEl.textContent = STAGES[currentStage - 1].note;
+        updateActionButtons();
       }
     });
 
@@ -370,6 +430,15 @@
     global.__QLJS_VIEWER__ = {
       setChapter,
       setStage,
+      setCamera(x, y, zoom) {
+        cam.tx = cam.x = x;
+        cam.ty = cam.y = y;
+        cam.tzoom = cam.zoom = zoom;
+        clampCameraTargets();
+        cam.x = cam.tx;
+        cam.y = cam.ty;
+        cam.zoom = cam.tzoom;
+      },
       setLiving(v) {
         livingEnabled = !!v;
         updateActionButtons();
@@ -511,6 +580,55 @@
       vig.addColorStop(1, `rgba(10,8,6,${light.vignette})`);
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, viewW, viewH);
+
+      // Optional circular Museum Glass Magnifier Loupe (2.4x inspection lens)
+      if (loupeEnabled && pointerInCanvas && !dragging) {
+        const loupeR = 112;
+        const mag = 2.4;
+        const sx = cam.x + (pointerX - viewW * 0.5) / scale;
+        const sy = cam.y + (pointerY - viewH * 0.5) / scale;
+        const lScale = scale * mag;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pointerX, pointerY, loupeR, 0, Math.PI * 2);
+        ctx.clip();
+
+        ctx.fillStyle = '#181511';
+        ctx.fillRect(pointerX - loupeR, pointerY - loupeR, loupeR * 2, loupeR * 2);
+
+        ctx.translate(pointerX, pointerY);
+        ctx.scale(lScale, lScale);
+        ctx.translate(-sx, -sy);
+
+        if (light.filter !== 'none') ctx.filter = light.filter;
+        ctx.drawImage(scroll.canvases.silk, 0, 0);
+        if (layerAlpha.ochre > 0.005) { ctx.globalAlpha = layerAlpha.ochre; ctx.drawImage(scroll.canvases.ochre, 0, 0); }
+        if (layerAlpha.green > 0.005) { ctx.globalAlpha = layerAlpha.green; ctx.drawImage(scroll.canvases.green, 0, 0); }
+        if (layerAlpha.blue > 0.005) { ctx.globalAlpha = layerAlpha.blue; ctx.drawImage(scroll.canvases.blue, 0, 0); }
+        if (layerAlpha.ink > 0.005) { ctx.globalAlpha = layerAlpha.ink; ctx.drawImage(scroll.canvases.ink, 0, 0); }
+        if (layerAlpha.detail > 0.005) { ctx.globalAlpha = layerAlpha.detail; ctx.drawImage(scroll.canvases.detail, 0, 0); }
+        if (layerAlpha.mist > 0.005) { ctx.globalAlpha = layerAlpha.mist; ctx.drawImage(scroll.canvases.mist, 0, 0); }
+        ctx.globalAlpha = 1;
+        if (livingEnabled && layerAlpha.detail > 0.15) {
+          ctx.globalAlpha = layerAlpha.detail;
+          renderLivingOverlay(ctx, scroll.livingState, tSec);
+          ctx.globalAlpha = 1;
+        }
+        ctx.filter = 'none';
+        ctx.restore();
+
+        // Warm gold museum glass rim & subtle inner shadow
+        ctx.save();
+        ctx.strokeStyle = 'rgba(238, 218, 176, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = 'rgba(0,0,0,0.6)';
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(pointerX, pointerY, loupeR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       ctx.restore();
 

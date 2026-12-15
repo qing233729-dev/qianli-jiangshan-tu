@@ -241,7 +241,7 @@ body.ui-hidden #show-ui-btn:hover {
 .caption-card {
   position: fixed;
   left: 50%;
-  bottom: 132px;
+  bottom: 148px;
   transform: translateX(-50%);
   z-index: 18;
   max-width: min(620px, 90vw);
@@ -415,6 +415,8 @@ body.ui-hidden #show-ui-btn:hover {
 
   <div class="top-actions ui-chrome">
     <button id="btn-auto" class="pill-btn" title="自动从右至左徐徐展卷 (空格)">自动展卷</button>
+    <button id="btn-demo" class="pill-btn" title="逐步演示北宋五遍设色工艺">设色演示</button>
+    <button id="btn-loupe" class="pill-btn" title="开启博物放大镜细观笔法与界画 (M)">细观镜</button>
     <button id="btn-living" class="pill-btn active" title="切换云雾/飞瀑/渔舟微动">入画微动</button>
     <button id="btn-light" class="pill-btn" title="切换展陈光效">博物暖光</button>
     <button id="btn-export" class="pill-btn" title="导出 4400×1280 高清长卷 PNG">导出长卷</button>
@@ -1020,11 +1022,11 @@ body.ui-hidden #show-ui-btn:hover {
 
 
 /* ===== mountain.js ===== */
-// Authentic Northern Song blue-green mountain engine (王希孟青绿山水技法：圆浑矾头 · 复峰叠障 · 披麻皴 · 赭绿青叠染)
+// Northern Song blue-green mountain engine v2
+// (圆浑矾头 · 复峰叠障 · 披麻/斧劈皴 · 峭壁赭石亮面 · 山巅远树 · 赭绿青叠染 · 绕岩飞瀑与山涧)
 (function (global) {
   'use strict';
 
-  // Smooth bell-dome & asymmetrical shoulder ridge profile (ZERO triangular needle spikes!)
   function buildMountainProfile(spec, noise, rng) {
     const {
       xStart,
@@ -1041,15 +1043,13 @@ body.ui-hidden #show-ui-btn:hover {
 
     for (let x = xStart; x <= xEnd; x += step) {
       const u = (x - xStart) / span;
-      // Gentle sweeping mountain skirt taper into horizon/water
       const edgeFade = Math.sin(Math.PI * Math.max(0, Math.min(1, u)));
       const smoothEdge = edgeFade * edgeFade * (3 - 2 * edgeFade);
 
-      // Smooth-max blend of rounded Song Dynasty mountain domes & broad rocky shoulders
       let sumExp = 0;
       let weightedH = 0;
       let maxH = 0;
-      const kSmooth = 42; // Soft valley blending radius for natural saddles (山坳)
+      const kSmooth = 42;
 
       for (let i = 0; i < peaks.length; i++) {
         const pk = peaks[i];
@@ -1058,10 +1058,8 @@ body.ui-hidden #show-ui-btn:hover {
         const halfW = dx < 0 ? pk.w * (1 - skew * 0.32) : pk.w * (1 + skew * 0.32);
         const normD = Math.abs(dx) / Math.max(30, halfW);
         if (normD < 1.9) {
-          // Sculpted rounded Northern Song dome (no needle spikes, no flat mesa clamp!)
           const power = pk.flat ? 1.82 : 1.65;
           const dome = Math.exp(-Math.pow(normD * 1.16, power));
-          // Broad graceful foothills spur (延绵余脉)
           const skirt = Math.exp(-Math.pow(normD * 0.58, 2.0));
           const h = (baseY - pk.y) * (dome * 0.8 + skirt * 0.2);
           if (h > maxH) maxH = h;
@@ -1071,17 +1069,16 @@ body.ui-hidden #show-ui-btn:hover {
         }
       }
 
-      // Smoothly blend individual lobes so peaks join in undulating organic Song ridges
       let baseElev = maxH > 0 ? Math.max(maxH, (weightedH / Math.max(1e-6, sumExp)) * 0.94 + maxH * 0.1) : 0;
       baseElev = Math.min(baseElev, maxH * 1.06);
 
-      // Organic Song rocky crags & alum-head undulations (矾头起伏)
+      // Sculpted rocky undulations & Song alum-head crags
       const undul = noise.fbm1(x * 0.0095 + spec.seed * 0.17, 4) * 28 * roughness;
-      const crag = (noise.ridged1(x * 0.019 + spec.seed * 0.31, 3) - 0.44) * 16 * roughness;
-      const micro = noise.noise1(x * 0.055 + spec.seed) * 3.2 * roughness;
+      const crag = (noise.ridged1(x * 0.02 + spec.seed * 0.31, 3) - 0.44) * 18 * roughness;
+      const micro = noise.noise1(x * 0.06 + spec.seed) * 3.4 * roughness;
 
       const edgeWindow = Math.pow(smoothEdge, 0.52);
-      const reliefScale = Math.min(1, baseElev / 80) * edgeWindow;
+      const reliefScale = Math.min(1, baseElev / 78) * edgeWindow;
       const elevation = Math.max(0, baseElev * edgeWindow + (undul + crag + micro) * reliefScale);
       const y = baseY - elevation;
       topPts.push({ x, y, elev: elevation });
@@ -1095,7 +1092,6 @@ body.ui-hidden #show-ui-btn:hover {
     topPts[topPts.length - 1].y = baseY;
     topPts[topPts.length - 1].elev = 0;
 
-    // Undulating shoreline/base contour
     const botPts = [];
     for (let i = topPts.length - 1; i >= 0; i--) {
       const x = topPts[i].x;
@@ -1105,7 +1101,6 @@ body.ui-hidden #show-ui-btn:hover {
       botPts.push({ x, y: by });
     }
 
-    // Locate sculpted summits & shoulder inflections along silhouette
     const summits = [];
     for (let i = 0; i < peaks.length; i++) {
       const pk = peaks[i];
@@ -1127,14 +1122,12 @@ body.ui-hidden #show-ui-btn:hover {
       });
     }
 
-    // Curving flowing internal mountain ridge folds (山势龙脉与折棱)
     const ridges = [];
     for (let i = 0; i < summits.length; i++) {
       const s = summits[i];
       if (s.elev < 36) continue;
-      // Primary sinuous spine flowing down from summit
       const spine = [];
-      const steps = Math.max(10, Math.floor(s.elev / 14));
+      const steps = Math.max(10, Math.floor(s.elev / 13));
       const drift = s.lean * s.elev * 0.92;
       for (let k = 0; k <= steps; k++) {
         const t = k / steps;
@@ -1145,20 +1138,19 @@ body.ui-hidden #show-ui-btn:hover {
       }
       ridges.push({ pts: spine, summit: s, primary: true });
 
-      // Flowing side ridge ribs curving outward like real Song mountain drapery
-      const branchCount = s.isHero ? 4 : s.elev > 150 ? 3 : 2;
+      const branchCount = s.isHero ? 5 : s.elev > 150 ? 3 : 2;
       for (let b = 0; b < branchCount; b++) {
-        const startT = rng.range(0.12, 0.52);
+        const startT = rng.range(0.1, 0.56);
         const sIdx = Math.min(spine.length - 2, Math.floor(startT * spine.length));
         const origin = spine[sIdx];
         const dir = b % 2 === 0 ? -1 : 1;
         const bPts = [];
-        const bSteps = Math.max(6, Math.floor((baseY - origin.y) / 20));
-        const bSpanY = rng.range(0.45, 0.88) * (baseY - origin.y);
-        const bSpanX = dir * (40 + s.w * rng.range(0.32, 0.62));
+        const bSteps = Math.max(6, Math.floor((baseY - origin.y) / 18));
+        const bSpanY = rng.range(0.45, 0.9) * (baseY - origin.y);
+        const bSpanX = dir * (38 + s.w * rng.range(0.3, 0.6));
         for (let k = 0; k <= bSteps; k++) {
           const t = k / bSteps;
-          const arch = Math.sin(t * Math.PI) * 10;
+          const arch = Math.sin(t * Math.PI) * 11;
           const bx = origin.x + bSpanX * Math.pow(t, 0.92) + noise.noise1(t * 3 + b * 7 + i) * 7 * t;
           const by = origin.y + bSpanY * Math.pow(t, 1.08) - arch;
           bPts.push({ x: bx, y: by, t });
@@ -1172,7 +1164,6 @@ body.ui-hidden #show-ui-btn:hover {
       if (topPts[i].y < minY) minY = topPts[i].y;
     }
 
-    // Helper: query top Y at any x inside this mountain range
     function getTopYAt(xq) {
       if (xq <= xStart) return baseY;
       if (xq >= xEnd) return baseY;
@@ -1214,97 +1205,132 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.restore();
   }
 
-  // Paint an authentic anchored rocky ridge shoulder / overlapping crag (坡陀/矾头叠峦 — rooted down into mountain base!)
+  // Miniature distant ridge-top pines & ink-green foliage tufts (山巅远树 — iconic Northern Song scale cue!)
+  function paintDistantRidgeTrees(ctx, x, y, count, scale, rng, alpha = 0.85) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    ctx.save();
+    for (let i = 0; i < count; i++) {
+      const tx = x + rng.gauss(0, 14 * scale);
+      const ty = y + rng.range(-3, 5) * scale;
+      const h = rng.range(7, 15) * scale;
+      // Tiny ink trunk
+      ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.78 * alpha);
+      ctx.lineWidth = Math.max(0.65, 1.0 * scale);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty + 2);
+      ctx.lineTo(tx + rng.range(-1.5, 1.5), ty - h);
+      ctx.stroke();
+
+      // Layered tiny horizontal pine/foliage dashes (远树点叶)
+      const col = rng.chance(0.42) ? PALETTE.green.moss : rng.chance(0.5) ? PALETTE.blue.abyss : PALETTE.green.deep;
+      ctx.fillStyle = rgba(col, 0.82 * alpha);
+      for (let t = 0; t < 3; t++) {
+        const ly = ty - h * (0.45 + t * 0.28);
+        const lw = (4.8 - t * 1.1) * scale * rng.range(0.85, 1.2);
+        const lh = 1.9 * scale;
+        ctx.beginPath();
+        ctx.ellipse(tx, ly, lw, lh, rng.range(-0.15, 0.15), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle warm malachite top highlight
+      ctx.fillStyle = rgba(PALETTE.green.light, 0.35 * alpha);
+      ctx.beginPath();
+      ctx.ellipse(tx - 0.5, ty - h * 0.85, 2.8 * scale, 1.1 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Paint an anchored rocky ridge shoulder / overlapping Song cliff shelf (坡陀/矾头叠峦)
   function paintSubLobe(layers, cx, cy, rx, ry, baseY, cfg, depth, rng, noise, seed) {
-    const { PALETTE, rgba, brushPath, cunfaStroke, mineralDab, mossDot } = global.QLJS.palette;
+    const { PALETTE, rgba, brushPath, cunfaStroke, mossDot } = global.QLJS.palette;
     const pts = [];
-    const segs = 22;
+    const segs = 24;
     for (let i = 0; i <= segs; i++) {
       const u = i / segs;
       const ang = Math.PI + u * Math.PI;
-      const n = 1 + noise.fbm1(u * 4.5 + seed, 2) * 0.15;
+      const n = 1 + noise.fbm1(u * 4.8 + seed, 2) * 0.17;
       pts.push({
         x: cx + Math.cos(ang) * rx * n,
         y: cy + Math.sin(ang) * ry * n,
       });
     }
 
-    const skirtBottom = Math.min(baseY + 8, cy + ry * 1.45);
+    const skirtBottom = Math.min(baseY + 8, cy + ry * 1.55);
     const trace = (c) => {
       c.beginPath();
       c.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
-      // Taper flanks cleanly downward into the parent slope (NEVER a closed floating bubble!)
-      c.lineTo(pts[pts.length - 1].x + rx * 0.22, skirtBottom);
-      c.lineTo(pts[0].x - rx * 0.22, skirtBottom);
+      c.lineTo(pts[pts.length - 1].x + rx * 0.24, skirtBottom);
+      c.lineTo(pts[0].x - rx * 0.24, skirtBottom);
       c.closePath();
     };
 
-    // Warm golden-ochre skirt radiating below this overlapping rocky shoulder
+    // Warm golden-ochre sunlit cheek & skirt radiating below this overlapping rocky shoulder
     {
       const ctx = layers.ochre;
       ctx.save();
       trace(ctx);
-      const og = ctx.createLinearGradient(cx, cy - ry, cx, skirtBottom);
+      const og = ctx.createLinearGradient(cx - rx * 0.2, cy - ry, cx + rx * 0.1, skirtBottom);
       og.addColorStop(0, rgba(PALETTE.ochre.light, 0));
-      og.addColorStop(0.35, rgba(PALETTE.ochre.light, cfg.ochreAlpha * 0.45));
-      og.addColorStop(0.72, rgba(PALETTE.ochre.mid, cfg.ochreAlpha * 0.72));
+      og.addColorStop(0.28, rgba(PALETTE.ochre.light, cfg.ochreAlpha * 0.52));
+      og.addColorStop(0.68, rgba(PALETTE.ochre.mid, cfg.ochreAlpha * 0.78));
       og.addColorStop(1, rgba(PALETTE.ochre.rich, 0));
       ctx.fillStyle = og;
       ctx.fill();
       ctx.restore();
     }
 
-    // Luminous malachite dome glaze fading seamlessly downward into ochre
+    // Luminous emerald malachite glaze wrapping upper crest & lit shoulder
     {
       const ctx = layers.green;
       ctx.save();
       trace(ctx);
       ctx.clip();
-      const gg = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry * 0.85);
-      gg.addColorStop(0, rgba(PALETTE.green.deep, cfg.greenAlpha * 0.78));
-      gg.addColorStop(0.42, rgba(PALETTE.green.emerald, cfg.greenAlpha * 0.65));
-      gg.addColorStop(0.78, rgba(PALETTE.green.light, cfg.greenAlpha * 0.28));
+      const gg = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry * 0.9);
+      gg.addColorStop(0, rgba(PALETTE.green.deep, cfg.greenAlpha * 0.82));
+      gg.addColorStop(0.38, rgba(PALETTE.green.emerald, cfg.greenAlpha * 0.7));
+      gg.addColorStop(0.75, rgba(PALETTE.green.light, cfg.greenAlpha * 0.32));
       gg.addColorStop(1, rgba(PALETTE.green.light, 0));
       ctx.fillStyle = gg;
-      ctx.fillRect(cx - rx * 1.4, cy - ry * 1.2, rx * 2.8, ry * 2.4);
+      ctx.fillRect(cx - rx * 1.4, cy - ry * 1.2, rx * 2.8, ry * 2.5);
       ctx.restore();
     }
 
-    // Gentle velvety azurite crest accent on upper rim only
-    if (ry > 44) {
+    // Deep velvety azurite crest accent on upper rim
+    if (ry > 40) {
       const ctx = layers.blue;
       ctx.save();
       trace(ctx);
       ctx.clip();
-      const bg = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry * 0.05);
-      bg.addColorStop(0, rgba(PALETTE.blue.mid, cfg.blueAlpha * 0.56));
-      bg.addColorStop(0.58, rgba(PALETTE.blue.light, cfg.blueAlpha * 0.24));
+      const bg = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry * 0.08);
+      bg.addColorStop(0, rgba(PALETTE.blue.mid, cfg.blueAlpha * 0.6));
+      bg.addColorStop(0.58, rgba(PALETTE.blue.light, cfg.blueAlpha * 0.25));
       bg.addColorStop(1, rgba(PALETTE.blue.light, 0));
       ctx.fillStyle = bg;
       ctx.fillRect(cx - rx * 1.3, cy - ry * 1.2, rx * 2.6, ry * 1.4);
       ctx.restore();
     }
 
-    // Crisp Song contour outline + dense curved hemp-fiber cunfa strokes (披麻皴)
+    // Crisp Song contour outline + dense curved hemp-fiber & axe-cut cunfa strokes
     {
       const ctx = layers.ink;
       brushPath(ctx, pts, {
-        width: cfg.inkWidth * 0.82,
+        width: cfg.inkWidth * 0.85,
         color: PALETTE.ink.dark,
-        alpha: cfg.inkAlpha * 0.74,
-        taperStart: 0.18,
-        taperEnd: 0.18,
+        alpha: cfg.inkAlpha * 0.76,
+        taperStart: 0.16,
+        taperEnd: 0.16,
         rng,
       });
 
-      const strokeN = Math.max(7, Math.floor((rx / 10) * cfg.cunfaDensity));
+      const strokeN = Math.max(9, Math.floor((rx / 8.5) * cfg.cunfaDensity));
       for (let s = 0; s < strokeN; s++) {
         const idx = rng.int(2, segs - 2);
         const p = pts[idx];
         const side = p.x >= cx ? 1 : -1;
-        const len = rng.range(ry * 0.4, ry * 1.05);
-        const ang = Math.PI * 0.5 + side * rng.range(0.16, 0.5);
+        const len = rng.range(ry * 0.36, ry * 1.1);
+        const ang = Math.PI * 0.5 + side * rng.range(0.16, 0.52);
         cunfaStroke(
           ctx,
           p.x + rng.range(-3, 3),
@@ -1312,35 +1338,92 @@ body.ui-hidden #show-ui-btn:hover {
           p.x + Math.cos(ang) * len,
           p.y + Math.sin(ang) * len,
           {
-            width: rng.range(0.65, 1.3),
+            width: rng.range(0.65, 1.45),
             color: side > 0 ? PALETTE.ink.dark : PALETTE.ink.mid,
-            alpha: cfg.inkAlpha * (side > 0 ? rng.range(0.22, 0.4) : rng.range(0.12, 0.24)),
-            bend: side * rng.range(4, 11),
+            alpha: cfg.inkAlpha * (side > 0 ? rng.range(0.24, 0.44) : rng.range(0.13, 0.26)),
+            bend: side * rng.range(4, 12),
             rng,
           }
         );
       }
     }
 
-    // Moss dots (苔点) tucked neatly along the upper rocky crest seam
-    if (depth !== 'far' && rng.chance(0.82)) {
+    // Moss dots (攒三聚五苔点) & occasional miniature distant shoulder pines
+    if (depth !== 'far') {
       const ctx = layers.blue;
-      const clusters = rng.int(1, 3);
+      const clusters = rng.int(2, 4);
       for (let c = 0; c < clusters; c++) {
-        const pt = pts[rng.int(4, segs - 4)];
+        const pt = pts[rng.int(3, segs - 3)];
         const dots = rng.int(3, 6);
         for (let d = 0; d < dots; d++) {
           mossDot(
             ctx,
-            pt.x + rng.gauss(0, 7),
-            pt.y + rng.range(1, 9),
-            rng.range(1.6, 2.9) * cfg.mossScale,
+            pt.x + rng.gauss(0, 7.5),
+            pt.y + rng.range(1, 10),
+            rng.range(1.6, 3.0) * cfg.mossScale,
             rng.range(-0.35, 0.35),
             rng.chance(0.55) ? PALETTE.ink.deep : PALETTE.blue.abyss,
-            rng.range(0.52, 0.84)
+            rng.range(0.56, 0.88)
           );
         }
       }
+      if (depth === 'mid' && rng.chance(0.45)) {
+        const pt = pts[rng.int(6, segs - 6)];
+        paintDistantRidgeTrees(layers.blue, pt.x, pt.y + 1, rng.int(2, 4), rng.range(0.68, 0.92), rng, 0.78);
+      }
+    }
+  }
+
+  // Paint crisp angular cliff facet & warm ochre exposed sunlit rock cheek (峭壁折面与阳坡亮面)
+  function paintCliffFacet(layers, x, y, w, h, side, cfg, rng) {
+    const { PALETTE, rgba, brushPath, cunfaStroke } = global.QLJS.palette;
+    const ridgePts = [
+      { x: x, y: y },
+      { x: x + side * w * 0.28, y: y + h * 0.35 },
+      { x: x + side * w * 0.14, y: y + h * 0.72 },
+      { x: x + side * w * 0.36, y: y + h },
+    ];
+
+    // Subtle sunlit warm ochre rock cheek on the lit side of the cliff edge
+    const octx = layers.ochre;
+    octx.save();
+    octx.beginPath();
+    octx.moveTo(ridgePts[0].x, ridgePts[0].y);
+    for (let i = 1; i < ridgePts.length; i++) octx.lineTo(ridgePts[i].x, ridgePts[i].y);
+    octx.lineTo(ridgePts[3].x - side * w * 0.75, ridgePts[3].y + 8);
+    octx.lineTo(ridgePts[0].x - side * w * 0.45, ridgePts[0].y + 16);
+    octx.closePath();
+    const og = octx.createLinearGradient(x, y, x - side * w * 0.8, y + h);
+    og.addColorStop(0, rgba(PALETTE.ochre.light, cfg.ochreAlpha * 0.55));
+    og.addColorStop(0.6, rgba(PALETTE.ochre.mid, cfg.ochreAlpha * 0.35));
+    og.addColorStop(1, rgba(PALETTE.ochre.mid, 0));
+    octx.fillStyle = og;
+    octx.fill();
+    octx.restore();
+
+    // Crisp axe-cut shaded strokes (小斧劈皴) hugging the shadowed side of the cliff break
+    const ictx = layers.ink;
+    brushPath(ictx, ridgePts, {
+      width: 1.5,
+      color: PALETTE.ink.deep,
+      alpha: cfg.inkAlpha * 0.72,
+      taperStart: 0.12,
+      taperEnd: 0.3,
+      rng,
+    });
+
+    for (let k = 0; k < 12; k++) {
+      const f = k / 11;
+      const sx = x + side * (w * 0.22 * f + rng.range(2, 10));
+      const sy = y + h * f;
+      const len = rng.range(12, 26);
+      cunfaStroke(ictx, sx, sy, sx + side * rng.range(10, 22), sy + len * 0.78, {
+        width: rng.range(1.1, 2.3),
+        color: PALETTE.ink.dark,
+        alpha: cfg.inkAlpha * rng.range(0.22, 0.42),
+        bend: side * 2,
+        rng,
+      });
     }
   }
 
@@ -1352,7 +1435,7 @@ body.ui-hidden #show-ui-btn:hover {
     const seed = spec.seed || 1000;
     const rng = createRNG(seed);
     const noise = createNoise(seed + 77);
-    const depth = spec.depth || 'mid'; // 'far' | 'mid' | 'near'
+    const depth = spec.depth || 'mid';
     const lightDir = spec.lightDir !== undefined ? spec.lightDir : -1;
     const mistBase = spec.mistBase !== undefined ? spec.mistBase : depth === 'far' ? 88 : depth === 'mid' ? 44 : 0;
 
@@ -1364,10 +1447,10 @@ body.ui-hidden #show-ui-btn:hover {
         ? {
             inkAlpha: 0.28,
             inkWidth: 1.0,
-            cunfaDensity: 0.35,
+            cunfaDensity: 0.36,
             ochreAlpha: 0.28,
             greenAlpha: 0.44,
-            blueAlpha: 0.65,
+            blueAlpha: 0.66,
             blueHeightRatio: 0.68,
             mossScale: 0.3,
             greenColors: [PALETTE.green.pale, PALETTE.green.light],
@@ -1375,31 +1458,30 @@ body.ui-hidden #show-ui-btn:hover {
           }
         : depth === 'mid'
         ? {
-            inkAlpha: 0.8,
-            inkWidth: 1.75,
-            cunfaDensity: 1.15,
-            ochreAlpha: 0.82,
-            greenAlpha: 0.88,
-            blueAlpha: 0.94,
+            inkAlpha: 0.82,
+            inkWidth: 1.8,
+            cunfaDensity: 1.25,
+            ochreAlpha: 0.85,
+            greenAlpha: 0.9,
+            blueAlpha: 0.95,
             blueHeightRatio: 0.46,
-            mossScale: 1.0,
+            mossScale: 1.05,
             greenColors: [PALETTE.green.light, PALETTE.green.mid, PALETTE.green.deep],
             blueColors: [PALETTE.blue.light, PALETTE.blue.mid, PALETTE.blue.deep],
           }
         : {
-            inkAlpha: 0.88,
-            inkWidth: 1.95,
-            cunfaDensity: 1.25,
-            ochreAlpha: 0.88,
-            greenAlpha: 0.9,
-            blueAlpha: 0.82,
+            inkAlpha: 0.9,
+            inkWidth: 1.98,
+            cunfaDensity: 1.32,
+            ochreAlpha: 0.9,
+            greenAlpha: 0.92,
+            blueAlpha: 0.84,
             blueHeightRatio: 0.32,
-            mossScale: 1.15,
+            mossScale: 1.18,
             greenColors: [PALETTE.green.light, PALETTE.green.mid, PALETTE.green.deep],
             blueColors: [PALETTE.blue.mid, PALETTE.blue.deep, PALETTE.blue.abyss],
           };
 
-    // Occlude farther mountains cleanly
     eraseBehindMountain(layers.ink, profile, mistBase);
     eraseBehindMountain(layers.ochre, profile, mistBase);
     eraseBehindMountain(layers.green, profile, mistBase);
@@ -1407,7 +1489,7 @@ body.ui-hidden #show-ui-btn:hover {
     if (depth !== 'far') eraseBehindMountain(layers.detail, profile, mistBase);
 
     // =========================================================================
-    // LAYER 1: 素绢墨稿 (inkLayer) — Flowing Song contours & rich hemp-fiber cunfa
+    // LAYER 1: 素绢墨稿 (inkLayer)
     // =========================================================================
     {
       const ctx = layers.ink;
@@ -1415,12 +1497,11 @@ body.ui-hidden #show-ui-btn:hover {
       traceMountainPath(ctx, profile);
       ctx.clip();
 
-      // 1a. Sculptural ink volume wash along shaded flanks of every ridge spine
       for (let r = 0; r < profile.ridges.length; r++) {
         const ridge = profile.ridges[r];
         const pts = ridge.pts;
         const shadowSide = -lightDir;
-        const spread = (ridge.primary ? 58 : 30) * (depth === 'far' ? 0.7 : 1);
+        const spread = (ridge.primary ? 62 : 32) * (depth === 'far' ? 0.7 : 1);
 
         ctx.save();
         ctx.beginPath();
@@ -1438,21 +1519,21 @@ body.ui-hidden #show-ui-btn:hover {
           pts[Math.floor(pts.length * 0.55)].x + shadowSide * spread,
           pts[pts.length - 1].y
         );
-        const washA = (ridge.primary ? 0.22 : 0.14) * cfg.inkAlpha;
-        g.addColorStop(0, rgba(PALETTE.ink.wash, washA * 1.15));
-        g.addColorStop(0.55, rgba(PALETTE.ink.wash, washA * 0.52));
+        const washA = (ridge.primary ? 0.24 : 0.15) * cfg.inkAlpha;
+        g.addColorStop(0, rgba(PALETTE.ink.wash, washA * 1.18));
+        g.addColorStop(0.55, rgba(PALETTE.ink.wash, washA * 0.54));
         g.addColorStop(1, rgba(PALETTE.ink.wash, 0));
         ctx.fillStyle = g;
         ctx.fill();
         ctx.restore();
       }
 
-      // 1b. Dense flowing hemp-fiber & lotus-leaf cunfa strokes (披麻皴 / 荷叶皴) draped along contours
+      // Rich curved hemp-fiber & axe-cut cunfa strokes
       for (let r = 0; r < profile.ridges.length; r++) {
         const ridge = profile.ridges[r];
         const pts = ridge.pts;
         const shadowSide = -lightDir;
-        const strokeCount = Math.floor((ridge.primary ? 48 : 22) * cfg.cunfaDensity);
+        const strokeCount = Math.floor((ridge.primary ? 56 : 26) * cfg.cunfaDensity);
 
         for (let s = 0; s < strokeCount; s++) {
           const idx = rng.int(0, pts.length - 2);
@@ -1460,36 +1541,35 @@ body.ui-hidden #show-ui-btn:hover {
           const pNext = pts[idx + 1];
           const slopeAngle = Math.atan2(pNext.y - p.y, pNext.x - p.x);
 
-          const isUpper = p.t < 0.42;
-          const offset = rng.range(1, isUpper ? 34 : 68) * shadowSide;
+          const isUpper = p.t < 0.44;
+          const offset = rng.range(1, isUpper ? 38 : 74) * shadowSide;
           const ox = p.x + offset + rng.range(-6, 6);
           const oy = p.y + rng.range(-5, 10);
-          const len = isUpper ? rng.range(16, 38) : rng.range(30, 74);
+          const len = isUpper ? rng.range(16, 40) : rng.range(30, 76);
           const ang = slopeAngle + shadowSide * rng.range(0.14, 0.48) + rng.range(-0.1, 0.1);
 
           cunfaStroke(ctx, ox, oy, ox + Math.cos(ang) * len, oy + Math.sin(ang) * len, {
-            width: rng.range(0.7, isUpper ? 1.9 : 1.35) * (depth === 'far' ? 0.65 : 1),
+            width: rng.range(0.7, isUpper ? 2.0 : 1.38) * (depth === 'far' ? 0.65 : 1),
             color: isUpper ? PALETTE.ink.dark : PALETTE.ink.mid,
-            alpha: rng.range(0.16, isUpper ? 0.42 : 0.32) * cfg.inkAlpha,
-            bend: shadowSide * rng.range(4, 12),
+            alpha: rng.range(0.18, isUpper ? 0.44 : 0.34) * cfg.inkAlpha,
+            bend: shadowSide * rng.range(4, 13),
             rng,
           });
         }
 
-        // Lit-side sparser contour texture strokes
         if (ridge.primary && depth !== 'far') {
-          const litCount = Math.floor(20 * cfg.cunfaDensity);
+          const litCount = Math.floor(24 * cfg.cunfaDensity);
           for (let s = 0; s < litCount; s++) {
             const idx = rng.int(1, pts.length - 2);
             const p = pts[idx];
-            const ox = p.x + lightDir * rng.range(8, 48);
+            const ox = p.x + lightDir * rng.range(8, 52);
             const oy = p.y + rng.range(-4, 12);
-            const len = rng.range(24, 54);
-            const ang = Math.PI * 0.5 + lightDir * rng.range(0.25, 0.62);
+            const len = rng.range(24, 58);
+            const ang = Math.PI * 0.5 + lightDir * rng.range(0.24, 0.62);
             cunfaStroke(ctx, ox, oy, ox + Math.cos(ang) * len, oy + Math.sin(ang) * len, {
-              width: rng.range(0.65, 1.15),
+              width: rng.range(0.65, 1.18),
               color: PALETTE.ink.light,
-              alpha: rng.range(0.14, 0.28) * cfg.inkAlpha,
+              alpha: rng.range(0.15, 0.3) * cfg.inkAlpha,
               bend: lightDir * rng.range(4, 10),
               rng,
             });
@@ -1497,13 +1577,12 @@ body.ui-hidden #show-ui-btn:hover {
         }
       }
 
-      // 1c. Sinuous internal ridge ink lines
       for (let r = 0; r < profile.ridges.length; r++) {
         const ridge = profile.ridges[r];
         brushPath(ctx, ridge.pts, {
-          width: (ridge.primary ? 1.55 : 1.05) * (depth === 'far' ? 0.6 : 1),
+          width: (ridge.primary ? 1.6 : 1.1) * (depth === 'far' ? 0.6 : 1),
           color: ridge.primary ? PALETTE.ink.dark : PALETTE.ink.mid,
-          alpha: cfg.inkAlpha * (ridge.primary ? 0.68 : 0.46),
+          alpha: cfg.inkAlpha * (ridge.primary ? 0.72 : 0.48),
           taperStart: 0.12,
           taperEnd: 0.45,
           rng,
@@ -1512,11 +1591,10 @@ body.ui-hidden #show-ui-btn:hover {
 
       ctx.restore();
 
-      // Exterior contour line
       brushPath(ctx, profile.topPts, {
         width: cfg.inkWidth,
         color: depth === 'far' ? PALETTE.ink.light : PALETTE.ink.deep,
-        alpha: cfg.inkAlpha * 0.9,
+        alpha: cfg.inkAlpha * 0.92,
         taperStart: 0.1,
         taperEnd: 0.1,
         jitter: depth === 'far' ? 0.25 : 0.45,
@@ -1525,7 +1603,7 @@ body.ui-hidden #show-ui-btn:hover {
     }
 
     // =========================================================================
-    // LAYER 2: 赭石打底 (ochreLayer) — Luminous ochre earth base & sunlit folds
+    // LAYER 2: 赭石打底 (ochreLayer)
     // =========================================================================
     {
       const ctx = layers.ochre;
@@ -1534,37 +1612,37 @@ body.ui-hidden #show-ui-btn:hover {
       ctx.clip();
 
       const og = ctx.createLinearGradient(0, profile.minY, 0, profile.baseY + 12);
-      og.addColorStop(0.0, rgba(PALETTE.ochre.light, cfg.ochreAlpha * 0.14));
-      og.addColorStop(0.38, rgba(PALETTE.ochre.mid, cfg.ochreAlpha * 0.56));
-      og.addColorStop(0.72, rgba(PALETTE.ochre.rich, cfg.ochreAlpha * 0.9));
-      og.addColorStop(0.94, rgba(PALETTE.ochre.mid, cfg.ochreAlpha * 0.94));
-      og.addColorStop(1.0, rgba(PALETTE.ochre.sand, cfg.ochreAlpha * (mistBase > 0 ? 0.12 : 0.85)));
+      og.addColorStop(0.0, rgba(PALETTE.ochre.light, cfg.ochreAlpha * 0.16));
+      og.addColorStop(0.36, rgba(PALETTE.ochre.mid, cfg.ochreAlpha * 0.58));
+      og.addColorStop(0.7, rgba(PALETTE.ochre.rich, cfg.ochreAlpha * 0.92));
+      og.addColorStop(0.94, rgba(PALETTE.ochre.mid, cfg.ochreAlpha * 0.95));
+      og.addColorStop(1.0, rgba(PALETTE.ochre.sand, cfg.ochreAlpha * (mistBase > 0 ? 0.12 : 0.88)));
       ctx.fillStyle = og;
       ctx.fillRect(profile.xStart - 5, profile.minY - 5, profile.xEnd - profile.xStart + 10, height + 30);
 
-      const dabCount = Math.floor((profile.xEnd - profile.xStart) / (depth === 'far' ? 40 : 20));
+      const dabCount = Math.floor((profile.xEnd - profile.xStart) / (depth === 'far' ? 38 : 18));
       for (let i = 0; i < dabCount; i++) {
         const dx = rng.range(profile.xStart + 12, profile.xEnd - 12);
         const topY = profile.getTopYAt(dx);
         const elev = profile.baseY - topY;
         if (elev < 20) continue;
-        const dy = topY + elev * rng.range(0.45, 0.96);
+        const dy = topY + elev * rng.range(0.42, 0.96);
         mineralDab(
           ctx,
           dx,
           dy,
-          rng.range(28, 78),
-          rng.range(16, 44),
+          rng.range(36, 88),
+          rng.range(20, 48),
           rng.range(-0.35, 0.35),
-          rng.chance(0.55) ? PALETTE.ochre.light : PALETTE.ochre.rich,
-          cfg.ochreAlpha * rng.range(0.22, 0.45)
+          rng.chance(0.58) ? PALETTE.ochre.light : PALETTE.ochre.rich,
+          cfg.ochreAlpha * rng.range(0.18, 0.36)
         );
       }
       ctx.restore();
     }
 
     // =========================================================================
-    // LAYER 3: 石绿赋彩 (greenLayer) — Velvety Malachite Slopes
+    // LAYER 3: 石绿赋彩 (greenLayer) — Luminous Emerald Malachite
     // =========================================================================
     {
       const ctx = layers.green;
@@ -1577,7 +1655,7 @@ body.ui-hidden #show-ui-btn:hover {
         const tp = profile.topPts[i];
         const elev = profile.baseY - tp.y;
         const wave = noise.fbm1(tp.x * 0.012 + seed * 0.5, 3) * 0.16;
-        const keepRatio = clamp((depth === 'near' ? 0.64 : 0.7) + wave, 0.42, 0.86);
+        const keepRatio = clamp((depth === 'near' ? 0.64 : 0.72) + wave, 0.42, 0.86);
         greenFootPts.push({ x: tp.x, y: tp.y + elev * keepRatio });
       }
 
@@ -1588,37 +1666,38 @@ body.ui-hidden #show-ui-btn:hover {
       ctx.closePath();
 
       const gg = ctx.createLinearGradient(0, profile.minY, 0, profile.baseY);
-      gg.addColorStop(0.0, rgba(cfg.greenColors[cfg.greenColors.length - 1], cfg.greenAlpha * 0.92));
-      gg.addColorStop(0.48, rgba(cfg.greenColors[Math.min(1, cfg.greenColors.length - 1)], cfg.greenAlpha * 0.86));
-      gg.addColorStop(0.8, rgba(cfg.greenColors[0], cfg.greenAlpha * 0.54));
+      gg.addColorStop(0.0, rgba(cfg.greenColors[cfg.greenColors.length - 1], cfg.greenAlpha * 0.94));
+      gg.addColorStop(0.46, rgba(cfg.greenColors[Math.min(1, cfg.greenColors.length - 1)], cfg.greenAlpha * 0.88));
+      gg.addColorStop(0.8, rgba(cfg.greenColors[0], cfg.greenAlpha * 0.56));
       gg.addColorStop(1.0, rgba(cfg.greenColors[0], 0));
       ctx.fillStyle = gg;
       ctx.fill();
 
+      // Luminous sunlit malachite highlight veils along mid-slopes (三绿明润质感)
       const gDabs = Math.floor((profile.xEnd - profile.xStart) / (depth === 'far' ? 32 : 16));
       for (let i = 0; i < gDabs; i++) {
         const dx = rng.range(profile.xStart + 10, profile.xEnd - 10);
         const topY = profile.getTopYAt(dx);
         const elev = profile.baseY - topY;
         if (elev < 20) continue;
-        const frac = rng.range(0.14, 0.72);
+        const frac = rng.range(0.16, 0.72);
         const dy = topY + elev * frac;
-        const col = frac > 0.46 ? PALETTE.green.light : rng.chance(0.5) ? PALETTE.green.emerald : PALETTE.green.mid;
+        const col = frac > 0.44 ? PALETTE.green.light : rng.chance(0.5) ? PALETTE.green.emerald : PALETTE.green.mid;
         mineralDab(
           ctx,
           dx,
           dy,
-          rng.range(48, 110),
-          rng.range(34, 72),
+          rng.range(52, 118),
+          rng.range(36, 76),
           rng.range(-0.3, 0.3),
           col,
-          cfg.greenAlpha * rng.range(0.11, 0.24)
+          cfg.greenAlpha * rng.range(0.12, 0.25)
         );
       }
 
       if (grainPattern) {
         ctx.globalCompositeOperation = 'source-atop';
-        ctx.globalAlpha = depth === 'far' ? 0.2 : 0.42;
+        ctx.globalAlpha = depth === 'far' ? 0.2 : 0.45;
         ctx.fillStyle = grainPattern;
         ctx.fillRect(profile.xStart, profile.minY, profile.xEnd - profile.xStart, height + 10);
         ctx.globalAlpha = 1;
@@ -1628,7 +1707,7 @@ body.ui-hidden #show-ui-btn:hover {
     }
 
     // =========================================================================
-    // LAYER 4: 石青点染 (blueLayer) — Rich Velvety Azurite Crowns
+    // LAYER 4: 石青点染 (blueLayer) — Velvety Azurite Crowns & Moss Dots
     // =========================================================================
     {
       const ctx = layers.blue;
@@ -1641,8 +1720,8 @@ body.ui-hidden #show-ui-btn:hover {
         const tp = profile.topPts[i];
         const elev = profile.baseY - tp.y;
         const wave = noise.fbm1(tp.x * 0.015 + seed * 1.1, 3) * 0.14;
-        const heightBoost = clamp((elev - 110) / 360, 0, 0.22);
-        const capRatio = clamp(cfg.blueHeightRatio + heightBoost + wave, 0.16, 0.76);
+        const heightBoost = clamp((elev - 105) / 350, 0, 0.24);
+        const capRatio = clamp(cfg.blueHeightRatio + heightBoost + wave, 0.16, 0.78);
         blueBandPts.push({ x: tp.x, y: tp.y + elev * capRatio });
       }
 
@@ -1654,13 +1733,12 @@ body.ui-hidden #show-ui-btn:hover {
 
       const bg = ctx.createLinearGradient(0, profile.minY, 0, profile.minY + height * 0.78);
       bg.addColorStop(0.0, rgba(cfg.blueColors[cfg.blueColors.length - 1], cfg.blueAlpha * 0.96));
-      bg.addColorStop(0.45, rgba(cfg.blueColors[Math.min(1, cfg.blueColors.length - 1)], cfg.blueAlpha * 0.8));
+      bg.addColorStop(0.44, rgba(cfg.blueColors[Math.min(1, cfg.blueColors.length - 1)], cfg.blueAlpha * 0.82));
       bg.addColorStop(0.8, rgba(cfg.blueColors[0], cfg.blueAlpha * 0.34));
       bg.addColorStop(1.0, rgba(cfg.blueColors[0], 0));
       ctx.fillStyle = bg;
       ctx.fill();
 
-      // Broad velvety azurite mineral glazes along summit crowns (NO small polka-dot blotches!)
       for (let s = 0; s < profile.summits.length; s++) {
         const sm = profile.summits[s];
         if (sm.elev < 55) continue;
@@ -1680,8 +1758,8 @@ body.ui-hidden #show-ui-btn:hover {
             ctx,
             rx,
             ry,
-            rng.range(58, 125),
-            rng.range(32, 68),
+            rng.range(60, 128),
+            rng.range(34, 70),
             rng.range(-0.25, 0.25),
             col,
             cfg.blueAlpha * rng.range(0.1, 0.2)
@@ -1691,28 +1769,28 @@ body.ui-hidden #show-ui-btn:hover {
 
       if (grainPattern) {
         ctx.globalCompositeOperation = 'source-atop';
-        ctx.globalAlpha = depth === 'far' ? 0.18 : 0.46;
+        ctx.globalAlpha = depth === 'far' ? 0.18 : 0.48;
         ctx.fillStyle = grainPattern;
         ctx.fillRect(profile.xStart, profile.minY, profile.xEnd - profile.xStart, height + 10);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
       }
 
-      // Moss dots (苔点) along upper rocky crests & shoulders
+      // Dense structural Song moss dots (攒三聚五苔点) along upper rocky crests
       if (cfg.mossScale > 0.4) {
-        for (let i = 6; i < profile.topPts.length - 6; i += rng.int(7, 15)) {
+        for (let i = 6; i < profile.topPts.length - 6; i += rng.int(6, 13)) {
           const tp = profile.topPts[i];
-          if (tp.elev < 50 || !rng.chance(0.62)) continue;
-          const cluster = rng.int(3, 7);
+          if (tp.elev < 45 || !rng.chance(0.68)) continue;
+          const cluster = rng.int(3, 8);
           for (let c = 0; c < cluster; c++) {
             mossDot(
               ctx,
-              tp.x + rng.gauss(0, 9),
-              tp.y + rng.range(2, 14),
-              rng.range(1.6, 3.1) * cfg.mossScale,
+              tp.x + rng.gauss(0, 9.5),
+              tp.y + rng.range(2, 15),
+              rng.range(1.6, 3.2) * cfg.mossScale,
               rng.range(-0.4, 0.4),
               rng.chance(0.55) ? PALETTE.ink.deep : PALETTE.blue.abyss,
-              rng.range(0.55, 0.86)
+              rng.range(0.58, 0.88)
             );
           }
         }
@@ -1721,42 +1799,73 @@ body.ui-hidden #show-ui-btn:hover {
     }
 
     // =========================================================================
-    // LAYER 4B: Overlapping Song Sub-Lobes / Alum-Head Terraces (复峰坡陀叠石)
-    // Creates the authentic interlocking golden-ochre + emerald + azurite folds!
+    // LAYER 4B: Sculpted Cliff Facets, Anchored Sub-Ridges & Ridge-Top Distant Pines
     // =========================================================================
     if (depth !== 'far') {
-      const lobeCount = Math.max(4, Math.floor((profile.xEnd - profile.xStart) / 145));
-      const subLobes = [];
-      for (let i = 0; i < lobeCount; i++) {
-        const u = (i + 0.5 + rng.range(-0.28, 0.28)) / lobeCount;
-        const lx = profile.xStart + (profile.xEnd - profile.xStart) * clamp(u, 0.12, 0.88);
-        const topY = profile.getTopYAt(lx);
-        const elev = profile.baseY - topY;
-        if (elev < 85) continue;
-        const ry = rng.range(36, Math.min(92, elev * 0.42));
-        const rx = ry * rng.range(1.35, 2.2);
-        const ly = topY + elev * rng.range(0.54, 0.86);
-        subLobes.push({ lx, ly, rx, ry, s: seed + i * 31 });
-      }
-      subLobes.sort((a, b) => a.ly - b.ly);
-
-      // Clip sub-lobes cleanly inside the parent mountain silhouette
       for (const key of ['ink', 'ochre', 'green', 'blue']) {
         layers[key].save();
         traceMountainPath(layers[key], profile);
         layers[key].clip();
       }
+
+      // Exposed sunlit rock cliff facets on hero peaks (峭壁折面)
+      if (depth === 'mid') {
+        for (let s = 0; s < profile.summits.length; s++) {
+          const sm = profile.summits[s];
+          if (sm.elev < 200) continue;
+          const facets = sm.isHero ? 2 : 1;
+          for (let f = 0; f < facets; f++) {
+            const side = f % 2 === 0 ? 1 : -1;
+            const fx = sm.x + side * rng.range(28, sm.w * 0.34);
+            const fy = sm.y + rng.range(sm.elev * 0.22, sm.elev * 0.45);
+            paintCliffFacet(layers, fx, fy, rng.range(42, 74), rng.range(65, 118), side, cfg, rng);
+          }
+        }
+      }
+
+      // Overlapping anchored rocky shoulders (坡陀叠石)
+      const lobeCount = Math.max(5, Math.floor((profile.xEnd - profile.xStart) / 132));
+      const subLobes = [];
+      for (let i = 0; i < lobeCount; i++) {
+        const u = (i + 0.5 + rng.range(-0.26, 0.26)) / lobeCount;
+        const lx = profile.xStart + (profile.xEnd - profile.xStart) * clamp(u, 0.1, 0.9);
+        const topY = profile.getTopYAt(lx);
+        const elev = profile.baseY - topY;
+        if (elev < 80) continue;
+        const ry = rng.range(38, Math.min(96, elev * 0.44));
+        const rx = ry * rng.range(1.38, 2.25);
+        const ly = topY + elev * rng.range(0.5, 0.86);
+        subLobes.push({ lx, ly, rx, ry, s: seed + i * 31 });
+      }
+      subLobes.sort((a, b) => a.ly - b.ly);
+
       for (let i = 0; i < subLobes.length; i++) {
         const lb = subLobes[i];
         paintSubLobe(layers, lb.lx, lb.ly, lb.rx, lb.ry, profile.baseY, cfg, depth, rng, noise, lb.s);
       }
+
       for (const key of ['ink', 'ochre', 'green', 'blue']) {
         layers[key].restore();
       }
-    }
 
-    // Crisp outer re-outline (复勾提神) on mid/near ranges
-    if (depth !== 'far') {
+      // Miniature distant pines perched right along upper rocky ridges & saddles (山巅远树 — OUTSIDE clip so crowns rise into sky!)
+      if (depth === 'mid') {
+        for (let i = 10; i < profile.topPts.length - 10; i += rng.int(16, 30)) {
+          const tp = profile.topPts[i];
+          if (tp.elev < 120 || !rng.chance(0.55)) continue;
+          paintDistantRidgeTrees(
+            layers.blue,
+            tp.x,
+            tp.y + 1.5,
+            rng.int(2, 5),
+            rng.range(0.55, 0.88),
+            rng,
+            0.82
+          );
+        }
+      }
+
+      // Crisp outer re-outline (复勾提神)
       brushPath(layers.blue, profile.topPts, {
         width: cfg.inkWidth * 0.72,
         color: PALETTE.ink.deep,
@@ -1767,7 +1876,7 @@ body.ui-hidden #show-ui-btn:hover {
       });
     }
 
-    // Softly feather bottom edge into valley mist across all layers when mistBase > 0
+    // Softly feather bottom skirt into valley mist when mistBase > 0
     if (mistBase > 0) {
       for (const key of ['ink', 'ochre', 'green', 'blue']) {
         const ctx = layers[key];
@@ -1787,7 +1896,7 @@ body.ui-hidden #show-ui-btn:hover {
     return profile;
   }
 
-  // Organic elongated winding Song rocky spit / peninsula (长汀曲岸 — NOT flat round ovals!)
+  // Organic elongated winding Song rocky spit / peninsula (长汀曲岸)
   function renderSandbar(layers, spec) {
     const { createRNG, createNoise } = global.QLJS.prng;
     const { PALETTE, rgba, brushPath, cunfaStroke, mineralDab } = global.QLJS.palette;
@@ -1801,10 +1910,8 @@ body.ui-hidden #show-ui-btn:hover {
       const a = (i / steps) * Math.PI * 2;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      // Elongated tapering tips & irregular coves along shoreline
       const taper = 1 + 0.18 * Math.cos(a * 2 + skew);
       const cove = 1 + noise.fbm1(i * 0.28 + spec.seed, 3) * 0.28;
-      // Gently sloped top bank, flatter natural water edge on bottom
       const py = sa < 0 ? sa * ry * 1.15 * (0.85 + 0.3 * Math.cos(a + skew)) : sa * ry * 0.48;
       pts.push({
         x: x + ca * rx * taper * cove,
@@ -1828,13 +1935,12 @@ body.ui-hidden #show-ui-btn:hover {
       ctx.restore();
     }
 
-    // Warm ochre sandy shoreline gradient
     {
       const ctx = layers.ochre;
       ctx.save();
       trace(ctx);
       const g = ctx.createLinearGradient(x, y - ry * 1.1, x, y + ry * 0.55);
-      g.addColorStop(0, rgba(PALETTE.ochre.light, 0.9));
+      g.addColorStop(0, rgba(PALETTE.ochre.light, 0.92));
       g.addColorStop(0.55, rgba(PALETTE.ochre.mid, 0.92));
       g.addColorStop(0.88, rgba(PALETTE.ochre.rich, 0.78));
       g.addColorStop(1, rgba(PALETTE.ochre.dark, 0.5));
@@ -1843,13 +1949,12 @@ body.ui-hidden #show-ui-btn:hover {
       ctx.restore();
     }
 
-    // Verdant malachite turf knolls along inner bank
     if (greenCap) {
       const ctx = layers.green;
       ctx.save();
       trace(ctx);
       ctx.clip();
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < 16; i++) {
         mineralDab(
           ctx,
           x + rng.range(-rx * 0.68, rx * 0.68),
@@ -1858,95 +1963,92 @@ body.ui-hidden #show-ui-btn:hover {
           rng.range(ry * 0.28, ry * 0.58),
           rng.range(-0.18, 0.18),
           rng.chance(0.55) ? PALETTE.green.light : PALETTE.green.mid,
-          rng.range(0.32, 0.62)
+          rng.range(0.32, 0.64)
         );
       }
       ctx.restore();
     }
 
-    // Expressive ink bank contour + tiny shoreline slope cunfa strokes
     {
       const ctx = layers.ink;
       const topArc = pts.slice(Math.floor(steps * 0.5), steps).concat([pts[0]]);
       const botArc = pts.slice(0, Math.floor(steps * 0.52));
       brushPath(ctx, topArc, { width: 1.15, color: PALETTE.ink.mid, alpha: 0.55, rng });
-      brushPath(ctx, botArc, { width: 1.5, color: PALETTE.ink.dark, alpha: 0.78, rng });
+      brushPath(ctx, botArc, { width: 1.5, color: PALETTE.ink.dark, alpha: 0.8, rng });
       for (let i = 4; i < topArc.length - 4; i += 4) {
         const p = topArc[i];
         cunfaStroke(ctx, p.x, p.y + 2, p.x + rng.range(-8, 10), p.y + rng.range(8, 16), {
           width: 0.75,
           color: PALETTE.ink.mid,
-          alpha: 0.32,
+          alpha: 0.34,
           rng,
         });
       }
     }
   }
 
-  // Organic rocky-cleft cascading Song waterfall (NO dark box — hugs actual mountain gorge naturally!)
+  // Organic splitting multi-tier Song waterfall (绕岩三叠飞瀑) + splitting boulders
   function renderWaterfall(layers, spec) {
     const { createRNG } = global.QLJS.prng;
     const { PALETTE, rgba, brushPath, mineralDab } = global.QLJS.palette;
     const rng = createRNG(spec.seed || 909);
-    const { x, yTop, yBot, width = 20, tiers = 3 } = spec;
+    const { x, yTop, yBot, width = 22, tiers = 3 } = spec;
 
     const ctx = layers.detail;
     const totalH = yBot - yTop;
 
-    // Subtle organic cleft ink framing lines on left & right rocky walls flanking the cascade
+    // Organic rocky gorge wall contours flanking the cascade
     brushPath(
       ctx,
       [
-        { x: x - width * 0.75, y: yTop - 4 },
-        { x: x - width * 0.9, y: yTop + totalH * 0.35 },
-        { x: x - width * 1.15, y: yTop + totalH * 0.72 },
-        { x: x - width * 1.35, y: yBot - 6 },
+        { x: x - width * 0.78, y: yTop - 4 },
+        { x: x - width * 0.95, y: yTop + totalH * 0.34 },
+        { x: x - width * 1.2, y: yTop + totalH * 0.7 },
+        { x: x - width * 1.4, y: yBot - 6 },
       ],
-      { width: 1.8, color: PALETTE.ink.deep, alpha: 0.58, rng }
+      { width: 1.9, color: PALETTE.ink.deep, alpha: 0.6, rng }
     );
     brushPath(
       ctx,
       [
-        { x: x + width * 0.75, y: yTop - 4 },
-        { x: x + width * 0.95, y: yTop + totalH * 0.38 },
-        { x: x + width * 1.2, y: yTop + totalH * 0.75 },
-        { x: x + width * 1.45, y: yBot - 6 },
+        { x: x + width * 0.78, y: yTop - 4 },
+        { x: x + width * 1.0, y: yTop + totalH * 0.38 },
+        { x: x + width * 1.25, y: yTop + totalH * 0.74 },
+        { x: x + width * 1.5, y: yBot - 6 },
       ],
-      { width: 1.8, color: PALETTE.ink.deep, alpha: 0.58, rng }
+      { width: 1.9, color: PALETTE.ink.deep, alpha: 0.6, rng }
     );
 
-    // Subtle damp mineral blue-ink crevice shading softly feathered right beside the water (NOT a box!)
+    // Subtle damp mineral blue crevice shading feathered behind the cascade
     for (let k = 0; k < 10; k++) {
       const f = k / 9;
       mineralDab(
         ctx,
         x + Math.sin(f * 3) * 5,
         yTop + f * totalH,
-        width * (1.1 + f * 0.5),
+        width * (1.15 + f * 0.5),
         totalH * 0.14,
         0,
         PALETTE.blue.abyss,
-        0.22
+        0.24
       );
     }
 
-    // Winding multi-tiered mineral-white gongbi water cascade (工笔白丝飞瀑)
     let curY = yTop;
     let curX = x;
     for (let t = 0; t < tiers; t++) {
-      const tierH = (totalH / tiers) * (t === tiers - 1 ? 1.05 : 0.96);
+      const tierH = (totalH / tiers) * (t === tiers - 1 ? 1.06 : 0.96);
       const nextY = Math.min(yBot, curY + tierH);
       const nextX = curX + (t % 2 === 0 ? -9 : 11);
-      const wTop = width * (0.58 + t * 0.18);
-      const wBot = wTop * 1.32;
+      const wTop = width * (0.58 + t * 0.2);
+      const wBot = wTop * 1.36;
 
-      // Soft white mineral water veil
       ctx.save();
       const wg = ctx.createLinearGradient(curX, curY, nextX, nextY);
-      wg.addColorStop(0, rgba(PALETTE.detail.foam, 0.52));
-      wg.addColorStop(0.22, rgba(PALETTE.detail.foam, 0.85));
-      wg.addColorStop(0.75, rgba(PALETTE.detail.white, 0.82));
-      wg.addColorStop(1, rgba(PALETTE.silk.mistBright, 0.25));
+      wg.addColorStop(0, rgba(PALETTE.detail.foam, 0.55));
+      wg.addColorStop(0.22, rgba(PALETTE.detail.foam, 0.88));
+      wg.addColorStop(0.76, rgba(PALETTE.detail.white, 0.85));
+      wg.addColorStop(1, rgba(PALETTE.silk.mistBright, 0.28));
       ctx.fillStyle = wg;
       ctx.beginPath();
       ctx.moveTo(curX - wTop * 0.5, curY);
@@ -1957,38 +2059,51 @@ body.ui-hidden #show-ui-btn:hover {
       ctx.fill();
       ctx.restore();
 
-      // Fine silk water threads
-      const strands = 8 + t * 3;
+      const strands = 9 + t * 3;
       for (let s = 0; s < strands; s++) {
         const u = s / (strands - 1) - 0.5;
         const pts = [];
         for (let k = 0; k <= 7; k++) {
           const f = k / 7;
-          const sx = curX + (nextX - curX) * f + u * (wTop + (wBot - wTop) * f) + Math.sin(f * Math.PI) * (t % 2 === 0 ? -2.5 : 2.5);
+          const sx = curX + (nextX - curX) * f + u * (wTop + (wBot - wTop) * f) + Math.sin(f * Math.PI) * (t % 2 === 0 ? -2.6 : 2.6);
           const sy = curY + (nextY - curY) * f;
           pts.push({ x: sx, y: sy });
         }
         brushPath(ctx, pts, {
-          width: rng.range(0.65, 1.35),
+          width: rng.range(0.65, 1.38),
           color: s % 3 === 0 ? PALETTE.detail.foam : PALETTE.detail.white,
-          alpha: rng.range(0.55, 0.9),
+          alpha: rng.range(0.58, 0.92),
           taperStart: 0.2,
           taperEnd: 0.2,
           rng,
         });
       }
 
-      // Soft mist wisp where water strikes stepping rocks
+      // Dark wet splitting rock sitting right at the lip of tier 1 & 2 (瀑间卧石)
+      if (t < tiers - 1) {
+        const rx = nextX + (t === 0 ? -4 : 5);
+        const ry = nextY - 4;
+        ctx.save();
+        ctx.fillStyle = PALETTE.blue.abyss;
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, 7 + t * 2, 4.5, rng.range(-0.2, 0.2), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.ink.deep;
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+        ctx.restore();
+      }
+
       for (let m = 0; m < 4; m++) {
         mineralDab(
           ctx,
-          nextX + rng.range(-wBot * 0.75, wBot * 0.75),
+          nextX + rng.range(-wBot * 0.78, wBot * 0.78),
           nextY + rng.range(-5, 6),
-          rng.range(wBot * 0.5, wBot * 1.15),
+          rng.range(wBot * 0.52, wBot * 1.18),
           rng.range(9, 18),
           rng.range(-0.15, 0.15),
           PALETTE.silk.mistBright,
-          rng.range(0.24, 0.48)
+          rng.range(0.24, 0.5)
         );
       }
 
@@ -1996,21 +2111,63 @@ body.ui-hidden #show-ui-btn:hover {
       curY = nextY - 5;
     }
 
-    // Gentle misty plunge pool veil
     for (let m = 0; m < 6; m++) {
       mineralDab(
         ctx,
-        curX + rng.range(-width * 1.7, width * 1.7),
+        curX + rng.range(-width * 1.75, width * 1.75),
         yBot + rng.range(-6, 12),
         rng.range(24, 58),
         rng.range(11, 22),
         rng.range(-0.15, 0.15),
         PALETTE.silk.mistBright,
-        rng.range(0.28, 0.52)
+        rng.range(0.3, 0.54)
       );
     }
 
     return { x: curX, yTop, yBot, width };
+  }
+
+  // Winding jade-white mountain stream feeding from waterfall plunge pool into river cove (山涧清溪)
+  function renderMountainStream(ctx, pts, widthStart = 12, widthEnd = 26) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    if (!pts || pts.length < 2) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const f0 = i / (pts.length - 1);
+      const w = widthStart + (widthEnd - widthStart) * f0;
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+
+      // Subtle jade-tinted stream bed
+      ctx.strokeStyle = rgba('#7fa094', 0.48);
+      ctx.lineWidth = w + 3;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+
+      // Translucent foaming silk water ribbon
+      ctx.strokeStyle = rgba(PALETTE.detail.foam, 0.62);
+      ctx.lineWidth = w * 0.55;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+
+      // Crisp fine gongbi flow lines inside brook
+      ctx.strokeStyle = rgba(PALETTE.detail.white, 0.78);
+      ctx.lineWidth = 1.0;
+      for (const off of [-w * 0.2, w * 0.15]) {
+        ctx.beginPath();
+        ctx.moveTo(p0.x + off, p0.y);
+        ctx.lineTo(p1.x + off * 1.1, p1.y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   global.QLJS = global.QLJS || {};
@@ -2018,34 +2175,32 @@ body.ui-hidden #show-ui-btn:hover {
     renderMountainRange,
     renderSandbar,
     renderWaterfall,
+    renderMountainStream,
   };
 })(window);
 
 
 /* ===== nature.js ===== */
-// Northern Song flora, shoreline rocks, reeds, calm river ripples & layered silk mist
+// Northern Song flora v2: pines, dotted-leaf trees, double-outline jiaye trees (夹叶树),
+// weeping willows (垂柳), shoreline rocks, reeds, calm river ripples & layered silk mist
 (function (global) {
   'use strict';
 
   // Gnarled Song pine tree (古松 — 曲干虬枝 + 层叠松针盘)
   function drawPine(ctx, x, y, scale, rng, depthAlpha = 1) {
     const { PALETTE, rgba, brushPath } = global.QLJS.palette;
-    const h = 42 * scale;
+    const h = 44 * scale;
     const lean = rng.range(-10, 10) * scale;
 
-    // Curved gnarled trunk
     const trunk = [];
     const segs = 6;
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
       const sway = Math.sin(t * Math.PI * 1.15) * (lean * 0.55);
-      trunk.push({
-        x: x + lean * t + sway,
-        y: y - h * t,
-      });
+      trunk.push({ x: x + lean * t + sway, y: y - h * t });
     }
     brushPath(ctx, trunk, {
-      width: Math.max(1.2, 3.1 * scale),
+      width: Math.max(1.2, 3.2 * scale),
       color: PALETTE.ink.deep,
       alpha: 0.9 * depthAlpha,
       taperStart: 0.05,
@@ -2053,13 +2208,12 @@ body.ui-hidden #show-ui-btn:hover {
       rng,
     });
 
-    // Horizontal reaching pine boughs + layered fan-shaped needle pads (松针盘)
     const tiers = rng.int(3, 4);
     for (let t = 0; t < tiers; t++) {
       const frac = 0.42 + (t / (tiers - 1)) * 0.56;
       const idx = Math.min(trunk.length - 1, Math.floor(frac * (trunk.length - 1)));
       const anchor = trunk[idx];
-      const spread = (1 - t * 0.14) * 20 * scale;
+      const spread = (1 - t * 0.14) * 21 * scale;
 
       const sides = t === tiers - 1 ? [0] : [-1, 1];
       for (let s = 0; s < sides.length; s++) {
@@ -2067,7 +2221,6 @@ body.ui-hidden #show-ui-btn:hover {
         const bx = anchor.x + dir * rng.range(spread * 0.45, spread);
         const by = anchor.y - rng.range(2, 6) * scale;
 
-        // Branch line
         brushPath(
           ctx,
           [
@@ -2075,27 +2228,19 @@ body.ui-hidden #show-ui-btn:hover {
             { x: (anchor.x + bx) * 0.5, y: (anchor.y + by) * 0.5 + 2 * scale },
             { x: bx, y: by },
           ],
-          {
-            width: Math.max(0.7, 1.4 * scale),
-            color: PALETTE.ink.dark,
-            alpha: 0.85 * depthAlpha,
-            rng,
-          }
+          { width: Math.max(0.7, 1.45 * scale), color: PALETTE.ink.dark, alpha: 0.85 * depthAlpha, rng }
         );
 
-        // Layered pine needle crown pad (deep azurite-green under-shadow + malachite mid + crisp ink needles)
-        const pw = (13 - t * 1.4) * scale * rng.range(0.85, 1.2);
-        const ph = (4.8 - t * 0.3) * scale;
+        const pw = (13.5 - t * 1.4) * scale * rng.range(0.85, 1.2);
+        const ph = (5.0 - t * 0.3) * scale;
 
         ctx.save();
         ctx.translate(bx, by - 1.5 * scale);
-        // Under-shadow
         ctx.fillStyle = rgba(PALETTE.green.moss, 0.78 * depthAlpha);
         ctx.beginPath();
         ctx.ellipse(0, ph * 0.35, pw * 0.95, ph * 0.8, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Malachite needle mass
         ctx.fillStyle = rgba(rng.chance(0.5) ? PALETTE.green.deep : PALETTE.green.mid, 0.88 * depthAlpha);
         ctx.beginPath();
         ctx.ellipse(0, 0, pw, ph, 0, Math.PI, Math.PI * 2);
@@ -2103,16 +2248,14 @@ body.ui-hidden #show-ui-btn:hover {
         ctx.closePath();
         ctx.fill();
 
-        // Subtle luminous malachite highlight along upper rim
-        ctx.fillStyle = rgba(PALETTE.green.light, 0.55 * depthAlpha);
+        ctx.fillStyle = rgba(PALETTE.green.light, 0.58 * depthAlpha);
         ctx.beginPath();
         ctx.ellipse(-pw * 0.15, -ph * 0.28, pw * 0.65, ph * 0.48, 0, Math.PI, Math.PI * 2);
         ctx.fill();
 
-        // Fine ink radiating pine-needle strokes (工笔松针)
-        ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.72 * depthAlpha);
+        ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.74 * depthAlpha);
         ctx.lineWidth = Math.max(0.5, 0.75 * scale);
-        const needles = Math.max(7, Math.floor(11 * scale));
+        const needles = Math.max(8, Math.floor(12 * scale));
         for (let k = 0; k < needles; k++) {
           const u = k / (needles - 1);
           const ang = Math.PI + u * Math.PI;
@@ -2128,13 +2271,12 @@ body.ui-hidden #show-ui-btn:hover {
     }
   }
 
-  // Song dotted-leaf / broadleaf tree (点叶树 — 青绿 / 浅绿 / 丹枫赭叶)
+  // Song dotted-leaf broadleaf tree (点叶树)
   function drawBroadleaf(ctx, x, y, scale, style, rng, depthAlpha = 1) {
     const { PALETTE, rgba, brushPath, mossDot } = global.QLJS.palette;
-    const h = 34 * scale * rng.range(0.85, 1.25);
+    const h = 35 * scale * rng.range(0.85, 1.25);
     const lean = rng.range(-7, 7) * scale;
 
-    // Forked ink trunk
     const midX = x + lean * 0.5;
     const midY = y - h * 0.52;
     const topX = x + lean;
@@ -2149,7 +2291,6 @@ body.ui-hidden #show-ui-btn:hover {
       ],
       { width: Math.max(1.0, 2.3 * scale), color: PALETTE.ink.dark, alpha: 0.88 * depthAlpha, rng }
     );
-    // Two side twigs
     brushPath(
       ctx,
       [
@@ -2167,7 +2308,6 @@ body.ui-hidden #show-ui-btn:hover {
       { width: Math.max(0.65, 1.25 * scale), color: PALETTE.ink.dark, alpha: 0.8 * depthAlpha, rng }
     );
 
-    // Choose authentic Song foliage mineral color trio
     let colors;
     if (style === 'autumn') {
       colors = [PALETTE.detail.autumn, PALETTE.detail.autumnLight, PALETTE.ochre.rich];
@@ -2179,11 +2319,10 @@ body.ui-hidden #show-ui-btn:hover {
       colors = [PALETTE.green.mid, PALETTE.green.deep, PALETTE.green.light];
     }
 
-    // Soft under-canopy wash
     const cx = topX;
     const cy = y - h * 0.78;
-    const rX = 16 * scale * rng.range(0.85, 1.2);
-    const rY = 12 * scale * rng.range(0.85, 1.15);
+    const rX = 16.5 * scale * rng.range(0.85, 1.2);
+    const rY = 12.2 * scale * rng.range(0.85, 1.15);
 
     ctx.save();
     ctx.fillStyle = rgba(colors[1], 0.45 * depthAlpha);
@@ -2192,8 +2331,7 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.fill();
     ctx.restore();
 
-    // Cluster of authentic Song foliage leaf dots (介字点/横点)
-    const dotCount = Math.max(16, Math.floor(28 * scale));
+    const dotCount = Math.max(18, Math.floor(30 * scale));
     for (let i = 0; i < dotCount; i++) {
       const a = rng.range(0, Math.PI * 2);
       const rad = Math.sqrt(rng.next());
@@ -2211,7 +2349,6 @@ body.ui-hidden #show-ui-btn:hover {
       );
     }
 
-    // Delicate dark ink accent dots in lower shadow of canopy
     for (let i = 0; i < Math.floor(dotCount * 0.25); i++) {
       mossDot(
         ctx,
@@ -2225,7 +2362,134 @@ body.ui-hidden #show-ui-btn:hover {
     }
   }
 
-  // Render an organic grove of mixed pines, malachite trees & subtle autumn accents (林木成丛)
+  // Authentic Northern Song gongbi double-outline leaf tree (夹叶树 — 丹枫/浅绿/杏白)
+  function drawJiayeTree(ctx, x, y, scale, tint, rng, depthAlpha = 1) {
+    const { PALETTE, rgba, brushPath } = global.QLJS.palette;
+    const h = 38 * scale * rng.range(0.88, 1.18);
+    const lean = rng.range(-8, 8) * scale;
+
+    // Graceful forked ink trunk with crab-claw twigs (蟹爪枝)
+    const midX = x + lean * 0.48;
+    const midY = y - h * 0.48;
+    const topX = x + lean;
+    const topY = y - h * 0.8;
+    brushPath(
+      ctx,
+      [
+        { x, y },
+        { x: midX, y: midY },
+        { x: topX, y: topY },
+      ],
+      { width: Math.max(1.1, 2.4 * scale), color: PALETTE.ink.deep, alpha: 0.9 * depthAlpha, rng }
+    );
+    const b1x = midX - 11 * scale;
+    const b1y = midY - 11 * scale;
+    const b2x = midX + 10.5 * scale;
+    const b2y = midY - 10 * scale;
+    brushPath(ctx, [{ x: midX, y: midY }, { x: b1x, y: b1y }], { width: 1.3 * scale, color: PALETTE.ink.dark, alpha: 0.85 * depthAlpha, rng });
+    brushPath(ctx, [{ x: midX, y: midY }, { x: b2x, y: b2y }], { width: 1.3 * scale, color: PALETTE.ink.dark, alpha: 0.85 * depthAlpha, rng });
+
+    const fillHex =
+      tint === 'cinnabar'
+        ? '#c76d3f'
+        : tint === 'blossom'
+        ? '#eae0c4'
+        : '#88b38c';
+
+    // Clusters of tiny ink-outlined leaves (双勾填色夹叶)
+    const centers = [
+      { cx: topX, cy: topY - 4 * scale, r: 12 * scale },
+      { cx: b1x - 2 * scale, cy: b1y - 2 * scale, r: 10 * scale },
+      { cx: b2x + 2 * scale, cy: b2y - 2 * scale, r: 10 * scale },
+    ];
+
+    ctx.save();
+    for (let c = 0; c < centers.length; c++) {
+      const ctr = centers[c];
+      const leaves = Math.max(10, Math.floor(14 * scale));
+      for (let i = 0; i < leaves; i++) {
+        const a = rng.range(0, Math.PI * 2);
+        const rad = Math.sqrt(rng.next()) * ctr.r;
+        const lx = ctr.cx + Math.cos(a) * rad * 1.15;
+        const ly = ctr.cy + Math.sin(a) * rad * 0.82;
+        const lr = rng.range(2.1, 3.3) * scale;
+        const rot = rng.range(-0.6, 0.6);
+
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(rot);
+        ctx.fillStyle = rgba(fillHex, rng.range(0.75, 0.94) * depthAlpha);
+        ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.72 * depthAlpha);
+        ctx.lineWidth = Math.max(0.55, 0.72 * scale);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, lr * 1.2, lr * 0.75, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Graceful waterside weeping willow (临水垂柳)
+  function drawWillow(ctx, x, y, scale, leanDir, rng, depthAlpha = 1) {
+    const { PALETTE, rgba, brushPath } = global.QLJS.palette;
+    const h = 40 * scale;
+    const lean = leanDir * 14 * scale;
+
+    const trunk = [
+      { x, y },
+      { x: x + lean * 0.45, y: y - h * 0.48 },
+      { x: x + lean, y: y - h * 0.86 },
+    ];
+    brushPath(ctx, trunk, {
+      width: Math.max(1.2, 2.7 * scale),
+      color: PALETTE.ink.dark,
+      alpha: 0.88 * depthAlpha,
+      taperEnd: 0.45,
+      rng,
+    });
+
+    const crownX = x + lean;
+    const crownY = y - h * 0.86;
+
+    // Soft jade-green willow canopy haze
+    ctx.save();
+    ctx.fillStyle = rgba(PALETTE.green.pale, 0.36 * depthAlpha);
+    ctx.beginPath();
+    ctx.ellipse(crownX + leanDir * 4 * scale, crownY + 4 * scale, 18 * scale, 11 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cascading delicate willow curtains (细垂柳丝)
+    const strands = Math.max(14, Math.floor(20 * scale));
+    for (let i = 0; i < strands; i++) {
+      const sx = crownX + rng.range(-17, 21) * scale;
+      const sy = crownY + rng.range(-6, 5) * scale;
+      const len = rng.range(18, 34) * scale;
+      const sway = leanDir * rng.range(2, 9) * scale;
+      ctx.strokeStyle = i % 3 === 0
+        ? rgba(PALETTE.green.mid, 0.78 * depthAlpha)
+        : rgba(PALETTE.green.light, 0.72 * depthAlpha);
+      ctx.lineWidth = Math.max(0.65, 1.0 * scale);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(sx + sway * 0.6, sy + len * 0.55, sx + sway, sy + len);
+      ctx.stroke();
+
+      // Tiny fine willow leaf ticks along strand
+      ctx.fillStyle = rgba(PALETTE.green.deep, 0.52 * depthAlpha);
+      for (let k = 0.25; k < 0.95; k += 0.25) {
+        const px = sx + sway * k;
+        const py = sy + len * k;
+        ctx.beginPath();
+        ctx.ellipse(px, py, 1.6 * scale, 0.75 * scale, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Organic grove of mixed pines, broadleaf, double-outline jiaye & autumn trees (林木成丛)
   function renderTreeGrove(ctx, spec) {
     const { createRNG } = global.QLJS.prng;
     const rng = createRNG(spec.seed || 444);
@@ -2236,33 +2500,44 @@ body.ui-hidden #show-ui-btn:hover {
       spreadY = 14,
       count = 6,
       scale = 1.0,
-      pineRatio = 0.45,
+      pineRatio = 0.42,
       autumnRatio = 0.16,
+      jiayeRatio = 0.22,
       depthAlpha = 1.0,
     } = spec;
 
-    // Sort back-to-front by Y so closer trees cleanly overlap farther trees
     const trees = [];
     for (let i = 0; i < count; i++) {
       const tx = x + rng.gauss(0, spreadX * 0.48);
       const ty = y + rng.range(-spreadY * 0.5, spreadY * 0.5);
       const ts = scale * rng.range(0.76, 1.24);
-      const isPine = rng.chance(pineRatio);
-      const style = rng.chance(autumnRatio)
-        ? 'autumn'
-        : rng.chance(0.28)
-        ? 'pale'
-        : rng.chance(0.24)
-        ? 'azurite'
-        : 'green';
-      trees.push({ tx, ty, ts, isPine, style });
+      const roll = rng.next();
+      let kind = 'broadleaf';
+      let style = 'green';
+      if (roll < pineRatio) {
+        kind = 'pine';
+      } else if (roll < pineRatio + jiayeRatio) {
+        kind = 'jiaye';
+        style = rng.chance(0.45) ? 'cinnabar' : rng.chance(0.28) ? 'blossom' : 'jade';
+      } else {
+        style = rng.chance(autumnRatio)
+          ? 'autumn'
+          : rng.chance(0.28)
+          ? 'pale'
+          : rng.chance(0.24)
+          ? 'azurite'
+          : 'green';
+      }
+      trees.push({ tx, ty, ts, kind, style });
     }
     trees.sort((a, b) => a.ty - b.ty);
 
     for (let i = 0; i < trees.length; i++) {
       const t = trees[i];
-      if (t.isPine) {
+      if (t.kind === 'pine') {
         drawPine(ctx, t.tx, t.ty, t.ts, rng, depthAlpha);
+      } else if (t.kind === 'jiaye') {
+        drawJiayeTree(ctx, t.tx, t.ty, t.ts, t.style, rng, depthAlpha);
       } else {
         drawBroadleaf(ctx, t.tx, t.ty, t.ts, t.style, rng, depthAlpha);
       }
@@ -2297,19 +2572,17 @@ body.ui-hidden #show-ui-btn:hover {
         c.closePath();
       };
 
-      // Ochre + green rock wash
       const ctx = layers.detail;
       ctx.save();
       trace(ctx);
       const g = ctx.createLinearGradient(rx, ry - h * 0.6, rx, ry + h * 0.4);
-      g.addColorStop(0, rgba(PALETTE.green.mid, 0.85));
+      g.addColorStop(0, rgba(PALETTE.green.mid, 0.86));
       g.addColorStop(0.55, rgba(PALETTE.ochre.mid, 0.88));
       g.addColorStop(1, rgba(PALETTE.ochre.dark, 0.78));
       ctx.fillStyle = g;
       ctx.fill();
       ctx.restore();
 
-      // Facet shadow & crisp ink contour
       cunfaStroke(ctx, rx + w * 0.06, ry - h * 0.58, rx + w * 0.16, ry + h * 0.3, {
         width: 1.1 * scale,
         color: PALETTE.ink.dark,
@@ -2337,10 +2610,10 @@ body.ui-hidden #show-ui-btn:hover {
       const ry = y + rng.range(-4, 6);
       const blades = rng.int(4, 7);
       for (let b = 0; b < blades; b++) {
-        const h = rng.range(10, 22);
+        const h = rng.range(10, 23);
         const bend = rng.range(-8, 10);
         ctx.strokeStyle = rng.chance(0.5)
-          ? rgba(PALETTE.ink.dark, rng.range(0.45, 0.72))
+          ? rgba(PALETTE.ink.dark, rng.range(0.45, 0.74))
           : rgba(PALETTE.green.moss, rng.range(0.5, 0.78));
         ctx.lineWidth = rng.range(0.6, 1.1);
         ctx.beginPath();
@@ -2352,31 +2625,30 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.restore();
   }
 
-  // Tranquil Song silk water tone & fine horizontal gongbi ripple strokes (江水淡染与细波纹)
+  // Tranquil Song silk water tone, reflections & fine gongbi ripple clusters (江水淡染、倒影与鱼鳞水纹)
   function renderRiverWater(layers, W, H, seed) {
     const { createRNG, createNoise } = global.QLJS.prng;
     const { PALETTE, rgba } = global.QLJS.palette;
     const rng = createRNG(seed + 555);
     const noise = createNoise(seed + 556);
 
-    // Very subtle cool mineral-tinted water veil over the lower bay & open river stretches
     const ctx = layers.ochre;
     ctx.save();
     const wg = ctx.createLinearGradient(0, H * 0.48, 0, H);
     wg.addColorStop(0, rgba('#789488', 0));
     wg.addColorStop(0.28, rgba('#7b968a', 0.1));
-    wg.addColorStop(0.65, rgba('#6e8c84', 0.14));
-    wg.addColorStop(1, rgba('#607a73', 0.18));
+    wg.addColorStop(0.65, rgba('#6e8c84', 0.15));
+    wg.addColorStop(1, rgba('#607a73', 0.19));
     ctx.fillStyle = wg;
     ctx.fillRect(0, H * 0.48, W, H * 0.52);
     ctx.restore();
 
-    // Subtle soft turquoise-ochre shoreline water reflections beneath mountain bays
+    // Soft turquoise-ochre shoreline water reflections beneath mountain bays
     const reflBands = [
-      { x: 240, y: 1110, rx: 280, ry: 42, col: '#4a766d', a: 0.14 },
-      { x: 1580, y: 955, rx: 320, ry: 48, col: '#3e6f68', a: 0.16 },
-      { x: 2880, y: 970, rx: 380, ry: 52, col: '#3a6b65', a: 0.16 },
-      { x: 3860, y: 985, rx: 360, ry: 45, col: '#4b786c', a: 0.14 },
+      { x: 240, y: 1110, rx: 300, ry: 44, col: '#4a766d', a: 0.15 },
+      { x: 1580, y: 955, rx: 340, ry: 50, col: '#3e6f68', a: 0.17 },
+      { x: 2880, y: 970, rx: 400, ry: 54, col: '#3a6b65', a: 0.17 },
+      { x: 3860, y: 985, rx: 370, ry: 46, col: '#4b786c', a: 0.15 },
     ];
     for (let i = 0; i < reflBands.length; i++) {
       const rb = reflBands[i];
@@ -2394,33 +2666,32 @@ body.ui-hidden #show-ui-btn:hover {
       ctx.restore();
     }
 
-    // Fine Song-style delicate undulating horizontal water ripples (水波细纹)
+    // Fine Song-style layered water ripple banks (细波纹与浅水鱼鳞纹)
     const dctx = layers.detail;
     dctx.save();
-    // Place ripples in the open water zones (far left expanse, central bay, lower foreground water, right entrance)
     const waterZones = [
-      { x0: 30, x1: 1120, y0: 760, y1: 1245, density: 1.0 },
-      { x0: 1580, x1: 2740, y0: 780, y1: 1245, density: 1.15 },
-      { x0: 2740, x1: 4370, y0: 985, y1: 1245, density: 0.95 },
-      { x0: 3820, x1: 4380, y0: 760, y1: 1020, density: 0.85 },
+      { x0: 30, x1: 1160, y0: 760, y1: 1245, density: 1.25 },
+      { x0: 1580, x1: 2740, y0: 780, y1: 1245, density: 1.4 },
+      { x0: 2740, x1: 4370, y0: 985, y1: 1245, density: 1.15 },
+      { x0: 3820, x1: 4380, y0: 760, y1: 1020, density: 1.0 },
     ];
 
     for (let z = 0; z < waterZones.length; z++) {
       const zone = waterZones[z];
-      const count = Math.floor(((zone.x1 - zone.x0) * (zone.y1 - zone.y0)) / 3400 * zone.density);
+      const count = Math.floor(((zone.x1 - zone.x0) * (zone.y1 - zone.y0)) / 2700 * zone.density);
       for (let i = 0; i < count; i++) {
         const rx = rng.range(zone.x0, zone.x1);
         const ry = rng.range(zone.y0, zone.y1);
         const depthT = (ry - 720) / (H - 720);
-        const len = rng.range(18, 52) * (0.65 + 0.55 * depthT);
-        const amp = rng.range(0.6, 1.8) * (0.6 + 0.5 * depthT);
-        const freq = rng.range(0.14, 0.24);
-        const light = rng.chance(0.45);
+        const len = rng.range(20, 58) * (0.65 + 0.55 * depthT);
+        const amp = rng.range(0.65, 1.9) * (0.6 + 0.5 * depthT);
+        const freq = rng.range(0.14, 0.25);
+        const light = rng.chance(0.46);
 
         dctx.strokeStyle = light
-          ? rgba(PALETTE.silk.mistBright, rng.range(0.14, 0.3))
-          : rgba(PALETTE.ink.mid, rng.range(0.1, 0.24));
-        dctx.lineWidth = rng.range(0.55, 1.05);
+          ? rgba(PALETTE.silk.mistBright, rng.range(0.16, 0.34))
+          : rgba(PALETTE.ink.mid, rng.range(0.12, 0.26));
+        dctx.lineWidth = rng.range(0.55, 1.08);
         dctx.beginPath();
         const segs = 12;
         for (let k = 0; k <= segs; k++) {
@@ -2437,7 +2708,6 @@ body.ui-hidden #show-ui-btn:hover {
     dctx.restore();
   }
 
-  // Soft silk-colored horizontal valley mist band (烟岚云气) separating depth planes
   function renderMistBand(ctx, spec) {
     const { createRNG } = global.QLJS.prng;
     const { PALETTE, rgba } = global.QLJS.palette;
@@ -2476,6 +2746,8 @@ body.ui-hidden #show-ui-btn:hover {
   global.QLJS.nature = {
     drawPine,
     drawBroadleaf,
+    drawJiayeTree,
+    drawWillow,
     renderTreeGrove,
     renderShoreRocks,
     renderReeds,
@@ -2486,12 +2758,13 @@ body.ui-hidden #show-ui-btn:hover {
 
 
 /* ===== architecture.js ===== */
-// Northern Song gongbi timber architecture: Long Bridge & Cross-Pavilion, villages,
-// watermill, mountain temple, wooden skiffs, tiny figures & vermilion tribute seals
+// Northern Song gongbi timber architecture v2:
+// Long Bridge & Cross-Pavilion w/ bridgehead gates & reflection, waterside stilt gallery,
+// boat jetty, tiered Song pagoda & temple, bamboo fishing dip-net (渔罾), vignettes,
+// boats, classical ink title colophon & vermilion seals
 (function (global) {
   'use strict';
 
-  // Helper: authentic Song upturned sweeping eave roof (宋式歇山顶/攒尖顶飞檐)
   function drawSongRoof(ctx, cx, yBottom, width, height, opts = {}) {
     const { PALETTE, rgba } = global.QLJS.palette;
     const {
@@ -2507,7 +2780,6 @@ body.ui-hidden #show-ui-btn:hover {
     const lift = height * eaveLift;
 
     ctx.save();
-    // Main roof slope body
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(cx - hw, yBottom - lift);
@@ -2518,10 +2790,10 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.closePath();
     ctx.fill();
 
-    // Subtle tile ribbing lines (瓦垄)
+    // Fine ceramic roof tile ribbing (瓦垄)
     ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.28);
     ctx.lineWidth = 0.65;
-    const ribs = Math.max(5, Math.floor(width / 5.5));
+    const ribs = Math.max(5, Math.floor(width / 5.2));
     for (let i = 1; i < ribs; i++) {
       const u = (i / ribs) * 2 - 1;
       ctx.beginPath();
@@ -2530,23 +2802,23 @@ body.ui-hidden #show-ui-btn:hover {
       ctx.stroke();
     }
 
-    // Main ridge beam & upturned corner eaves ink outline (正脊与飞檐)
-    ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.88);
+    // Main ridge beam & upturned Chiwen finials (正脊与鸱吻)
+    ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.9);
     ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.moveTo(cx - rw - 2, yBottom - height);
-    ctx.lineTo(cx + rw + 2, yBottom - height);
+    ctx.moveTo(cx - rw - 2.5, yBottom - height - 1);
+    ctx.lineTo(cx - rw, yBottom - height);
+    ctx.lineTo(cx + rw, yBottom - height);
+    ctx.lineTo(cx + rw + 2.5, yBottom - height - 1);
     ctx.stroke();
 
-    // Crisp underside eave shadow
-    ctx.strokeStyle = rgba(ridgeColor, 0.9);
+    ctx.strokeStyle = rgba(ridgeColor, 0.92);
     ctx.lineWidth = 1.3;
     ctx.beginPath();
     ctx.moveTo(cx - hw, yBottom - lift);
     ctx.quadraticCurveTo(cx, yBottom + height * 0.14, cx + hw, yBottom - lift);
     ctx.stroke();
 
-    // Optional upper double eave (重檐)
     if (doubleEave) {
       drawSongRoof(ctx, cx, yBottom - height * 0.82, width * 0.66, height * 0.72, {
         color,
@@ -2559,23 +2831,21 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.restore();
   }
 
-  // Tiny Song robed traveller / villager (点景高士/旅人 — iconic scale markers)
-  function drawTinyFigure(ctx, x, y, scale = 1, robeColor = null) {
+  // Tiny Song robed figure with optional props ('parasol' | 'guqin' | 'pole' | 'staff')
+  function drawTinyFigure(ctx, x, y, scale = 1, robeColor = null, prop = null) {
     const { PALETTE, rgba } = global.QLJS.palette;
     const col = robeColor || PALETTE.detail.white;
     ctx.save();
-    // Subtle ground shadow
     ctx.fillStyle = rgba(PALETTE.ink.deep, 0.25);
     ctx.beginPath();
     ctx.ellipse(x, y + 0.5, 2.2 * scale, 0.9 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Flowing robe silhouette
     ctx.fillStyle = col;
     ctx.beginPath();
-    ctx.moveTo(x - 1.9 * scale, y);
-    ctx.lineTo(x - 1.1 * scale, y - 5.4 * scale);
-    ctx.lineTo(x + 1.2 * scale, y - 5.4 * scale);
+    ctx.moveTo(x - 2.0 * scale, y);
+    ctx.lineTo(x - 1.1 * scale, y - 5.6 * scale);
+    ctx.lineTo(x + 1.2 * scale, y - 5.6 * scale);
     ctx.lineTo(x + 2.1 * scale, y);
     ctx.closePath();
     ctx.fill();
@@ -2584,17 +2854,86 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.lineWidth = 0.65 * scale;
     ctx.stroke();
 
-    // Head & Song official/scholar cap
     ctx.fillStyle = PALETTE.ink.deep;
     ctx.beginPath();
-    ctx.arc(x, y - 6.7 * scale, 1.35 * scale, 0, Math.PI * 2);
+    ctx.arc(x, y - 6.9 * scale, 1.38 * scale, 0, Math.PI * 2);
     ctx.fill();
+
+    if (prop === 'parasol') {
+      // Traditional Song bamboo oil-paper umbrella (执伞行旅)
+      ctx.strokeStyle = PALETTE.detail.timberDark;
+      ctx.lineWidth = 0.7 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x + 1.2 * scale, y - 4 * scale);
+      ctx.lineTo(x + 2.5 * scale, y - 11.5 * scale);
+      ctx.stroke();
+      ctx.fillStyle = '#c89b52';
+      ctx.beginPath();
+      ctx.ellipse(x + 2.5 * scale, y - 11.2 * scale, 5.2 * scale, 1.8 * scale, -0.1, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.ink.dark;
+      ctx.lineWidth = 0.65 * scale;
+      ctx.stroke();
+    } else if (prop === 'guqin') {
+      // Attendant carrying wrapped silk guqin (携琴访友)
+      ctx.strokeStyle = '#6f3e26';
+      ctx.lineWidth = 1.6 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x - 4 * scale, y - 2.2 * scale);
+      ctx.lineTo(x + 4.5 * scale, y - 6.8 * scale);
+      ctx.stroke();
+    } else if (prop === 'pole') {
+      // Merchant carrying shoulder pole with baskets (挑担行商)
+      ctx.strokeStyle = PALETTE.detail.timberDark;
+      ctx.lineWidth = 0.85 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x - 5.5 * scale, y - 5.2 * scale);
+      ctx.lineTo(x + 5.5 * scale, y - 5.2 * scale);
+      ctx.stroke();
+      ctx.fillStyle = '#9c7844';
+      ctx.fillRect(x - 6.5 * scale, y - 3.6 * scale, 2.2 * scale, 2.2 * scale);
+      ctx.fillRect(x + 4.3 * scale, y - 3.6 * scale, 2.2 * scale, 2.2 * scale);
+    } else if (prop === 'staff') {
+      // Wandering scholar with walking staff (策杖高士)
+      ctx.strokeStyle = PALETTE.detail.timberDark;
+      ctx.lineWidth = 0.7 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x + 2.2 * scale, y - 6.5 * scale);
+      ctx.lineTo(x + 3.2 * scale, y + 0.5 * scale);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Decorative wooden Song bridgehead ceremonial archway (桥头木坊)
+  function drawBridgeheadGate(ctx, x, yDeck) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    ctx.save();
+    for (const dx of [-6, 6]) {
+      ctx.strokeStyle = PALETTE.detail.pillarRed;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(x + dx, yDeck + 2);
+      ctx.lineTo(x + dx, yDeck - 21);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x - 9, yDeck - 17);
+    ctx.lineTo(x + 9, yDeck - 17);
+    ctx.stroke();
+    drawSongRoof(ctx, x, yDeck - 19, 24, 8, {
+      color: PALETTE.detail.roofBlue,
+      ridgeColor: rgba(PALETTE.ink.deep, 0.9),
+      eaveLift: 0.28,
+      ridgeWidthRatio: 0.55,
+    });
     ctx.restore();
   }
 
   // =========================================================================
-  // THE CENTERPIECE: Iconic Long Trestle Bridge & Central Cross-Pavilion
-  // (《千里江山图》最经典地标：长桥跨水与桥心十字水亭)
+  // THE CENTERPIECE: Iconic Long Trestle Bridge & Central Cross-Pavilion (v2)
   // =========================================================================
   function renderIconicLongBridge(ctx, spec) {
     const { createRNG } = global.QLJS.prng;
@@ -2602,45 +2941,48 @@ body.ui-hidden #show-ui-btn:hover {
     const rng = createRNG(spec.seed || 2026);
     const { xLeft, xRight, yDeck, pavX, waterY } = spec;
 
-    // Gentle authentic angled/arched deck profile (略呈弯折拱起的长桥)
     function getDeckY(x) {
       const t = (x - xLeft) / (xRight - xLeft);
       const arch = Math.sin(t * Math.PI) * 14;
-      // Subtle bend around the central pavilion just like the Palace Museum scroll
       const kink = Math.exp(-Math.pow((x - pavX) / 140, 2)) * 5;
       return yDeck - arch - kink;
     }
 
     ctx.save();
 
-    // 1. Soft water reflections beneath bridge & pilings
+    // 1. Soft water reflection of bridge deck & central Cross-Pavilion (桥亭水中倒影)
     ctx.fillStyle = rgba(PALETTE.ink.wash, 0.14);
     ctx.beginPath();
     ctx.moveTo(xLeft, waterY + 2);
-    for (let x = xLeft; x <= xRight; x += 20) {
-      ctx.lineTo(x, waterY + 12 + Math.sin(x * 0.04) * 2);
-    }
+    for (let x = xLeft; x <= xRight; x += 20) ctx.lineTo(x, waterY + 13 + Math.sin(x * 0.04) * 2);
     ctx.lineTo(xRight, waterY + 2);
     ctx.closePath();
     ctx.fill();
 
-    // 2. Dense rows of Song wooden trestle pilings (木桩桥墩) with water ripples
+    // Shimmering inverted reflection of central pavilion roof & red columns
+    for (let ry = 0; ry < 44; ry += 3.2) {
+      const f = ry / 44;
+      const sway = Math.sin(ry * 0.45) * 3.5;
+      const w = (1 - f * 0.48) * 96;
+      ctx.fillStyle = ry < 18 ? rgba(PALETTE.detail.pillarRed, 0.12 * (1 - f)) : rgba(PALETTE.detail.roofBlue, 0.16 * (1 - f));
+      ctx.fillRect(pavX - w * 0.5 + sway, waterY + 8 + ry, w, 2.0);
+    }
+
+    // 2. Dense wooden trestle pilings (木桩桥墩) with water-line lapping ripples
     const pierSpacing = 26;
     for (let x = xLeft + 14; x < xRight - 10; x += pierSpacing) {
       const dy = getDeckY(x);
       const nearPav = Math.abs(x - pavX) < 58;
       const pyBot = waterY + (nearPav ? 7 : 3) + rng.range(-1.5, 1.5);
 
-      // Pair of sturdy timber pilings + cross-brace
       for (const dx of [-3.2, 3.2]) {
         ctx.strokeStyle = PALETTE.detail.timberDark;
-        ctx.lineWidth = nearPav ? 2.4 : 1.9;
+        ctx.lineWidth = nearPav ? 2.5 : 1.9;
         ctx.beginPath();
         ctx.moveTo(x + dx, dy + 4);
         ctx.lineTo(x + dx * 1.15, pyBot);
         ctx.stroke();
 
-        // Warm ochre timber highlight on left edge
         ctx.strokeStyle = rgba(PALETTE.ochre.light, 0.55);
         ctx.lineWidth = 0.7;
         ctx.beginPath();
@@ -2648,7 +2990,16 @@ body.ui-hidden #show-ui-btn:hover {
         ctx.lineTo(x + dx * 1.15 - 0.7, pyBot - 2);
         ctx.stroke();
       }
-      // Horizontal timber crossbeam under deck
+      // Diagonal timber X-brace on piers beneath the heavy central pavilion
+      if (nearPav) {
+        ctx.strokeStyle = rgba(PALETTE.detail.timber, 0.78);
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(x - 4, dy + 11);
+        ctx.lineTo(x + 4, pyBot - 4);
+        ctx.stroke();
+      }
+
       ctx.strokeStyle = PALETTE.detail.timber;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -2656,23 +3007,22 @@ body.ui-hidden #show-ui-btn:hover {
       ctx.lineTo(x + 5.5, dy + 10);
       ctx.stroke();
 
-      // Delicate white & ink water-line ripples lapping around each pier
-      ctx.strokeStyle = rgba(PALETTE.silk.mistBright, 0.42);
+      ctx.strokeStyle = rgba(PALETTE.silk.mistBright, 0.45);
       ctx.lineWidth = 0.85;
       ctx.beginPath();
-      ctx.moveTo(x - 9, pyBot + 1);
-      ctx.quadraticCurveTo(x, pyBot + 2.5, x + 9, pyBot + 1);
+      ctx.moveTo(x - 10, pyBot + 1);
+      ctx.quadraticCurveTo(x, pyBot + 2.6, x + 10, pyBot + 1);
       ctx.stroke();
 
       ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.35);
       ctx.lineWidth = 0.75;
       ctx.beginPath();
-      ctx.moveTo(x - 6, pyBot + 3);
-      ctx.lineTo(x + 6, pyBot + 3);
+      ctx.moveTo(x - 6.5, pyBot + 3.2);
+      ctx.lineTo(x + 6.5, pyBot + 3.2);
       ctx.stroke();
     }
 
-    // 3. Bridge timber deck (桥面木板)
+    // 3. Bridge timber deck & planks
     ctx.beginPath();
     ctx.moveTo(xLeft, getDeckY(xLeft));
     for (let x = xLeft + 8; x <= xRight; x += 8) ctx.lineTo(x, getDeckY(x));
@@ -2681,7 +3031,6 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.fillStyle = '#d8be89';
     ctx.fill();
 
-    // Bridge deck side beam shadow
     ctx.beginPath();
     ctx.moveTo(xLeft, getDeckY(xLeft) + 4.5);
     for (let x = xLeft + 8; x <= xRight; x += 8) ctx.lineTo(x, getDeckY(x) + 4.5);
@@ -2690,10 +3039,9 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.fillStyle = PALETTE.detail.timber;
     ctx.fill();
 
-    // Fine wooden balustrade railings along both sides of the deck (木质护栏)
+    // Wooden balustrade railings
     ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.78);
     ctx.lineWidth = 1.05;
-    // Upper rail
     ctx.beginPath();
     for (let x = xLeft; x <= xRight; x += 8) {
       const y = getDeckY(x) - 5.5;
@@ -2701,7 +3049,6 @@ body.ui-hidden #show-ui-btn:hover {
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
-    // Deck edge ink line
     ctx.beginPath();
     for (let x = xLeft; x <= xRight; x += 8) {
       const y = getDeckY(x) + 0.5;
@@ -2710,7 +3057,6 @@ body.ui-hidden #show-ui-btn:hover {
     }
     ctx.stroke();
 
-    // Vertical railing posts
     ctx.lineWidth = 0.85;
     for (let x = xLeft + 6; x < xRight; x += 11) {
       if (Math.abs(x - pavX) < 42) continue;
@@ -2721,84 +3067,337 @@ body.ui-hidden #show-ui-btn:hover {
       ctx.stroke();
     }
 
-    // 4. Tiny bridge travellers strolling across (桥上行人)
-    const walkerXs = [xLeft + 85, xLeft + 110, xLeft + 215, pavX - 75, pavX + 95, pavX + 185, xRight - 90];
-    const robeCols = [PALETTE.detail.white, '#d9c497', '#a85a44', '#6d8d87', PALETTE.detail.white];
-    for (let i = 0; i < walkerXs.length; i++) {
-      const wx = walkerXs[i];
-      if (wx > xLeft + 20 && wx < xRight - 20) {
-        drawTinyFigure(ctx, wx, getDeckY(wx) - 1, 0.92, robeCols[i % robeCols.length]);
+    // 4. Bridgehead wooden ceremonial gates anchoring both ends
+    drawBridgeheadGate(ctx, xLeft + 10, getDeckY(xLeft + 10));
+    drawBridgeheadGate(ctx, xRight - 10, getDeckY(xRight - 10));
+
+    // 5. Storytelling Song bridge travellers (携琴访友 · 执伞行旅 · 挑担行商 · 策杖高士)
+    const walkers = [
+      { x: xLeft + 74, col: PALETTE.detail.white, prop: 'staff' },
+      { x: xLeft + 92, col: '#6d8d87', prop: 'guqin' },
+      { x: xLeft + 198, col: '#b87248', prop: 'pole' },
+      { x: pavX - 82, col: PALETTE.detail.white, prop: 'parasol' },
+      { x: pavX + 86, col: '#d9c497', prop: null },
+      { x: pavX + 102, col: '#a85a44', prop: 'staff' },
+      { x: pavX + 204, col: '#6d8d87', prop: 'pole' },
+      { x: xRight - 72, col: PALETTE.detail.white, prop: 'parasol' },
+    ];
+    for (let i = 0; i < walkers.length; i++) {
+      const w = walkers[i];
+      if (w.x > xLeft + 24 && w.x < xRight - 24) {
+        drawTinyFigure(ctx, w.x, getDeckY(w.x) - 1, 0.94, w.col, w.prop);
       }
     }
 
-    // 5. Central Cross-Roofed Water Pavilion (桥心十字歇山顶水亭 — THE CROWN JEWEL!)
+    // 6. Central Cross-Roofed Water Pavilion (桥心十字重檐歇山顶水亭)
     const py = getDeckY(pavX);
-    // Extended pavilion platform deck over water
     ctx.fillStyle = '#d3b882';
-    ctx.fillRect(pavX - 46, py - 2, 92, 9);
+    ctx.fillRect(pavX - 48, py - 2, 96, 9.5);
     ctx.strokeStyle = PALETTE.detail.timberDark;
     ctx.lineWidth = 1.3;
-    ctx.strokeRect(pavX - 46, py - 2, 92, 9);
+    ctx.strokeRect(pavX - 48, py - 2, 96, 9.5);
 
-    // Warm translucent interior shadow & pale lattice screens
-    ctx.fillStyle = rgba('#3a2a1d', 0.45);
-    ctx.fillRect(pavX - 34, py - 28, 68, 26);
+    ctx.fillStyle = rgba('#3a2a1d', 0.46);
+    ctx.fillRect(pavX - 35, py - 29, 70, 27);
 
-    // Iconic Northern Song vermilion-ochre wooden columns (朱柱)
-    const cols = [-34, -14, 14, 34];
+    // Subtle wooden lattice frieze & Song Dougong bracket dots under eaves (斗拱雀替)
+    ctx.fillStyle = rgba('#b58b4e', 0.85);
+    for (let dx = -36; dx <= 36; dx += 9) {
+      ctx.fillRect(pavX + dx - 1.5, py - 29, 3, 2.5);
+    }
+
+    const cols = [-35, -14, 14, 35];
     for (let i = 0; i < cols.length; i++) {
       ctx.strokeStyle = PALETTE.detail.pillarRed;
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.7;
       ctx.beginPath();
       ctx.moveTo(pavX + cols[i], py - 1);
-      ctx.lineTo(pavX + cols[i], py - 29);
+      ctx.lineTo(pavX + cols[i], py - 30);
       ctx.stroke();
 
       ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.55);
       ctx.lineWidth = 0.7;
       ctx.beginPath();
-      ctx.moveTo(pavX + cols[i] + 1.2, py - 1);
-      ctx.lineTo(pavX + cols[i] + 1.2, py - 29);
+      ctx.moveTo(pavX + cols[i] + 1.3, py - 1);
+      ctx.lineTo(pavX + cols[i] + 1.3, py - 30);
       ctx.stroke();
     }
 
-    // Ornamental timber railing across pavilion front
     ctx.strokeStyle = PALETTE.detail.pillarRed;
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.moveTo(pavX - 44, py - 8);
-    ctx.lineTo(pavX + 44, py - 8);
+    ctx.moveTo(pavX - 46, py - 8.5);
+    ctx.lineTo(pavX + 46, py - 8.5);
     ctx.stroke();
 
-    // Two tiny figures resting inside the pavilion overlooking the river
-    drawTinyFigure(ctx, pavX - 4, py - 2, 0.95, PALETTE.detail.white);
-    drawTinyFigure(ctx, pavX + 7, py - 2, 0.92, '#c5925d');
+    // Scholars enjoying river breeze inside the pavilion
+    drawTinyFigure(ctx, pavX - 6, py - 2, 0.96, PALETTE.detail.white, null);
+    drawTinyFigure(ctx, pavX + 6, py - 2, 0.94, '#c5925d', null);
+    drawTinyFigure(ctx, pavX + 24, py - 2, 0.9, '#6e8c84', 'staff');
 
-    // Cross-shaped Song double-eave roof (十字重檐歇山顶)
-    // Lower flanking wing eaves
-    drawSongRoof(ctx, pavX, py - 26, 108, 22, {
+    // Cross-shaped Song double-eave roof
+    drawSongRoof(ctx, pavX, py - 27, 112, 23, {
       color: PALETTE.detail.roofBlue,
       ridgeColor: PALETTE.detail.roofDark,
-      eaveLift: 0.24,
+      eaveLift: 0.25,
       ridgeWidthRatio: 0.62,
     });
-    // Central cross gable rising prominently above the wing eaves
-    drawSongRoof(ctx, pavX, py - 37, 68, 24, {
+    drawSongRoof(ctx, pavX, py - 38, 70, 25, {
       color: PALETTE.detail.roof,
       ridgeColor: PALETTE.ink.deep,
-      eaveLift: 0.28,
+      eaveLift: 0.29,
       ridgeWidthRatio: 0.32,
     });
-    // Roof finial (宝顶)
+    // Ornamental bronze roof finial (宝顶)
     ctx.fillStyle = PALETTE.ink.deep;
     ctx.beginPath();
-    ctx.arc(pavX, py - 62.5, 2.2, 0, Math.PI * 2);
+    ctx.arc(pavX, py - 64.5, 2.3, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
   }
 
-  // Single Song Dynasty cottage / house (临水茅舍/粉墙黛瓦民居)
+  // Overhanging Song Waterside Stilt Pavilion & Covered Gallery (临水长廊水榭)
+  function renderWatersideGallery(ctx, spec) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const { x, y, waterY, scale = 1.0, dir = 1 } = spec;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * scale, scale);
+
+    // Timber pilings standing in the river cove
+    const pilings = [-32, -16, 0, 16, 32, 46];
+    for (let i = 0; i < pilings.length; i++) {
+      const px = pilings[i];
+      ctx.strokeStyle = PALETTE.detail.timberDark;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(px, 2);
+      ctx.lineTo(px, (waterY - y) / scale + 6);
+      ctx.stroke();
+    }
+
+    // Raised wooden veranda deck
+    ctx.fillStyle = '#d3b882';
+    ctx.fillRect(-38, -2, 92, 6);
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 1.1;
+    ctx.strokeRect(-38, -2, 92, 6);
+
+    // Covered gallery walkway wing (长廊)
+    ctx.fillStyle = rgba('#3b2c1e', 0.42);
+    ctx.fillRect(-34, -17, 46, 15);
+    for (const cx of [-34, -20, -6, 8]) {
+      ctx.strokeStyle = PALETTE.detail.pillarRed;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx, -1);
+      ctx.lineTo(cx, -18);
+      ctx.stroke();
+    }
+    drawSongRoof(ctx, -13, -16, 56, 12, {
+      color: PALETTE.detail.roof,
+      ridgeColor: PALETTE.ink.deep,
+      eaveLift: 0.2,
+      ridgeWidthRatio: 0.72,
+    });
+
+    // Two-story waterside gazebo pavilion at the overhanging tip (临水重檐水榭)
+    ctx.fillStyle = PALETTE.detail.wall;
+    ctx.fillRect(14, -22, 30, 20);
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 1.0;
+    ctx.strokeRect(14, -22, 30, 20);
+    // Warm red columns on upper floor overlooking river
+    for (const cx of [16, 29, 42]) {
+      ctx.strokeStyle = PALETTE.detail.pillarRed;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(cx, -1);
+      ctx.lineTo(cx, -24);
+      ctx.stroke();
+    }
+    drawSongRoof(ctx, 29, -22, 46, 14, {
+      color: PALETTE.detail.roofBlue,
+      ridgeColor: PALETTE.ink.deep,
+      eaveLift: 0.26,
+      doubleEave: true,
+      ridgeWidthRatio: 0.42,
+    });
+
+    drawTinyFigure(ctx, -14, -2, 0.85, PALETTE.detail.white, null);
+    drawTinyFigure(ctx, 28, -2, 0.85, '#c48d56', null);
+
+    ctx.restore();
+  }
+
+  // Wooden riverside boat jetty / landing dock (木栈码头)
+  function renderBoatDock(ctx, x, y, length, dir = 1) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    ctx.save();
+    const xEnd = x + dir * length;
+    // Wooden pier posts
+    const steps = Math.max(4, Math.floor(length / 12));
+    for (let i = 0; i <= steps; i++) {
+      const px = x + ((xEnd - x) * i) / steps;
+      ctx.strokeStyle = PALETTE.detail.timberDark;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(px, y);
+      ctx.lineTo(px, y + 11);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(PALETTE.silk.mistBright, 0.35);
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(px - 5, y + 11.5);
+      ctx.lineTo(px + 5, y + 11.5);
+      ctx.stroke();
+    }
+    // Dock timber deck planks
+    ctx.fillStyle = '#cfa96e';
+    ctx.fillRect(Math.min(x, xEnd), y - 2, length, 4.5);
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 1.0;
+    ctx.strokeRect(Math.min(x, xEnd), y - 2, length, 4.5);
+
+    // Tiny boatman standing on pier
+    drawTinyFigure(ctx, x + dir * length * 0.68, y - 2, 0.88, '#d9c598', 'pole');
+    ctx.restore();
+  }
+
+  // Authentic Northern Song bamboo lever fishing dip-net (临水渔罾 — classic Song genre vignette!)
+  function renderDipNet(ctx, x, y, scale = 1.0, dir = 1) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * scale, scale);
+
+    // Small bamboo shelter shed on shore
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-22, 0);
+    ctx.lineTo(-22, -13);
+    ctx.moveTo(-10, 0);
+    ctx.lineTo(-10, -14);
+    ctx.stroke();
+    drawSongRoof(ctx, -16, -12, 20, 7, { color: '#9c8252', eaveLift: 0.08, ridgeWidthRatio: 0.65 });
+
+    // Seated fisherman pulling lever
+    drawTinyFigure(ctx, -15, 0, 0.86, PALETTE.detail.white, null);
+
+    // Long bamboo lever arm extending gracefully out over the water
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-14, -4);
+    ctx.lineTo(18, -22);
+    ctx.stroke();
+
+    // Fulcrum cross-posts
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-4, 2);
+    ctx.lineTo(0, -13);
+    ctx.lineTo(4, 2);
+    ctx.stroke();
+
+    // Square hanging bamboo net frame dipped into water (罾网)
+    ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.78);
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(18, -22);
+    ctx.lineTo(18, -11);
+    // Four bowed bamboo net ribs
+    ctx.moveTo(18, -11);
+    ctx.quadraticCurveTo(8, -6, 6, 4);
+    ctx.moveTo(18, -11);
+    ctx.quadraticCurveTo(28, -6, 30, 4);
+    ctx.moveTo(18, -11);
+    ctx.quadraticCurveTo(14, -4, 13, 6);
+    ctx.moveTo(18, -11);
+    ctx.quadraticCurveTo(22, -4, 23, 6);
+    ctx.stroke();
+
+    // Delicate translucent mesh net pouch touching water surface
+    ctx.fillStyle = rgba(PALETTE.ink.light, 0.22);
+    ctx.beginPath();
+    ctx.moveTo(6, 4);
+    ctx.quadraticCurveTo(18, 9, 30, 4);
+    ctx.lineTo(23, 0);
+    ctx.lineTo(13, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.52);
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+
+    // Subtle concentric water ripples around net
+    ctx.strokeStyle = rgba(PALETTE.silk.mistBright, 0.42);
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.ellipse(18, 6, 16, 3.2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Tiered Song Dynasty Timber Pagoda (山巅古塔 — perched above cliffside monastery!)
+  function renderPagoda(ctx, x, y, scale = 1.0, stories = 5) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // Stone base pedestal
+    ctx.fillStyle = '#8e7752';
+    ctx.fillRect(-13, -4, 26, 6);
+    ctx.strokeStyle = PALETTE.ink.deep;
+    ctx.lineWidth = 0.9;
+    ctx.strokeRect(-13, -4, 26, 6);
+
+    let curY = -4;
+    for (let s = 0; s < stories; s++) {
+      const f = 1 - s * 0.13;
+      const bw = 18 * f;
+      const bh = 9.5 * (0.95 - s * 0.05);
+      // Story body with red pillars & white plaster wall
+      ctx.fillStyle = PALETTE.detail.wall;
+      ctx.fillRect(-bw * 0.5, curY - bh, bw, bh);
+      ctx.strokeStyle = PALETTE.detail.pillarRed;
+      ctx.lineWidth = 1.3;
+      ctx.strokeRect(-bw * 0.5, curY - bh, bw, bh);
+      // Dark arched window opening
+      ctx.fillStyle = rgba(PALETTE.ink.deep, 0.72);
+      ctx.fillRect(-1.8, curY - bh * 0.65, 3.6, bh * 0.55);
+
+      // Sweeping upturned octagonal roof tier
+      drawSongRoof(ctx, 0, curY - bh + 1.5, bw * 1.65, 7.5 * f, {
+        color: PALETTE.detail.roofBlue,
+        ridgeColor: PALETTE.ink.deep,
+        eaveLift: 0.32,
+        ridgeWidthRatio: 0.42,
+      });
+
+      curY -= bh + 4.8 * f;
+    }
+
+    // Slender bronze pagoda spire (塔刹)
+    ctx.strokeStyle = PALETTE.ink.deep;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(0, curY);
+    ctx.lineTo(0, curY - 12);
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.ochre.light;
+    ctx.beginPath();
+    ctx.arc(0, curY - 6, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function drawCottage(ctx, x, y, scale, style, rng) {
     const { PALETTE, rgba } = global.QLJS.palette;
     const w = 36 * scale * rng.range(0.85, 1.22);
@@ -2806,19 +3405,15 @@ body.ui-hidden #show-ui-btn:hover {
     const roofH = 14 * scale;
 
     ctx.save();
-    // Stone foundation terrace
     ctx.fillStyle = rgba(PALETTE.ochre.dark, 0.72);
     ctx.fillRect(x - w * 0.54, y - 2 * scale, w * 1.08, 4.5 * scale);
 
-    // Whitewashed plaster walls (粉墙 — luminous mineral white!)
     ctx.fillStyle = PALETTE.detail.wall;
     ctx.fillRect(x - w * 0.46, y - h, w * 0.92, h);
 
-    // Side wall gentle shadow for 3D perspective
     ctx.fillStyle = PALETTE.detail.wallShadow;
     ctx.fillRect(x + w * 0.16, y - h, w * 0.3, h);
 
-    // Exposed dark Song timber frame posts & beams (穿斗木构)
     ctx.strokeStyle = PALETTE.detail.timberDark;
     ctx.lineWidth = Math.max(0.8, 1.2 * scale);
     ctx.strokeRect(x - w * 0.46, y - h, w * 0.92, h);
@@ -2827,7 +3422,6 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.lineTo(x - w * 0.14, y);
     ctx.moveTo(x + w * 0.16, y - h);
     ctx.lineTo(x + w * 0.16, y);
-    // Doorway & lattice window
     ctx.stroke();
 
     ctx.fillStyle = rgba(PALETTE.ink.deep, 0.72);
@@ -2835,7 +3429,6 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.fillStyle = rgba(PALETTE.detail.timber, 0.75);
     ctx.fillRect(x - w * 0.36, y - h * 0.65, w * 0.14, h * 0.32);
 
-    // Roof: either slate tile (黛瓦) or warm thatched roof (茅草顶)
     const roofCol =
       style === 'thatch'
         ? '#9d8252'
@@ -2853,32 +3446,37 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.restore();
   }
 
-  // Waterside Village Courtyard Cluster (临水村落与院落)
   function renderVillageCluster(ctx, spec) {
     const { createRNG } = global.QLJS.prng;
     const { PALETTE, rgba } = global.QLJS.palette;
     const rng = createRNG(spec.seed || 606);
-    const { x, y, scale = 1.0, houses = 4, style = 'mixed', hasCourtyardWall = true, hasWaterwheel = false } = spec;
+    const {
+      x,
+      y,
+      scale = 1.0,
+      houses = 4,
+      style = 'mixed',
+      hasCourtyardWall = true,
+      hasWaterwheel = false,
+      hasBambooFence = false,
+    } = spec;
 
     ctx.save();
-    // Optional courtyard enclosure wall (青瓦粉墙院落)
     if (hasCourtyardWall) {
-      const cw = 92 * scale;
+      const cw = 94 * scale;
       const ch = 10 * scale;
       ctx.fillStyle = PALETTE.detail.wall;
       ctx.fillRect(x - cw * 0.5, y - ch + 5 * scale, cw, ch);
       ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.75);
       ctx.lineWidth = 1.2;
       ctx.strokeRect(x - cw * 0.5, y - ch + 5 * scale, cw, ch);
-      // Dark tile wall coping
       ctx.fillStyle = PALETTE.detail.roofDark;
       ctx.fillRect(x - cw * 0.52, y - ch + 3 * scale, cw * 1.04, 2.8 * scale);
     }
 
-    // Place houses staggered naturally in depth
     const list = [];
     for (let i = 0; i < houses; i++) {
-      const offsetU = houses === 1 ? 0 : (i / (houses - 1)) - 0.5;
+      const offsetU = houses === 1 ? 0 : i / (houses - 1) - 0.5;
       const hx = x + offsetU * 88 * scale + rng.range(-10, 10) * scale;
       const hy = y + rng.range(-14, 10) * scale;
       const hs = scale * rng.range(0.84, 1.12);
@@ -2892,14 +3490,30 @@ body.ui-hidden #show-ui-btn:hover {
       drawCottage(ctx, h.hx, h.hy, h.hs, h.st, rng);
     }
 
-    // Authentic Song wooden watermill wheel beside river cottage (水磨水车 — signature detail in the painting!)
+    // Charming rustic bamboo picket fence (柴扉竹篱) around fishing village cottages
+    if (hasBambooFence) {
+      ctx.strokeStyle = rgba(PALETTE.detail.timberDark, 0.72);
+      ctx.lineWidth = 0.9;
+      const fx0 = x - 52 * scale;
+      const fx1 = x + 52 * scale;
+      const fy = y + 8 * scale;
+      ctx.beginPath();
+      ctx.moveTo(fx0, fy - 4 * scale);
+      ctx.lineTo(fx1, fy - 4 * scale);
+      for (let fx = fx0; fx <= fx1; fx += 6 * scale) {
+        ctx.moveTo(fx, fy - 6 * scale);
+        ctx.lineTo(fx, fy + 1 * scale);
+      }
+      ctx.stroke();
+    }
+
     if (hasWaterwheel) {
       const wx = x + 56 * scale;
       const wy = y + 6 * scale;
-      const r = 13 * scale;
+      const r = 13.5 * scale;
       ctx.save();
       ctx.strokeStyle = PALETTE.detail.timberDark;
-      ctx.lineWidth = 1.8 * scale;
+      ctx.lineWidth = 1.9 * scale;
       ctx.beginPath();
       ctx.arc(wx, wy, r, 0, Math.PI * 2);
       ctx.stroke();
@@ -2911,36 +3525,40 @@ body.ui-hidden #show-ui-btn:hover {
         ctx.lineTo(wx + Math.cos(ang) * (r + 2 * scale), wy + Math.sin(ang) * (r + 2 * scale));
         ctx.stroke();
       }
-      // White water splash foam at base of wheel
-      ctx.fillStyle = rgba(PALETTE.detail.foam, 0.72);
+      ctx.fillStyle = rgba(PALETTE.detail.foam, 0.74);
       ctx.beginPath();
-      ctx.ellipse(wx, wy + r * 0.85, r * 0.9, 3.2 * scale, 0, 0, Math.PI * 2);
+      ctx.ellipse(wx, wy + r * 0.85, r * 0.95, 3.4 * scale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
     // Tiny villagers outside the cottages
-    for (let i = 0; i < 2; i++) {
+    const props = ['staff', 'pole', null];
+    for (let i = 0; i < 3; i++) {
       drawTinyFigure(
         ctx,
-        x + rng.range(-34, 38) * scale,
+        x + rng.range(-42, 42) * scale,
         y + 8 * scale + rng.range(-2, 4) * scale,
-        0.85 * scale,
-        i === 0 ? PALETTE.detail.white : '#b46f45'
+        0.86 * scale,
+        i === 0 ? PALETTE.detail.white : i === 1 ? '#b46f45' : '#6f8e86',
+        props[i]
       );
     }
     ctx.restore();
   }
 
-  // Hillside Song Pavilion / Cliffside Temple Complex (半山飞阁 / 招提寺宇)
   function renderMountainPavilion(ctx, spec) {
     const { PALETTE, rgba } = global.QLJS.palette;
-    const { x, y, scale = 1.0, isTemple = false } = spec;
+    const { x, y, scale = 1.0, isTemple = false, hasPagoda = false } = spec;
 
     ctx.save();
-    // Stone retaining wall terraced into cliffside
-    const pw = (isTemple ? 74 : 40) * scale;
-    const ph = 11 * scale;
+    // Optional Song Pagoda rising above the temple terrace
+    if (hasPagoda) {
+      renderPagoda(ctx, x + 46 * scale, y - 4 * scale, scale * 0.95, 5);
+    }
+
+    const pw = (isTemple ? 82 : 42) * scale;
+    const ph = 12 * scale;
     ctx.fillStyle = '#8b734e';
     ctx.beginPath();
     ctx.moveTo(x - pw * 0.56, y + ph);
@@ -2953,43 +3571,58 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.lineWidth = 1.1;
     ctx.stroke();
 
+    // Stone masonry block lines on retaining terrace
+    ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.35);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(x - pw * 0.52, y + ph * 0.5);
+    ctx.lineTo(x + pw * 0.52, y + ph * 0.5);
+    ctx.stroke();
+
+    // Short carved stone stair steps descending terrace front
+    ctx.fillStyle = '#d3bc90';
+    for (let s = 0; s < 4; s++) {
+      ctx.fillRect(x - 6 * scale, y + s * 3.1 * scale, 12 * scale, 2.5 * scale);
+    }
+
     if (isTemple) {
-      // Flanking side wings
       for (const side of [-1, 1]) {
-        const sx = x + side * 26 * scale;
+        const sx = x + side * 28 * scale;
         ctx.fillStyle = PALETTE.detail.wall;
-        ctx.fillRect(sx - 11 * scale, y - 13 * scale, 22 * scale, 13 * scale);
+        ctx.fillRect(sx - 12 * scale, y - 14 * scale, 24 * scale, 14 * scale);
         ctx.strokeStyle = PALETTE.detail.timberDark;
         ctx.lineWidth = 0.9;
-        ctx.strokeRect(sx - 11 * scale, y - 13 * scale, 22 * scale, 13 * scale);
-        drawSongRoof(ctx, sx, y - 12 * scale, 29 * scale, 11 * scale, {
+        ctx.strokeRect(sx - 12 * scale, y - 14 * scale, 24 * scale, 14 * scale);
+        drawSongRoof(ctx, sx, y - 13 * scale, 31 * scale, 11.5 * scale, {
           color: PALETTE.detail.roofBlue,
-          eaveLift: 0.24,
+          eaveLift: 0.25,
         });
       }
     }
 
-    // Main pavilion red columns & white balustrade
-    const bw = (isTemple ? 34 : 26) * scale;
-    const bh = (isTemple ? 20 : 17) * scale;
+    const bw = (isTemple ? 36 : 27) * scale;
+    const bh = (isTemple ? 21 : 17.5) * scale;
     ctx.fillStyle = rgba('#322418', 0.48);
     ctx.fillRect(x - bw * 0.44, y - bh, bw * 0.88, bh);
 
     const colOffsets = [-0.42, -0.15, 0.15, 0.42];
     for (let i = 0; i < colOffsets.length; i++) {
       ctx.strokeStyle = PALETTE.detail.pillarRed;
-      ctx.lineWidth = 2.0 * scale;
+      ctx.lineWidth = 2.1 * scale;
       ctx.beginPath();
       ctx.moveTo(x + bw * colOffsets[i], y);
       ctx.lineTo(x + bw * colOffsets[i], y - bh);
       ctx.stroke();
     }
 
-    // Double-eave upturned roof (重檐飞阁)
-    drawSongRoof(ctx, x, y - bh + 2 * scale, bw * 1.65, 16 * scale, {
+    // Tiny scholars admiring scenery from the hillside pavilion
+    drawTinyFigure(ctx, x - 3 * scale, y - 1, 0.82 * scale, PALETTE.detail.white, null);
+    if (isTemple) drawTinyFigure(ctx, x + 5 * scale, y - 1, 0.8 * scale, '#c78c50', null);
+
+    drawSongRoof(ctx, x, y - bh + 2 * scale, bw * 1.68, 16.5 * scale, {
       color: PALETTE.detail.roofBlue,
       ridgeColor: PALETTE.ink.deep,
-      eaveLift: 0.28,
+      eaveLift: 0.29,
       doubleEave: true,
       ridgeWidthRatio: isTemple ? 0.5 : 0.25,
     });
@@ -2997,7 +3630,6 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.restore();
   }
 
-  // Winding ochre mountain footpath (盘山小径)
   function renderMountainPath(ctx, pts, width = 6.5) {
     const { PALETTE, rgba } = global.QLJS.palette;
     if (!pts || pts.length < 2) return;
@@ -3005,8 +3637,7 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    // Warm ochre sandy path bed
-    ctx.strokeStyle = rgba(PALETTE.ochre.sand, 0.78);
+    ctx.strokeStyle = rgba(PALETTE.ochre.sand, 0.8);
     ctx.lineWidth = width;
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
@@ -3018,34 +3649,28 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
     ctx.stroke();
 
-    // Subtle dark ink edge along lower path margin
-    ctx.strokeStyle = rgba(PALETTE.ink.mid, 0.45);
+    ctx.strokeStyle = rgba(PALETTE.ink.mid, 0.46);
     ctx.lineWidth = 1.0;
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y + width * 0.45);
-    for (let i = 1; i < pts.length; i++) {
-      ctx.lineTo(pts[i].x, pts[i].y + width * 0.45);
-    }
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y + width * 0.45);
     ctx.stroke();
     ctx.restore();
   }
 
-  // Small arched wooden cove footbridge (溪谷拱桥)
   function renderArchedFootbridge(ctx, x1, y1, x2, y2, archH = 14) {
     const { PALETTE, rgba } = global.QLJS.palette;
     const mx = (x1 + x2) * 0.5;
     const my = (y1 + y2) * 0.5 - archH;
 
     ctx.save();
-    // Bridge deck arch
     ctx.strokeStyle = '#d4b882';
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 4.6;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.quadraticCurveTo(mx, my, x2, y2);
     ctx.stroke();
 
-    // Underside dark timber beam
     ctx.strokeStyle = PALETTE.detail.timberDark;
     ctx.lineWidth = 2.0;
     ctx.beginPath();
@@ -3053,40 +3678,38 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.quadraticCurveTo(mx, my + 2.5, x2, y2 + 2.5);
     ctx.stroke();
 
-    // Railings
     ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.78);
     ctx.lineWidth = 0.95;
     ctx.beginPath();
     ctx.moveTo(x1, y1 - 4.5);
     ctx.quadraticCurveTo(mx, my - 4.5, x2, y2 - 4.5);
     ctx.stroke();
+
+    // Wandering scholar crossing the cove footbridge!
+    drawTinyFigure(ctx, mx - 2, (y1 + y2) * 0.5 - archH * 0.52 - 1, 0.88, PALETTE.detail.white, 'staff');
     ctx.restore();
   }
 
-  // Traditional Song wooden fishing skiff / awning boat / distant sailboat (渔舟与远帆)
   function drawBoat(ctx, x, y, scale = 1.0, dir = 1, type = 'awning') {
     const { PALETTE, rgba } = global.QLJS.palette;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(dir * scale, scale);
 
-    // Soft water wake behind boat
-    ctx.strokeStyle = rgba(PALETTE.silk.mistBright, 0.36);
+    ctx.strokeStyle = rgba(PALETTE.silk.mistBright, 0.38);
     ctx.lineWidth = 1.0;
     ctx.beginPath();
     ctx.moveTo(-22, 2.5);
-    ctx.quadraticCurveTo(-36, 4.5, -52, 3.2);
+    ctx.quadraticCurveTo(-36, 4.5, -54, 3.2);
     ctx.moveTo(-18, 4.5);
-    ctx.quadraticCurveTo(-32, 6.2, -44, 5.5);
+    ctx.quadraticCurveTo(-32, 6.2, -46, 5.5);
     ctx.stroke();
 
-    // Subtle reflection beneath hull
-    ctx.fillStyle = rgba(PALETTE.ink.wash, 0.2);
+    ctx.fillStyle = rgba(PALETTE.ink.wash, 0.22);
     ctx.beginPath();
-    ctx.ellipse(0, 4.5, 19, 2.4, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 4.5, 19, 2.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Upturned slender wooden Song hull
     ctx.fillStyle = PALETTE.detail.timber;
     ctx.beginPath();
     ctx.moveTo(-22, -2.5);
@@ -3102,7 +3725,6 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.stroke();
 
     if (type === 'awning') {
-      // Woven bamboo awning cabin (乌篷船篷)
       ctx.fillStyle = '#9e8457';
       ctx.beginPath();
       ctx.moveTo(-8, -0.5);
@@ -3114,14 +3736,12 @@ body.ui-hidden #show-ui-btn:hover {
       ctx.lineWidth = 0.9;
       ctx.stroke();
 
-      // Standing boatman at stern with long sculling oar (摇橹渔翁)
       ctx.fillStyle = PALETTE.detail.white;
       ctx.fillRect(-15.5, -9, 3.2, 7);
       ctx.fillStyle = PALETTE.ink.deep;
       ctx.beginPath();
       ctx.arc(-13.9, -10.5, 1.4, 0, Math.PI * 2);
       ctx.fill();
-      // Sculling oar
       ctx.strokeStyle = PALETTE.ink.dark;
       ctx.lineWidth = 0.9;
       ctx.beginPath();
@@ -3129,18 +3749,17 @@ body.ui-hidden #show-ui-btn:hover {
       ctx.lineTo(-24, 5.5);
       ctx.stroke();
     } else if (type === 'sail') {
-      // Mast & translucent ribbed Song junk sail (风帆)
       ctx.strokeStyle = PALETTE.detail.timberDark;
       ctx.lineWidth = 1.3;
       ctx.beginPath();
       ctx.moveTo(1, 0);
-      ctx.lineTo(1, -34);
+      ctx.lineTo(1, -35);
       ctx.stroke();
 
-      ctx.fillStyle = rgba(PALETTE.detail.white, 0.88);
+      ctx.fillStyle = rgba(PALETTE.detail.white, 0.9);
       ctx.beginPath();
-      ctx.moveTo(1, -31);
-      ctx.quadraticCurveTo(15, -21, 14, -6);
+      ctx.moveTo(1, -32);
+      ctx.quadraticCurveTo(15.5, -21, 14.5, -6);
       ctx.lineTo(1, -4);
       ctx.closePath();
       ctx.fill();
@@ -3148,22 +3767,19 @@ body.ui-hidden #show-ui-btn:hover {
       ctx.lineWidth = 0.85;
       ctx.stroke();
 
-      // Horizontal bamboo sail battens
-      for (let b = -25; b <= -10; b += 5) {
+      for (let b = -26; b <= -10; b += 5) {
         ctx.beginPath();
         ctx.moveTo(1, b);
-        ctx.lineTo(12, b + 1.5);
+        ctx.lineTo(12.5, b + 1.5);
         ctx.stroke();
       }
     } else {
-      // Open fishing skiff with seated fisherman
       ctx.fillStyle = PALETTE.detail.white;
       ctx.fillRect(-3, -7, 3.5, 5.5);
       ctx.fillStyle = PALETTE.ink.deep;
       ctx.beginPath();
       ctx.arc(-1.2, -8.5, 1.4, 0, Math.PI * 2);
       ctx.fill();
-      // Fishing pole
       ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.75);
       ctx.lineWidth = 0.7;
       ctx.beginPath();
@@ -3175,19 +3791,45 @@ body.ui-hidden #show-ui-btn:hover {
     ctx.restore();
   }
 
-  // Hand-carved vermilion seal stamp (朱文 / 白文印章 — authentic handscroll tribute touch)
+  // Classical vertical Song-style ink colophon inscription (卷尾题识)
+  function renderInscription(ctx, x, y, columns, seed = 505) {
+    const { createRNG } = global.QLJS.prng;
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const rng = createRNG(seed);
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let c = 0; c < columns.length; c++) {
+      const col = columns[c];
+      const cx = x - c * (col.spacingX || 32);
+      const fontSize = col.size || 20;
+      const stepY = col.stepY || fontSize * 1.24;
+      ctx.font = `${col.weight || 500} ${fontSize}px "KaiTi", "STKaiti", "FangSong", "Noto Serif SC", serif`;
+
+      for (let i = 0; i < col.text.length; i++) {
+        const ch = col.text[i];
+        const py = y + (col.offsetY || 0) + i * stepY;
+        const inkAlpha = (col.alpha || 0.72) * rng.range(0.86, 1.0);
+        ctx.fillStyle = rgba(PALETTE.ink.dark, inkAlpha);
+        ctx.fillText(ch, cx + rng.range(-0.6, 0.6), py);
+      }
+    }
+    ctx.restore();
+  }
+
   function renderSeal(ctx, x, y, text, opts = {}) {
     const { createRNG } = global.QLJS.prng;
     const { PALETTE, rgba } = global.QLJS.palette;
-    const { size = 44, style = 'zhuwen', seed = 888 } = opts; // zhuwen = red ink border/text, baiwen = solid red with silk text
+    const { size = 44, style = 'zhuwen', seed = 888 } = opts;
     const rng = createRNG(seed);
 
     ctx.save();
     ctx.translate(x, y);
 
     if (style === 'baiwen') {
-      // Solid cinnabar stamp with slightly weathered carved edges
-      ctx.fillStyle = rgba(PALETTE.detail.seal, 0.84);
+      ctx.fillStyle = rgba(PALETTE.detail.seal, 0.85);
       ctx.beginPath();
       ctx.roundRect(-size * 0.5, -size * 0.5, size, size, 3);
       ctx.fill();
@@ -3197,7 +3839,6 @@ body.ui-hidden #show-ui-btn:hover {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       if (text.length === 4) {
-        // Traditional 2x2 vertical top-to-bottom right-to-left seal layout
         const off = size * 0.22;
         ctx.fillText(text[0], off, -off);
         ctx.fillText(text[1], off, off);
@@ -3207,14 +3848,13 @@ body.ui-hidden #show-ui-btn:hover {
         ctx.fillText(text, 0, 1);
       }
     } else {
-      // Zhuwen (朱文): crisp vermilion border & characters on raw silk
-      ctx.strokeStyle = rgba(PALETTE.detail.seal, 0.86);
+      ctx.strokeStyle = rgba(PALETTE.detail.seal, 0.87);
       ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.roundRect(-size * 0.5, -size * 0.5, size, size, 3);
       ctx.stroke();
 
-      ctx.fillStyle = rgba(PALETTE.detail.seal, 0.88);
+      ctx.fillStyle = rgba(PALETTE.detail.seal, 0.89);
       ctx.font = `700 ${Math.floor(size * 0.37)}px "KaiTi", "STKaiti", "FangSong", "Noto Serif SC", serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -3229,7 +3869,6 @@ body.ui-hidden #show-ui-btn:hover {
       }
     }
 
-    // Subtle antique dry-ink-pad stipple erosion so the seal looks genuinely hand-stamped on silk
     for (let i = 0; i < 42; i++) {
       ctx.fillStyle = rgba(PALETTE.silk.base, rng.range(0.18, 0.45));
       ctx.fillRect(
@@ -3247,18 +3886,23 @@ body.ui-hidden #show-ui-btn:hover {
     drawSongRoof,
     drawTinyFigure,
     renderIconicLongBridge,
+    renderWatersideGallery,
+    renderBoatDock,
+    renderDipNet,
+    renderPagoda,
     renderVillageCluster,
     renderMountainPavilion,
     renderMountainPath,
     renderArchedFootbridge,
     drawBoat,
+    renderInscription,
     renderSeal,
   };
 })(window);
 
 
 /* ===== scene.js ===== */
-// Master composition & 5-stage layered scroll renderer + 60fps living atmosphere overlay
+// Master composition v2 & 5-stage layered scroll renderer + 60fps living atmosphere overlay
 (function (global) {
   'use strict';
 
@@ -3269,47 +3913,47 @@ body.ui-hidden #show-ui-btn:hover {
     {
       id: 'opening',
       name: '一 · 渔村沙汀',
-      en: 'Fishing Village & Sandbars',
-      focusX: 3920,
-      focusY: 735,
-      zoom: 1.08,
-      caption: '卷首平坡缓起，赭石沙汀探入澄江，古松与丹枫掩映临水茅舍，渔舟泊于芦苇之间。',
+      en: 'Fishing Village & Dip-Net',
+      focusX: 3925,
+      focusY: 755,
+      zoom: 1.12,
+      caption: '卷首平坡缓起，赭石沙汀探入澄江，古松垂柳与双勾夹叶树掩映竹篱茅舍，临水竹架渔罾与木栈码头相映成趣。',
     },
     {
       id: 'main-peak',
       name: '二 · 主峰飞瀑',
-      en: 'Monumental Main Peak & Cascade',
-      focusX: 3040,
+      en: 'Main Peak, Waterfall & Pagoda',
+      focusX: 3045,
       focusY: 575,
       zoom: 1.0,
-      caption: '主峰雄峙云端，下赭中绿上青，矾头复峰叠错；飞瀑三叠自岩峡垂落，半山招提隐于松岚。',
+      caption: '主峰雄峙云端，山巅远树苍茫，峭壁斧劈与坡陀披麻相参；三叠飞瀑绕卧石汇作山涧清溪，半山招提与五层古塔隐现松岚。',
     },
     {
       id: 'long-bridge',
       name: '三 · 长桥水亭',
       en: 'Iconic Long Bridge & Pavilion',
       focusX: 2225,
-      focusY: 740,
-      zoom: 1.16,
-      caption: '全卷最具代表性的长桥跨水名场面：木桩桥墩绵延江湾，桥心起十字重檐水亭，游人往来，远山浮于烟波。',
+      focusY: 745,
+      zoom: 1.18,
+      caption: '全卷最具代表性的长桥跨水名场面：桥头木坊接村径，桥心十字重檐水亭倒映澄波，携琴、执伞、挑担旅人往来其上。',
     },
     {
       id: 'layered-peaks',
       name: '四 · 叠嶂飞阁',
-      en: 'Layered Ridges & Hillside Pavilion',
-      focusX: 1380,
-      focusY: 645,
-      zoom: 1.04,
-      caption: '层峦叠嶂斜向深远推进，溪畔水磨坊与村舍相连，拱桥跨涧，山腰飞阁俯瞰万顷碧波。',
+      en: 'Layered Ridges & Watermill',
+      focusX: 1410,
+      focusY: 655,
+      zoom: 1.05,
+      caption: '层峦叠嶂斜向深远推进，溪畔水磨坊与临水垂柳相连，策杖高士行过拱桥，山腰飞阁俯瞰万顷烟波。',
     },
     {
       id: 'distant-water',
       name: '五 · 烟波远岫',
-      en: 'Tranquil River & Distant Peaks',
+      en: 'Tranquil River & Colophon',
       focusX: 520,
-      focusY: 705,
+      focusY: 700,
       zoom: 1.0,
-      caption: '平远收束全卷：江面豁然开阔，石青远岫如黛浮于云气之上，远帆点点，留白之处尽得宋画余韵。',
+      caption: '平远收束全卷：江面豁然开阔，石青远岫如黛浮于云气之上，远帆点点，卷尾墨题与朱白印章留白尽得宋画余韵。',
     },
   ];
 
@@ -3324,15 +3968,19 @@ body.ui-hidden #show-ui-btn:hover {
     const { createRNG } = global.QLJS.prng;
     const { createMineralGrainCanvas } = global.QLJS.palette;
     const { renderSilkLayer } = global.QLJS.silk;
-    const { renderMountainRange, renderSandbar, renderWaterfall } = global.QLJS.mountain;
-    const { renderTreeGrove, renderShoreRocks, renderReeds, renderRiverWater, renderMistBand } = global.QLJS.nature;
+    const { renderMountainRange, renderSandbar, renderWaterfall, renderMountainStream } = global.QLJS.mountain;
+    const { drawWillow, renderTreeGrove, renderShoreRocks, renderReeds, renderRiverWater, renderMistBand } = global.QLJS.nature;
     const {
       renderIconicLongBridge,
+      renderWatersideGallery,
+      renderBoatDock,
+      renderDipNet,
       renderVillageCluster,
       renderMountainPavilion,
       renderMountainPath,
       renderArchedFootbridge,
       drawBoat,
+      renderInscription,
       renderSeal,
     } = global.QLJS.architecture;
 
@@ -3367,11 +4015,10 @@ body.ui-hidden #show-ui-btn:hover {
     await tick(10, '铺陈古绢 · 经纬包浆…');
     renderSilkLayer(layers.silk, SCROLL_W, SCROLL_H, seed);
 
-    // STAGE 2: River Wash & Far Horizon Rolling Azurite Ridges (绵延远山)
+    // STAGE 2: River Wash & Far Horizon Rolling Azurite Ridges
     await tick(24, '淡墨远岫 · 烟波平远…');
     renderRiverWater(layers, SCROLL_W, SCROLL_H, seed);
 
-    // Far-left gentle rolling horizon range
     renderMountainRange(
       layers,
       {
@@ -3392,7 +4039,6 @@ body.ui-hidden #show-ui-btn:hover {
       grainPattern
     );
 
-    // Central bay misty distant peaks cradling the Long Bridge skyline
     renderMountainRange(
       layers,
       {
@@ -3413,7 +4059,6 @@ body.ui-hidden #show-ui-btn:hover {
       grainPattern
     );
 
-    // Far-right soft rolling ridge behind eastern fishing cove
     renderMountainRange(
       layers,
       {
@@ -3433,15 +4078,13 @@ body.ui-hidden #show-ui-btn:hover {
       grainPattern
     );
 
-    // Soft far-horizon silk mist bands isolating distant peaks
     renderMistBand(layers.mist, { x0: 20, x1: 1280, y: 645, height: 120, alpha: 0.6, puffs: 22, seed: seed + 401 });
     renderMistBand(layers.mist, { x0: 1580, x1: 2880, y: 615, height: 130, alpha: 0.68, puffs: 24, bright: true, seed: seed + 402 });
     renderMistBand(layers.mist, { x0: 3360, x1: 4380, y: 645, height: 110, alpha: 0.56, puffs: 20, seed: seed + 403 });
 
-    // STAGE 3: Rear-Mid & Primary Monumental Song Mountain Ranges (层峦叠嶂 · 主峰雄峙)
-    await tick(48, '勾皴主峰 · 赭绿青叠染…');
+    // STAGE 3: Rear-Mid & Primary Monumental Song Mountain Ranges
+    await tick(48, '勾皴主峰 · 赭绿青叠染与山巅远树…');
 
-    // Back-mid flanking range behind left massif for deep layering (深远叠峰)
     renderMountainRange(
       layers,
       {
@@ -3462,7 +4105,6 @@ body.ui-hidden #show-ui-btn:hover {
       grainPattern
     );
 
-    // Primary Left-Center Layered Range (第四境 · 叠嶂飞阁)
     const leftMidProfile = renderMountainRange(
       layers,
       {
@@ -3484,7 +4126,6 @@ body.ui-hidden #show-ui-btn:hover {
       grainPattern
     );
 
-    // Back-mid eastern range behind Main Peak for sweeping Song depth
     renderMountainRange(
       layers,
       {
@@ -3505,7 +4146,6 @@ body.ui-hidden #show-ui-btn:hover {
       grainPattern
     );
 
-    // THE SUPREME MAIN PEAK MASSIF (第二境 · 主峰雄峙与飞瀑峡谷)
     const mainPeakProfile = renderMountainRange(
       layers,
       {
@@ -3527,7 +4167,7 @@ body.ui-hidden #show-ui-btn:hover {
       grainPattern
     );
 
-    // Anchor waterfall strictly INSIDE the actual rock saddle between x=2710 and x=3060 (never floating in sky!)
+    // Three-tier splitting waterfall anchored inside the actual mountain gorge
     const wfX = 2855;
     const saddleY = mainPeakProfile.getTopYAt(wfX);
     const waterfallMeta = renderWaterfall(layers, {
@@ -3539,15 +4179,13 @@ body.ui-hidden #show-ui-btn:hover {
       tiers: 3,
     });
 
-    // Mid-ground drifting valley mist cushions separating mountain layers
     renderMistBand(layers.mist, { x0: 660, x1: 1880, y: 785, height: 88, alpha: 0.44, puffs: 18, seed: seed + 410 });
     renderMistBand(layers.mist, { x0: 1810, x1: 2640, y: 710, height: 96, alpha: 0.5, puffs: 18, bright: true, seed: seed + 411 });
     renderMistBand(layers.mist, { x0: 2750, x1: 3740, y: 805, height: 85, alpha: 0.44, puffs: 18, bright: true, seed: seed + 412 });
 
-    // STAGE 4: Foreground Peninsulas, Rolling Foothills & Winding Song Spits (近景长汀曲岸)
+    // STAGE 4: Foreground Peninsulas, Rolling Foothills & Winding Song Spits
     await tick(68, '近坡沙汀 · 矾头矶石…');
 
-    // Far-left framing headland (第五境左岸岬角)
     renderMountainRange(
       layers,
       {
@@ -3567,7 +4205,6 @@ body.ui-hidden #show-ui-btn:hover {
     );
     renderSandbar(layers, { x: 430, y: 1072, rx: 195, ry: 34, greenCap: true, skew: 0.4, seed: seed + 67 });
 
-    // Left-center bridgehead hills & sweeping shoreline (长桥左岸坡脚)
     renderMountainRange(
       layers,
       {
@@ -3588,7 +4225,6 @@ body.ui-hidden #show-ui-btn:hover {
     renderSandbar(layers, { x: 1785, y: 904, rx: 185, ry: 34, greenCap: true, skew: 0.3, seed: seed + 78 });
     renderSandbar(layers, { x: 1355, y: 932, rx: 175, ry: 28, greenCap: true, skew: -0.35, seed: seed + 79 });
 
-    // Right bridgehead peninsula & rolling foothills (长桥右岸半岛)
     renderMountainRange(
       layers,
       {
@@ -3609,7 +4245,6 @@ body.ui-hidden #show-ui-btn:hover {
     renderSandbar(layers, { x: 2675, y: 906, rx: 180, ry: 34, greenCap: true, skew: -0.25, seed: seed + 89 });
     renderSandbar(layers, { x: 3130, y: 952, rx: 205, ry: 34, greenCap: true, skew: 0.3, seed: seed + 90 });
 
-    // Opening eastern village foothills & long layered sandy spits (第一境 · 渔村沙汀)
     renderMountainRange(
       layers,
       {
@@ -3631,16 +4266,30 @@ body.ui-hidden #show-ui-btn:hover {
     renderSandbar(layers, { x: 3945, y: 956, rx: 215, ry: 36, greenCap: true, skew: 0.25, seed: seed + 101 });
     renderSandbar(layers, { x: 4195, y: 946, rx: 135, ry: 22, greenCap: false, skew: 0.4, seed: seed + 102 });
 
-    // Grounded elongated foreground framing spits tucked cleanly at the lower scroll border (NOT floating round ovals!)
     renderSandbar(layers, { x: 1090, y: 1255, rx: 320, ry: 62, greenCap: true, skew: 0.2, seed: seed + 103 });
     renderSandbar(layers, { x: 3260, y: 1260, rx: 360, ry: 66, greenCap: true, skew: -0.22, seed: seed + 104 });
 
-    // STAGE 5: Gongbi Architecture, Pine Groves, Grounded Paths, Boats & Seals (工笔界画点景)
-    await tick(86, '工笔界画 · 长桥水亭与古松村舍…');
+    // STAGE 5: Gongbi Architecture, Storytelling Vignettes, Flora, Colophon & Seals
+    await tick(86, '工笔界画 · 长桥水榭、古塔渔罾与松柳夹叶…');
 
     const dctx = layers.detail;
+    const willowRng = createRNG(seed + 711);
 
-    // Grounded ochre shoreline & bridgehead paths (only hugging actual village embankments!)
+    // Winding mountain brook emerging from waterfall cove into the river bay (山涧清溪)
+    renderMountainStream(
+      dctx,
+      [
+        { x: 2862, y: 838 },
+        { x: 2854, y: 874 },
+        { x: 2882, y: 904 },
+        { x: 2905, y: 932 },
+        { x: 2888, y: 958 },
+      ],
+      12,
+      24
+    );
+
+    // Grounded shoreline paths
     renderMountainPath(
       dctx,
       [
@@ -3657,7 +4306,7 @@ body.ui-hidden #show-ui-btn:hover {
         { x: 2574, y: 878 },
         { x: 2645, y: 890 },
         { x: 2745, y: 898 },
-        { x: 2825, y: 885 },
+        { x: 2825, y: 888 },
       ],
       6.0
     );
@@ -3672,23 +4321,23 @@ body.ui-hidden #show-ui-btn:hover {
       5.5
     );
 
-    // Hillside temple & pavilions anchored solidly onto real mountain shoulders!
+    // Hillside temple with 5-story Song timber pagoda + left viewing pavilions
     const templeY = Math.max(540, mainPeakProfile.getTopYAt(3245) + 185);
-    renderMountainPavilion(dctx, { x: 3245, y: templeY, scale: 1.05, isTemple: true });
+    renderMountainPavilion(dctx, { x: 3238, y: templeY, scale: 1.05, isTemple: true, hasPagoda: true });
 
     const leftPavY = Math.max(555, leftMidProfile.getTopYAt(1475) + 175);
     renderMountainPavilion(dctx, { x: 1475, y: leftPavY, scale: 0.92, isTemple: false });
 
     renderMountainPavilion(dctx, { x: 215, y: 895, scale: 0.96, isTemple: false });
 
-    // Pine & broadleaf groves framing the hillside pavilions and cliff folds
-    renderTreeGrove(dctx, { x: 3170, y: templeY + 12, spreadX: 52, spreadY: 16, count: 7, scale: 0.78, pineRatio: 0.65, seed: seed + 201 });
-    renderTreeGrove(dctx, { x: 3320, y: templeY + 14, spreadX: 52, spreadY: 16, count: 6, scale: 0.76, pineRatio: 0.6, seed: seed + 202 });
-    renderTreeGrove(dctx, { x: 2985, y: 762, spreadX: 85, spreadY: 20, count: 8, scale: 0.92, pineRatio: 0.5, autumnRatio: 0.22, seed: seed + 203 });
+    // Pine & jiaye groves framing hillside monasteries and cliff saddles
+    renderTreeGrove(dctx, { x: 3162, y: templeY + 12, spreadX: 52, spreadY: 16, count: 7, scale: 0.78, pineRatio: 0.6, jiayeRatio: 0.25, seed: seed + 201 });
+    renderTreeGrove(dctx, { x: 3328, y: templeY + 16, spreadX: 52, spreadY: 16, count: 6, scale: 0.76, pineRatio: 0.58, jiayeRatio: 0.24, seed: seed + 202 });
+    renderTreeGrove(dctx, { x: 2985, y: 762, spreadX: 85, spreadY: 20, count: 8, scale: 0.92, pineRatio: 0.45, jiayeRatio: 0.28, autumnRatio: 0.22, seed: seed + 203 });
     renderTreeGrove(dctx, { x: 1418, y: leftPavY + 12, spreadX: 56, spreadY: 16, count: 7, scale: 0.76, pineRatio: 0.6, seed: seed + 204 });
-    renderTreeGrove(dctx, { x: 1545, y: 735, spreadX: 78, spreadY: 20, count: 7, scale: 0.88, pineRatio: 0.45, autumnRatio: 0.22, seed: seed + 205 });
+    renderTreeGrove(dctx, { x: 1545, y: 735, spreadX: 78, spreadY: 20, count: 7, scale: 0.88, pineRatio: 0.42, jiayeRatio: 0.28, autumnRatio: 0.22, seed: seed + 205 });
 
-    // THE ICONIC CENTERPIECE: Long Wooden Trestle Bridge & Cross-Roofed Water Pavilion
+    // THE ICONIC CENTERPIECE: Long Trestle Bridge, Cross-Pavilion, Bridgehead Gates & Storytelling Travellers
     renderIconicLongBridge(dctx, {
       seed: seed + 301,
       xLeft: 1880,
@@ -3698,7 +4347,7 @@ body.ui-hidden #show-ui-btn:hover {
       waterY: 904,
     });
 
-    // Left bridgehead village & watermill (长桥左岸水磨村舍)
+    // Left bridgehead village, watermill & boat landing dock
     renderVillageCluster(dctx, {
       seed: seed + 310,
       x: 1750,
@@ -3709,12 +4358,13 @@ body.ui-hidden #show-ui-btn:hover {
       hasCourtyardWall: true,
       hasWaterwheel: true,
     });
+    renderBoatDock(dctx, 1695, 922, 48, -1);
     renderArchedFootbridge(dctx, 1515, 916, 1605, 908, 16);
 
-    // Right bridgehead market village (长桥右岸临水村落)
+    // Right bridgehead market village + overhanging Waterside Stilt Gallery (临水长廊水榭)
     renderVillageCluster(dctx, {
       seed: seed + 311,
-      x: 2682,
+      x: 2678,
       y: 880,
       scale: 0.98,
       houses: 4,
@@ -3722,8 +4372,10 @@ body.ui-hidden #show-ui-btn:hover {
       hasCourtyardWall: true,
       hasWaterwheel: false,
     });
+    renderWatersideGallery(dctx, { x: 2778, y: 902, waterY: 936, scale: 0.92, dir: 1 });
+    renderArchedFootbridge(dctx, 2852, 908, 2912, 912, 11);
 
-    // Opening eastern fishing village cottages (第一境 · 渔村茅舍)
+    // Opening eastern fishing village cottages w/ bamboo fences, jetty & classic bamboo dip-net (临水渔罾!)
     renderVillageCluster(dctx, {
       seed: seed + 312,
       x: 3745,
@@ -3732,35 +4384,43 @@ body.ui-hidden #show-ui-btn:hover {
       houses: 4,
       style: 'thatch',
       hasCourtyardWall: false,
-      hasWaterwheel: false,
+      hasBambooFence: true,
     });
     renderVillageCluster(dctx, {
       seed: seed + 313,
-      x: 4025,
+      x: 4018,
       y: 932,
       scale: 0.92,
       houses: 3,
       style: 'mixed',
       hasCourtyardWall: true,
-      hasWaterwheel: false,
     });
+    renderBoatDock(dctx, 3892, 970, 44, 1);
+    renderDipNet(dctx, 4156, 956, 1.05, 1);
 
-    // Rich shoreline pine & mixed-leaf groves
-    renderTreeGrove(dctx, { x: 145, y: 905, spreadX: 68, spreadY: 18, count: 7, scale: 1.02, pineRatio: 0.72, seed: seed + 210 });
-    renderTreeGrove(dctx, { x: 335, y: 1030, spreadX: 82, spreadY: 18, count: 7, scale: 1.06, pineRatio: 0.55, autumnRatio: 0.25, seed: seed + 211 });
-    renderTreeGrove(dctx, { x: 1375, y: 905, spreadX: 78, spreadY: 16, count: 8, scale: 1.02, pineRatio: 0.45, autumnRatio: 0.24, seed: seed + 212 });
-    renderTreeGrove(dctx, { x: 1655, y: 852, spreadX: 55, spreadY: 14, count: 6, scale: 0.94, pineRatio: 0.5, seed: seed + 213 });
-    renderTreeGrove(dctx, { x: 1848, y: 870, spreadX: 36, spreadY: 12, count: 5, scale: 0.92, pineRatio: 0.65, seed: seed + 214 });
-    renderTreeGrove(dctx, { x: 2595, y: 874, spreadX: 38, spreadY: 12, count: 5, scale: 0.94, pineRatio: 0.6, seed: seed + 215 });
-    renderTreeGrove(dctx, { x: 2782, y: 868, spreadX: 68, spreadY: 18, count: 7, scale: 0.98, pineRatio: 0.5, autumnRatio: 0.22, seed: seed + 216 });
-    renderTreeGrove(dctx, { x: 3130, y: 924, spreadX: 88, spreadY: 18, count: 8, scale: 1.04, pineRatio: 0.55, autumnRatio: 0.2, seed: seed + 217 });
-    renderTreeGrove(dctx, { x: 3610, y: 912, spreadX: 80, spreadY: 18, count: 8, scale: 1.04, pineRatio: 0.5, autumnRatio: 0.26, seed: seed + 218 });
-    renderTreeGrove(dctx, { x: 3885, y: 918, spreadX: 78, spreadY: 16, count: 8, scale: 1.02, pineRatio: 0.48, autumnRatio: 0.22, seed: seed + 219 });
-    renderTreeGrove(dctx, { x: 4135, y: 924, spreadX: 55, spreadY: 12, count: 5, scale: 0.92, pineRatio: 0.6, seed: seed + 220 });
+    // Graceful waterside weeping willows (临水垂柳) framing coves & bridgeheads
+    drawWillow(dctx, 1632, 912, 0.95, 1, willowRng);
+    drawWillow(dctx, 1858, 888, 0.9, 1, willowRng);
+    drawWillow(dctx, 2608, 892, 0.92, -1, willowRng);
+    drawWillow(dctx, 3668, 950, 0.96, -1, willowRng);
+    drawWillow(dctx, 3966, 956, 0.92, 1, willowRng);
 
-    // Foreground framing bottom-margin pine groves
-    renderTreeGrove(dctx, { x: 1085, y: 1232, spreadX: 145, spreadY: 16, count: 9, scale: 1.16, pineRatio: 0.68, autumnRatio: 0.2, seed: seed + 221 });
-    renderTreeGrove(dctx, { x: 3255, y: 1235, spreadX: 165, spreadY: 18, count: 10, scale: 1.18, pineRatio: 0.64, autumnRatio: 0.22, seed: seed + 222 });
+    // Rich shoreline pine, dotted-leaf & double-outline jiaye tree groves
+    renderTreeGrove(dctx, { x: 145, y: 905, spreadX: 68, spreadY: 18, count: 7, scale: 1.02, pineRatio: 0.65, jiayeRatio: 0.2, seed: seed + 210 });
+    renderTreeGrove(dctx, { x: 335, y: 1030, spreadX: 82, spreadY: 18, count: 7, scale: 1.06, pineRatio: 0.45, jiayeRatio: 0.3, autumnRatio: 0.22, seed: seed + 211 });
+    renderTreeGrove(dctx, { x: 1375, y: 905, spreadX: 78, spreadY: 16, count: 8, scale: 1.02, pineRatio: 0.42, jiayeRatio: 0.28, autumnRatio: 0.22, seed: seed + 212 });
+    renderTreeGrove(dctx, { x: 1655, y: 852, spreadX: 55, spreadY: 14, count: 6, scale: 0.94, pineRatio: 0.48, jiayeRatio: 0.26, seed: seed + 213 });
+    renderTreeGrove(dctx, { x: 1835, y: 868, spreadX: 36, spreadY: 12, count: 5, scale: 0.9, pineRatio: 0.6, jiayeRatio: 0.22, seed: seed + 214 });
+    renderTreeGrove(dctx, { x: 2595, y: 874, spreadX: 38, spreadY: 12, count: 5, scale: 0.92, pineRatio: 0.58, jiayeRatio: 0.24, seed: seed + 215 });
+    renderTreeGrove(dctx, { x: 2782, y: 868, spreadX: 68, spreadY: 18, count: 7, scale: 0.98, pineRatio: 0.45, jiayeRatio: 0.26, autumnRatio: 0.22, seed: seed + 216 });
+    renderTreeGrove(dctx, { x: 3130, y: 924, spreadX: 88, spreadY: 18, count: 8, scale: 1.04, pineRatio: 0.5, jiayeRatio: 0.28, autumnRatio: 0.2, seed: seed + 217 });
+    renderTreeGrove(dctx, { x: 3610, y: 912, spreadX: 80, spreadY: 18, count: 8, scale: 1.04, pineRatio: 0.46, jiayeRatio: 0.28, autumnRatio: 0.24, seed: seed + 218 });
+    renderTreeGrove(dctx, { x: 3885, y: 918, spreadX: 78, spreadY: 16, count: 8, scale: 1.02, pineRatio: 0.44, jiayeRatio: 0.28, autumnRatio: 0.22, seed: seed + 219 });
+    renderTreeGrove(dctx, { x: 4125, y: 924, spreadX: 55, spreadY: 12, count: 5, scale: 0.92, pineRatio: 0.55, jiayeRatio: 0.25, seed: seed + 220 });
+
+    // Foreground framing bottom-margin pine & jiaye groves
+    renderTreeGrove(dctx, { x: 1085, y: 1232, spreadX: 145, spreadY: 16, count: 9, scale: 1.16, pineRatio: 0.6, jiayeRatio: 0.24, autumnRatio: 0.18, seed: seed + 221 });
+    renderTreeGrove(dctx, { x: 3255, y: 1235, spreadX: 165, spreadY: 18, count: 10, scale: 1.18, pineRatio: 0.56, jiayeRatio: 0.26, autumnRatio: 0.2, seed: seed + 222 });
 
     // Shoreline boulders & reed marshes
     renderShoreRocks(layers, 475, 1082, 5, 1.05, seed + 240);
@@ -3768,6 +4428,7 @@ body.ui-hidden #show-ui-btn:hover {
     renderShoreRocks(layers, 1898, 912, 4, 0.85, seed + 242);
     renderShoreRocks(layers, 2555, 914, 4, 0.88, seed + 243);
     renderShoreRocks(layers, 2860, 845, 6, 1.0, seed + 244);
+    renderShoreRocks(layers, 2905, 948, 5, 0.92, seed + 249);
     renderShoreRocks(layers, 3530, 966, 5, 0.95, seed + 245);
     renderShoreRocks(layers, 4235, 954, 4, 0.9, seed + 246);
     renderShoreRocks(layers, 1235, 1255, 6, 1.15, seed + 247);
@@ -3779,16 +4440,29 @@ body.ui-hidden #show-ui-btn:hover {
     renderReeds(dctx, 3520, 980, 90, 14, seed + 253);
     renderReeds(dctx, 4225, 962, 75, 12, seed + 254);
 
-    // Moored boats resting along village shores
-    drawBoat(dctx, 1650, 938, 0.92, 1, 'fishing');
-    drawBoat(dctx, 2760, 936, 0.92, -1, 'awning');
-    drawBoat(dctx, 3845, 988, 0.96, -1, 'fishing');
-    drawBoat(dctx, 4270, 976, 0.9, -1, 'awning');
+    // Moored boats resting along village docks & shores
+    drawBoat(dctx, 1632, 938, 0.94, 1, 'awning');
+    drawBoat(dctx, 2765, 948, 0.92, -1, 'awning');
+    drawBoat(dctx, 3955, 986, 0.96, -1, 'fishing');
+    drawBoat(dctx, 4278, 978, 0.9, -1, 'awning');
 
-    // Vermilion opening & closing tribute seals
+    // Classical vertical ink title inscription tucked gracefully in the serene upper-left sky (卷尾题识)
+    renderInscription(
+      dctx,
+      166,
+      128,
+      [
+        { text: '千里江山图选段', size: 22, stepY: 28, spacingX: 34, alpha: 0.74 },
+        { text: '拟北宋王希孟青绿意韵', size: 15, stepY: 20, offsetY: 14, spacingX: 30, alpha: 0.62 },
+        { text: '岁次丙午数字手绘', size: 14, stepY: 19, offsetY: 30, spacingX: 28, alpha: 0.56 },
+      ],
+      seed + 850
+    );
+
+    // Vermilion opening & closing seals
     renderSeal(dctx, SCROLL_W - 88, 118, '千里江山', { size: 48, style: 'zhuwen', seed: seed + 901 });
-    renderSeal(dctx, 88, SCROLL_H - 132, '青绿数绘', { size: 42, style: 'baiwen', seed: seed + 902 });
-    renderSeal(dctx, 88, SCROLL_H - 74, '宋韵', { size: 36, style: 'zhuwen', seed: seed + 903 });
+    renderSeal(dctx, 104, 345, '青绿数绘', { size: 38, style: 'baiwen', seed: seed + 902 });
+    renderSeal(dctx, 88, SCROLL_H - 96, '宋韵', { size: 36, style: 'zhuwen', seed: seed + 903 });
 
     const animRng = createRNG(seed + 1337);
     const livingState = {
@@ -3864,25 +4538,25 @@ body.ui-hidden #show-ui-btn:hover {
     const wf = state.waterfall;
     if (wf) {
       const span = wf.yBot - wf.yTop;
-      ctx.strokeStyle = rgba(PALETTE.detail.foam, 0.52);
-      ctx.lineWidth = 1.2;
-      for (let i = 0; i < 12; i++) {
+      ctx.strokeStyle = rgba(PALETTE.detail.foam, 0.54);
+      ctx.lineWidth = 1.25;
+      for (let i = 0; i < 14; i++) {
         const phase = (tSec * 0.55 + i * 0.23) % 1;
         const sy = wf.yTop + phase * span;
-        const sx = wf.x + Math.sin(i * 3.1) * wf.width * 0.4;
+        const sx = wf.x + Math.sin(i * 3.1) * wf.width * 0.42;
         const len = 14 + (i % 4) * 5;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
         ctx.lineTo(sx + Math.sin(phase * 6) * 2, Math.min(wf.yBot, sy + len));
         ctx.stroke();
       }
-      const puffA = 0.2 + 0.1 * Math.sin(tSec * 1.4);
-      const pg = ctx.createRadialGradient(wf.x, wf.yBot, 4, wf.x, wf.yBot, 46);
+      const puffA = 0.22 + 0.1 * Math.sin(tSec * 1.4);
+      const pg = ctx.createRadialGradient(wf.x, wf.yBot, 4, wf.x, wf.yBot, 48);
       pg.addColorStop(0, rgba(PALETTE.detail.foam, puffA));
       pg.addColorStop(1, rgba(PALETTE.detail.foam, 0));
       ctx.fillStyle = pg;
       ctx.beginPath();
-      ctx.ellipse(wf.x, wf.yBot, 52, 20, 0, 0, Math.PI * 2);
+      ctx.ellipse(wf.x, wf.yBot, 54, 20, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -3945,11 +4619,11 @@ body.ui-hidden #show-ui-btn:hover {
   ];
 
   const STAGES = [
-    { id: 1, name: '一 · 素绢墨稿', targets: { ink: 1, ochre: 0, green: 0, blue: 0, detail: 0, mist: 0 } },
-    { id: 2, name: '二 · 赭石打底', targets: { ink: 1, ochre: 1, green: 0, blue: 0, detail: 0, mist: 0.25 } },
-    { id: 3, name: '三 · 石绿赋彩', targets: { ink: 1, ochre: 1, green: 1, blue: 0, detail: 0, mist: 0.55 } },
-    { id: 4, name: '四 · 石青点染', targets: { ink: 1, ochre: 1, green: 1, blue: 1, detail: 0, mist: 0.85 } },
-    { id: 5, name: '五 · 全卷成画', targets: { ink: 1, ochre: 1, green: 1, blue: 1, detail: 1, mist: 1 } },
+    { id: 1, name: '一 · 素绢墨稿', note: '第一遍 · 素绢墨稿 — 淡墨勾勒峰峦矾头与披麻斧劈皴法', targets: { ink: 1, ochre: 0, green: 0, blue: 0, detail: 0, mist: 0 } },
+    { id: 2, name: '二 · 赭石打底', note: '第二遍 · 赭石打底 — 暖赭铺染山脚沙汀与向阳峭壁亮面', targets: { ink: 1, ochre: 1, green: 0, blue: 0, detail: 0, mist: 0.25 } },
+    { id: 3, name: '三 · 石绿赋彩', note: '第三遍 · 石绿赋彩 — 三绿二绿层叠罩染山腰苍翠丘壑', targets: { ink: 1, ochre: 1, green: 1, blue: 0, detail: 0, mist: 0.55 } },
+    { id: 4, name: '四 · 石青点染', note: '第四遍 · 石青点染 — 头青二青重染峰巅，缀以山巅远树与苔点', targets: { ink: 1, ochre: 1, green: 1, blue: 1, detail: 0, mist: 0.85 } },
+    { id: 5, name: '五 · 全卷成画', note: '第五遍 · 全卷成画 — 补入工笔界画长桥水榭、古塔渔罾、烟岚题识与印章', targets: { ink: 1, ochre: 1, green: 1, blue: 1, detail: 1, mist: 1 } },
   ];
 
   async function init() {
@@ -3997,6 +4671,11 @@ body.ui-hidden #show-ui-btn:hover {
     const layerAlpha = { ...STAGES[currentStage - 1].targets };
     let livingEnabled = initLiving;
     let autoUnroll = false;
+    let demoTimer = null;
+    let loupeEnabled = false;
+    let pointerX = -999;
+    let pointerY = -999;
+    let pointerInCanvas = false;
     let lightIdx = 0;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
     let viewW = window.innerWidth;
@@ -4127,21 +4806,38 @@ body.ui-hidden #show-ui-btn:hover {
       btn.className = 'chip stage-chip';
       btn.dataset.stage = String(st.id);
       btn.textContent = st.name;
-      btn.addEventListener('click', () => setStage(st.id));
+      btn.addEventListener('click', () => {
+        stopStageDemo();
+        setStage(st.id);
+        captionEl.textContent = st.note;
+        updateActionButtons();
+      });
       stageGroup.appendChild(btn);
     }
 
     // Top-right action buttons
     const btnAuto = document.getElementById('btn-auto');
+    const btnDemo = document.getElementById('btn-demo');
+    const btnLoupe = document.getElementById('btn-loupe');
     const btnLiving = document.getElementById('btn-living');
     const btnLight = document.getElementById('btn-light');
     const btnExport = document.getElementById('btn-export');
     const btnHideUi = document.getElementById('btn-hide-ui');
     const btnShowUi = document.getElementById('show-ui-btn');
 
+    function stopStageDemo() {
+      if (demoTimer !== null) {
+        clearInterval(demoTimer);
+        demoTimer = null;
+      }
+    }
+
     function updateActionButtons() {
       btnAuto.classList.toggle('active', autoUnroll);
       btnAuto.textContent = autoUnroll ? '暂停展卷' : '自动展卷';
+      btnDemo.classList.toggle('active', demoTimer !== null);
+      btnDemo.textContent = demoTimer !== null ? '停止演示' : '设色演示';
+      btnLoupe.classList.toggle('active', loupeEnabled);
       btnLiving.classList.toggle('active', livingEnabled);
       btnLiving.textContent = livingEnabled ? '入画微动' : '静观古画';
       btnLight.textContent = LIGHTING_PRESETS[lightIdx].label;
@@ -4154,6 +4850,31 @@ body.ui-hidden #show-ui-btn:hover {
         cam.ty = SCROLL_H * 0.54;
         cam.tzoom = 1.05;
       }
+      updateActionButtons();
+    });
+
+    btnDemo.addEventListener('click', () => {
+      if (demoTimer !== null) {
+        stopStageDemo();
+        updateActionButtons();
+        return;
+      }
+      setStage(1);
+      captionEl.textContent = STAGES[0].note;
+      demoTimer = setInterval(() => {
+        if (currentStage >= 5) {
+          stopStageDemo();
+          updateActionButtons();
+          return;
+        }
+        setStage(currentStage + 1);
+        captionEl.textContent = STAGES[currentStage - 1].note;
+      }, 2800);
+      updateActionButtons();
+    });
+
+    btnLoupe.addEventListener('click', () => {
+      loupeEnabled = !loupeEnabled;
       updateActionButtons();
     });
 
@@ -4209,6 +4930,9 @@ body.ui-hidden #show-ui-btn:hover {
     });
 
     canvas.addEventListener('pointermove', (e) => {
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      pointerInCanvas = true;
       if (!dragging) return;
       const dx = e.clientX - lastPX;
       const dy = e.clientY - lastPY;
@@ -4218,6 +4942,10 @@ body.ui-hidden #show-ui-btn:hover {
       cam.tx -= dx / scale;
       cam.ty -= dy / scale;
       clampCameraTargets();
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+      pointerInCanvas = false;
     });
 
     const endDrag = () => {
@@ -4290,8 +5018,14 @@ body.ui-hidden #show-ui-btn:hover {
       } else if (e.key === 'ArrowRight') {
         cam.tx += 220 / cam.zoom;
         clampCameraTargets();
+      } else if (e.key === 'm' || e.key === 'M') {
+        loupeEnabled = !loupeEnabled;
+        updateActionButtons();
       } else if (e.key >= '1' && e.key <= '5') {
+        stopStageDemo();
         setStage(parseInt(e.key, 10));
+        captionEl.textContent = STAGES[currentStage - 1].note;
+        updateActionButtons();
       }
     });
 
@@ -4305,6 +5039,15 @@ body.ui-hidden #show-ui-btn:hover {
     global.__QLJS_VIEWER__ = {
       setChapter,
       setStage,
+      setCamera(x, y, zoom) {
+        cam.tx = cam.x = x;
+        cam.ty = cam.y = y;
+        cam.tzoom = cam.zoom = zoom;
+        clampCameraTargets();
+        cam.x = cam.tx;
+        cam.y = cam.ty;
+        cam.zoom = cam.tzoom;
+      },
       setLiving(v) {
         livingEnabled = !!v;
         updateActionButtons();
@@ -4446,6 +5189,55 @@ body.ui-hidden #show-ui-btn:hover {
       vig.addColorStop(1, `rgba(10,8,6,${light.vignette})`);
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, viewW, viewH);
+
+      // Optional circular Museum Glass Magnifier Loupe (2.4x inspection lens)
+      if (loupeEnabled && pointerInCanvas && !dragging) {
+        const loupeR = 112;
+        const mag = 2.4;
+        const sx = cam.x + (pointerX - viewW * 0.5) / scale;
+        const sy = cam.y + (pointerY - viewH * 0.5) / scale;
+        const lScale = scale * mag;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pointerX, pointerY, loupeR, 0, Math.PI * 2);
+        ctx.clip();
+
+        ctx.fillStyle = '#181511';
+        ctx.fillRect(pointerX - loupeR, pointerY - loupeR, loupeR * 2, loupeR * 2);
+
+        ctx.translate(pointerX, pointerY);
+        ctx.scale(lScale, lScale);
+        ctx.translate(-sx, -sy);
+
+        if (light.filter !== 'none') ctx.filter = light.filter;
+        ctx.drawImage(scroll.canvases.silk, 0, 0);
+        if (layerAlpha.ochre > 0.005) { ctx.globalAlpha = layerAlpha.ochre; ctx.drawImage(scroll.canvases.ochre, 0, 0); }
+        if (layerAlpha.green > 0.005) { ctx.globalAlpha = layerAlpha.green; ctx.drawImage(scroll.canvases.green, 0, 0); }
+        if (layerAlpha.blue > 0.005) { ctx.globalAlpha = layerAlpha.blue; ctx.drawImage(scroll.canvases.blue, 0, 0); }
+        if (layerAlpha.ink > 0.005) { ctx.globalAlpha = layerAlpha.ink; ctx.drawImage(scroll.canvases.ink, 0, 0); }
+        if (layerAlpha.detail > 0.005) { ctx.globalAlpha = layerAlpha.detail; ctx.drawImage(scroll.canvases.detail, 0, 0); }
+        if (layerAlpha.mist > 0.005) { ctx.globalAlpha = layerAlpha.mist; ctx.drawImage(scroll.canvases.mist, 0, 0); }
+        ctx.globalAlpha = 1;
+        if (livingEnabled && layerAlpha.detail > 0.15) {
+          ctx.globalAlpha = layerAlpha.detail;
+          renderLivingOverlay(ctx, scroll.livingState, tSec);
+          ctx.globalAlpha = 1;
+        }
+        ctx.filter = 'none';
+        ctx.restore();
+
+        // Warm gold museum glass rim & subtle inner shadow
+        ctx.save();
+        ctx.strokeStyle = 'rgba(238, 218, 176, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = 'rgba(0,0,0,0.6)';
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(pointerX, pointerY, loupeR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       ctx.restore();
 
