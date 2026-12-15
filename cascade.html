@@ -1,0 +1,1764 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#161b19">
+  <title>千里江山图 · 双瀑溪桥｜局部临摹</title>
+  <style>:root{color-scheme:dark;--bg:#151a18;--ink:#ede1c5;--gold:#ceae7b;--dim:#a89f88;--rule:#baaa7a3d;
+  --song:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;--rail:clamp(16px,3vw,60px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px var(--song);overflow:hidden;height:100vh;height:100dvh;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;user-select:none;-webkit-user-select:none}
+button{font:inherit;border:none;color:inherit;background:none;cursor:pointer;min-width:36px;min-height:38px;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:4px;transition:color .2s;touch-action:manipulation}
+button:enabled:hover,button:focus-visible{color:#ffe0a3}
+button:focus-visible{outline:1px solid var(--gold);outline-offset:-2px}
+button:disabled{opacity:.46;cursor:default}
+button svg{fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.45;width:19px;height:19px}
+header,footer,#heading,.tools,.zoom,nav,#end{display:flex;align-items:center}
+header,footer{justify-content:space-between;padding:0 var(--rail);position:relative}
+header{height:clamp(55px,7vh,76px);border-bottom:1px solid var(--rule)}
+h1{font-size:clamp(19px,1.55vw,26px);letter-spacing:.18em;font-weight:500;margin:0}
+.seal{width:31px;height:31px;margin-right:15px;transform:rotate(-2deg)}
+.divider{width:1px;height:20px;margin:0 21px 0 17px;background:var(--rule)}
+.section{font-size:16px;letter-spacing:.27em;color:var(--gold)}
+.tools{gap:clamp(15px,2.1vw,38px);color:#d7c9ac;font-size:14px;letter-spacing:.12em}
+main{position:relative;isolation:isolate;overflow:hidden;touch-action:none;cursor:grab;
+  background:repeating-linear-gradient(89deg,#15190615,#15190615 1px,transparent 1px,transparent 3px),
+  repeating-linear-gradient(0deg,#eddaad04,#eddaad04 1px,transparent 1px,transparent 3px),
+  radial-gradient(ellipse at center,#33352c,#1c221f 85%);box-shadow:inset 0 0 62px #0005}
+main.held{cursor:grabbing}
+#mount{position:absolute;top:0;left:0;transform-origin:0 0;visibility:hidden;
+  box-shadow:0 0 0 1px #352816,0 0 0 3px #b7925f,0 0 0 4px #6d552e,0 0 26px 9px #0307018c}
+#mount::before,#mount::after{content:"";position:absolute;top:0;bottom:0;width:100px;pointer-events:none;
+  background:repeating-linear-gradient(90deg,transparent,transparent 2px,#aa97540e 2px,#aa97540e 3px),
+  repeating-linear-gradient(0deg,#f4df9707,#f4df9707 1px,transparent 1px,transparent 3px),
+  linear-gradient(90deg,#70644980,#534e3575);border-inline:1px solid #af965850;box-shadow:0 0 20px #0c0c0652}
+#mount::before{right:calc(100% + 5px)}
+#mount::after{left:calc(100% + 5px);transform:scaleX(-1)}
+canvas{display:block;width:100%;height:100%}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:19px;
+  letter-spacing:.28em;color:var(--dim);font-size:13px;pointer-events:none}
+#loading b{font-size:26px;color:var(--ink);font-weight:400;letter-spacing:.4em}
+progress{height:2px;width:150px;border:0;background:#4b483b;accent-color:var(--gold)}
+progress::-webkit-progress-bar{background:#4b483b}progress::-webkit-progress-value{background:var(--gold)}
+footer{height:clamp(58px,7.5vh,76px);border-top:1px solid var(--rule)}
+.zoom{gap:0;font:13px Georgia,serif;color:#ded2b6;font-variant-numeric:tabular-nums}
+#percent{min-width:56px;letter-spacing:.04em}
+nav{position:absolute;left:50%;transform:translateX(-50%);gap:clamp(18px,2.1vw,42px)}
+nav button{position:relative;font-size:15px;color:#bcb49e;letter-spacing:.18em;white-space:nowrap}
+nav button[aria-pressed="true"]{color:#f8d9a0}
+nav button[aria-pressed="true"]::after{content:"";width:5px;height:5px;background:#d56c4a;position:absolute;bottom:-1px;
+  left:calc(50% - 4px);transform:rotate(45deg)}
+#end{gap:17px}
+#size{font:12px Georgia,var(--song);color:#b6ac94;letter-spacing:.075em}
+#locator{width:64px;height:40px;outline:1px solid #b9a17157;position:relative;overflow:hidden;cursor:crosshair;touch-action:none}
+#mini{opacity:.73}
+#locator i{position:absolute;pointer-events:none;box-shadow:0 0 0 100px #110f0961;outline:1px solid #fff0ba;outline-offset:-1px;inset:0}
+#show{display:none;position:fixed;right:14px;top:14px;border-radius:50%;min-width:40px;min-height:40px;color:white;background:#171b18a1;opacity:.75}
+body.quiet{grid-template-rows:100%}
+body.quiet :is(header,footer){display:none}
+body.quiet #show{display:flex}
+body.quiet #show.dim{opacity:.16}
+body.quiet #show:hover,body.quiet #show:focus-visible{opacity:1}
+dialog{padding:36px 40px 24px;width:min(456px,90vw);max-height:85dvh;color:var(--ink);background:#202821;
+  border:1px solid #a58d5f;box-shadow:0 22px 70px #0009}
+dialog::backdrop{background:#060907ad}
+dialog form{position:absolute;right:12px;top:10px}
+dialog small{color:var(--gold);letter-spacing:.1em}h2{margin:18px 0 12px;font-size:27px;font-weight:400;letter-spacing:.25em}
+dialog p{line-height:1.95;font-size:15px;text-align:justify}
+dialog hr{border:none;border-top:1px solid var(--rule);margin:20px 0}
+dialog .guide{color:#c2b89d;font-size:14px}
+@media (max-width:960px){#size{display:none}nav{gap:14px}.tools{gap:14px}}
+@media (max-width:740px){
+  .tools{gap:5px}.tools button{flex-direction:column;gap:2px;font-size:11px}.tools svg{width:16px;height:16px}
+  header{height:60px}.seal{width:24px;height:24px;margin-right:9px}
+  h1{font-size:18px;letter-spacing:.09em}.section{font-size:13px;letter-spacing:.08em}
+  .divider{margin:0 10px 0 7px;height:14px}
+  footer{height:96px;justify-content:center;gap:22px;align-items:flex-end;padding-bottom:6px}
+  nav{width:min(100%,440px);top:5px;gap:0;justify-content:space-evenly}
+  nav button{font-size:14px;letter-spacing:.08em}
+  #locator{width:52px;height:32.5px}#end{height:38px}
+  .zoom{gap:4px}
+  #mount::after,#mount::before{width:38px}
+  dialog{padding:32px 24px 14px}
+}
+@media (max-width:390px){.section,.divider{display:none}}
+@media (max-height:520px){
+  header,footer{height:42px}
+  .tools button{flex-direction:row}.tools span,#size,#locator,.section,.divider{display:none}
+  h1{font-size:16px}.seal{width:23px;height:23px}
+  footer{justify-content:space-between;align-items:center;padding:0 10px;gap:4px}
+  nav{position:static;transform:none;width:auto;gap:clamp(1px,1vw,10px)}
+  nav button{font-size:13px;letter-spacing:.04em}
+  .zoom{gap:0}.zoom button{min-width:30px}#percent{min-width:43px}
+}</style>
+</head>
+<body>
+  <header>
+    <div id="heading">
+      <svg class="seal" viewBox="0 0 34 34" aria-hidden="true">
+        <path fill="#a33d29" d="M1 2L12 1 32 1.5 33 10 32.5 32 19 33 1 32Z"/>
+        <g fill="none" stroke="#f2c89b" stroke-width="1.65" stroke-linecap="square">
+          <path d="M3.8 4H30V30H4Z M7.5 10V25H16V10 M12 7V25 M20 8V19Q20 24 18.5 26 M23.5 9V24 M27 7V26"/>
+        </g>
+      </svg>
+      <h1>千里江山图</h1><span class="divider"></span><span class="section">双瀑溪桥</span>
+    </div>
+    <div class="tools">
+      <button id="notes" title="画记与操作" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 3v18M12 7h4m-4 4h4"/></svg><span>画记</span></button>
+      <button id="save" title="保存完整画心 PNG" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>存画</span></button>
+      <button id="hide" title="隐藏工具栏 (H)"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg><span>净览</span></button>
+    </div>
+  </header>
+  <main aria-label="可拖动与缩放的画心" id="view">
+    <div id="mount">
+      <canvas id="sheet" role="img" aria-label="石青主峰隐入山岚，两道瀑布流经木桥下的叠石，江边有林木、水磨、房舍与一叶小舟。"></canvas>
+    </div>
+    <div id="loading" role="status"><b>双瀑溪桥</b><span id="wash">铺绢</span><progress max="6" value="0"></progress></div>
+  </main>
+  <button id="show" title="显示工具栏 (H)" aria-label="显示工具栏"><svg viewBox="0 0 24 24"><path d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"/></svg></button>
+  <footer>
+    <div class="zoom">
+      <button id="less" title="缩小" aria-label="缩小"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button id="percent" title="恢复全景">100%</button>
+      <button id="more" title="放大" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M5 12h14 M12 5v14"/></svg></button>
+    </div>
+    <nav aria-label="局部细看">
+      <button aria-pressed="true">全景</button>
+      <button>主峰</button>
+      <button>双瀑</button>
+      <button>溪桥</button>
+      <button>水磨</button>
+      <button>岸林</button>
+    </nav>
+    <div id="end">
+      <span id="size" aria-live="polite"></span>
+      <div id="locator" title="点击或拖动移卷">
+        <canvas id="mini" width="192" height="120"></canvas><i></i>
+      </div>
+    </div>
+  </footer>
+  <dialog id="info" aria-labelledby="label">
+    <form method="dialog"><button aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></form>
+    <small>北宋　王希孟　《千里江山图》</small>
+    <h2 id="label">双瀑溪桥</h2>
+    <p>顺着峰顶的石青往下看，山腰隐进了雾里。两线瀑水在林间露面，过了木桥，又从叠石间跌进江中。沿岸往左，能在屋檐下找到一轮水车。</p>
+    <p>这幅局部临摹依照原卷的山形和景物布局，以代码绘出皴笔、点叶、界画和绢纹。色彩略作提亮。双瀑溪桥是为这段画面所取的名字。</p>
+    <hr>
+    <p class="guide">滚轮或双指缩放，拖动画面移卷。双击可放大或回到全景。按 1 至 5 看局部，按 0 复位，H 隐藏工具栏。存画可导出不含界面的整幅 PNG。</p>
+  </dialog>
+  <noscript>请启用 JavaScript 以绘制画卷。</noscript>
+  <script id="painter">'use strict';
+// ── ink.js ──
+// 画心坐标。1 单位相当于参考卷局部的两像素。
+const W = 1280, H = 800;
+let C, S, seed;
+const PI = Math.PI, tau = PI*2;
+const clamp = (x,a=0,b=1)=>x<a?a:x>b?b:x;
+const mix = (a,b,t)=>a+(b-a)*t;
+const ease = x=>x*x*(3-2*x);
+
+function rnd() {
+  seed = (Math.imul(seed,1664525)+1013904223)>>>0;
+  return seed / 4294967296;
+}
+const rand = (a,b)=>mix(a,b,rnd());
+const bell = ()=>rnd()+rnd()+rnd()-1.5;
+const choose = a=>a[Math.floor(rnd()*a.length)];
+const sign = ()=>rnd()<.5?-1:1;
+
+const noiseGrid = new Float32Array(512*512);
+function noise(x,y) {
+  const i=Math.floor(x), j=Math.floor(y);
+  const u=ease(x-i), v=ease(y-j);
+  const a=i&511, b=(i+1)&511, c=(j&511)*512, d=((j+1)&511)*512;
+  return mix(mix(noiseGrid[c+a],noiseGrid[c+b],u),mix(noiseGrid[d+a],noiseGrid[d+b],u),v);
+}
+
+function canvas(w,h) {
+  if(typeof OffscreenCanvas!=='undefined') return new OffscreenCanvas(w,h);
+  const el=document.createElement('canvas');
+  el.width=w; el.height=h;
+  return el;
+}
+function context(el) {
+  const c=el.getContext('2d',{willReadFrequently:true});
+  c.scale(S,S);
+  c.lineCap=c.lineJoin='round';
+  return c;
+}
+function gradient(y1,y2,stops,x1=0,x2=0) {
+  const g=C.createLinearGradient(x1,y1,x2,y2);
+  stops.forEach((s,i)=>typeof s==='string'?g.addColorStop(i/(stops.length-1),s):g.addColorStop(...s));
+  return g;
+}
+function path(p,closed=false,smooth=0) {
+  if(p instanceof Path2D) return p;
+  if(typeof p==='string') return new Path2D(p);
+  const g=new Path2D();
+  g.moveTo(p[0],p[1]);
+  for(let i=2;i<p.length;i+=2) {
+    if(smooth) {
+      const b=i-2, a=Math.max(0,i-4), d=Math.min(i+2,p.length-2), k=smooth/6;
+      g.bezierCurveTo(p[b]+k*(p[i]-p[a]),p[b+1]+k*(p[i+1]-p[a+1]),
+        p[i]-k*(p[d]-p[b]),p[i+1]-k*(p[d+1]-p[b+1]),p[i],p[i+1]);
+    } else g.lineTo(p[i],p[i+1]);
+  }
+  if(closed) g.closePath();
+  return g;
+}
+function wash(p,color,alpha=1,smooth=0) {
+  C.fillStyle=color; C.globalAlpha=clamp(alpha);
+  C.fill(path(p,true,smooth));
+}
+function pen(p,color='#302519',w=.5,alpha=1,smooth=0) {
+  C.strokeStyle=color; C.lineWidth=w; C.globalAlpha=clamp(alpha);
+  C.stroke(path(p,false,smooth));
+}
+function spot(x,y,w,h,color,alpha=1,angle=0) {
+  C.fillStyle=color; C.globalAlpha=clamp(alpha);
+  C.beginPath(); C.ellipse(x,y,w,h,angle,0,tau); C.fill();
+}
+function inShape(p,paint) {
+  C.save(); C.clip(path(p,true)); paint(); C.restore();
+}
+// 勾笔以中段最重，头尾收细。小笔触可指定落笔或提笔方向。
+function tip(p,ink='#30271a',w=.7,alpha=1,start=.16,end=.03) {
+  const q=[],r=[];
+  for(let i=0;i<p.length;i+=2) {
+    const a=Math.max(0,i-2), b=Math.min(p.length-2,i+2);
+    const dx=p[b]-p[a], dy=p[b+1]-p[a+1], t=i/(p.length-2);
+    const pressure=p.length===4?.85:i===0?start:i===p.length-2?end:
+      (.38+.65*Math.sin(t*PI))*rand(.66,1.22);
+    const k=w*.5*pressure/(Math.hypot(dx,dy)||1);
+    q.push(p[i]-dy*k,p[i+1]+dx*k);
+    r.unshift(p[i]+dy*k,p[i+1]-dx*k);
+  }
+  wash(q.concat(r),ink,alpha,.6);
+}
+function spray(x,y,rx,ry,color,alpha=1,angle=0) {
+  C.save(); C.translate(x,y); C.rotate(angle); C.scale(rx,ry);
+  const g=C.createRadialGradient(0,0,0,0,0,1);
+  g.addColorStop(0,color); g.addColorStop(1,color+'00');
+  C.fillStyle=g; C.globalAlpha=clamp(alpha);
+  C.fillRect(-1,-1,2,2); C.restore();
+}
+
+// 沿手定的折线行笔，间隔约为 step，提供笔锋处的切线方向。
+function along(p,step,draw) {
+  let left=0;
+  for(let i=2;i<p.length;i+=2) {
+    const x=p[i-2], y=p[i-1], dx=p[i]-x, dy=p[i+1]-y, len=Math.hypot(dx,dy);
+    for(;left<len;left+=step*rand(.58,1.46)) draw(x+left*dx/len,y+left*dy/len,dx/len,dy/len);
+    left-=len;
+  }
+}
+// 用不规则墨点形成局部的簇，不在整条山脊上均匀排点。
+function moss(x,y,k,count,alpha=1,color='#17231b') {
+  for(let i=0;i<count;i++) {
+    const a=rand(0,tau), r=k*rnd();
+    spot(x+r*Math.cos(a),y+r*.57*Math.sin(a),rand(.16,.7)*k**.38,
+      rand(.12,.53)*k**.38,color,alpha*rand(.43,1),rand(-1,1));
+  }
+}
+function freckle(p,k=1,density=.7,strength=.8) {
+  along(p,1.6*k,(x,y)=>{
+    if(rnd()<density) moss(x,y+bell()*k,rand(.65,2.9)*k,rand(3,12),strength);
+  });
+}
+
+// ── cliffs.js ──
+// 山体的每一道横断线分别记录高度、左缘、分水脊和右缘。
+// 左右坡有不同的收笔方向。每次只在刚画的那座山上积墨和分染。
+const ochre='#bc904a', earth='#89582c', soot='#252119';
+const pigments={
+  lapis:['#2461a8','#204b86','#377c9d','#636f52','#b18543','#774322'],
+  deep: ['#24487a','#143866','#28587c','#515c43','#a2763d','#62361e'],
+  blue: ['#448bc0','#3376a7','#437e96','#827e55','#b78743','#7c512d'],
+  pale: ['#669eae','#488692','#5a8c81','#978956','#bd9250','#764926'],
+  teal: ['#408b95','#407681','#6a8662','#a48b4b','#b78842','#744325'],
+  jade: ['#8ac3a0','#77ae84','#91ab6d','#b3a35d','#c19450','#825128'],
+  moss: ['#71977a','#699775','#88935c','#a79854','#b28942','#744123'],
+  lime: ['#afc486','#96b278','#a5ac68','#bb9750','#ad7734','#723e22'],
+  gold: ['#889666','#9f9756','#af9551','#be924c','#ac7536','#643a22'],
+  sand: ['#c3ae6a','#b19757','#c19855','#ba8947','#99622f','#5a331b'],
+  haze: ['#516864','#61796a','#87905f','#b39356','#bc9454','#a67841'],
+  cloud:['#476686','#5e7f8c','#9e9363','#c49b5a','#bc9149','#925e31'],
+};
+function interpolate(a,b,c,d,t) {
+  return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
+}
+function peak(key,profile,o={}) {
+  const rows=profile.map(r=>r.length===2?[r[0],r[1]-.4,r[1],r[1]+.4]:r);
+  const n=rows.length, top=rows[0][0], end=rows[n-1][0], h=end-top;
+  const min=Math.floor(Math.min(...rows.map(r=>r[1]))-12);
+  const max=Math.ceil(Math.max(...rows.map(r=>r[3]))+12);
+  const amp=clamp(h/104,.25,1.3);
+  const {fade=0,alpha=1,ink=1,wrinkle=1,drift=1,shade=1,base=1,edge=1}=o;
+  const color=typeof key==='string'?pigments[key]:key;
+  // 各峰的落笔种子独立。改动一处皴法不会改变整卷的树形。
+  seed=(28173+Math.imul(top+1,731)+Math.round(rows[0][2]*73))>>>0;
+  const shot=rnd()*100;
+  // 长凹弧用分段 Hermite 插值。近峰上沿留断续的石角。
+  function coord(t,col) {
+    const y=top+h*clamp(t);
+    let j=1;
+    while(j<n-1 && rows[j][0]<y) j++;
+    const l=rows[j-1],r=rows[j],p=rows[j-2]||l,q=rows[j+1]||r;
+    const u=(y-l[0])/(r[0]-l[0]);
+    const v=(r[0]-l[0])*.78;
+    const cap=j===1&&col!==2 ? (1-u)*(1-u)*Math.sqrt(u)*.89 : 0;
+    return mix(l[col],r[col],ease(u)+cap)+v*u*(1-u)*(
+      (1-u)*(r[col]-p[col])/(r[0]-p[0])-u*(q[col]-l[col])/(q[0]-l[0]));
+  }
+  function pos(t,s) {
+    const f=coord(t,2);
+    const side=coord(t,s<0?1:3);
+    return mix(f,side,Math.abs(s)) + amp*(1.1*noise(t*15+shot,s*2)+.44*noise(t*46,shot+s));
+  }
+  // 逐层向两侧推开的色带，模拟毛笔反复罩染边坡。
+  function sidePath(side,lo,hi,offset=0) {
+    let p=[];
+    const count=Math.max(14,Math.ceil(h/4));
+    for(let j=0;j<=count;j++) {
+      const t=(j/count)**1.48;
+      const a=mix(lo,hi,t)+offset*noise(t*5,shot+lo);
+      p.push(pos(t,side*a),top+h*t);
+    }
+    return p;
+  }
+  const outline=[];
+  for(let side of [-1,1]) {
+    const count=Math.max(15,Math.ceil(h*.74));
+    for(let j=+(side===1);j<=count;j++) {
+      const t=(side<0?1-j/count:j/count)**1.8;
+      const grain=amp*edge*(.5+.5*(1-t));
+      outline.push(pos(t,side)+grain*(bell()*.89+noise(t*74+side,shot)*.66),
+        top+h*t+grain*(bell()*.49+noise(t*39,side+shot)*1.6));
+    }
+  }
+  const shape=path(outline,true);
+  const old=C;
+  C=context(canvas(Math.ceil((max-min)*S),Math.ceil((h+12)*S)));
+  C.translate(-min,6-top);
+  C.fillStyle=gradient(top,end,[[0,color[0]],[.115,color[1]],[.265,color[2]],[.525,color[3]],[.745,color[4]],[1,color[5]]]);
+  C.fillRect(min,top-6,max-min,h+12);
+  {
+    function stripe(side,from,to,tone,a,slip=0) {
+      const p=sidePath(side,from,from+slip,.04);
+      const q=sidePath(side,to,to+slip,.04);
+      for(let i=q.length-2;i>=0;i-=2) p.push(q[i],q[i+1]);
+      wash(p,tone,a);
+    }
+    for(const side of [-1,1]) {
+      const dark=side===(o.dark??1);
+      const tone=dark?'#111522':'#122d32';
+      for(let i=0;i<13;i++){
+        const f=i/13;
+        stripe(side,.08+.91*(1-(1-f)**1.6),1.18,tone,shade*(dark?.046:.027),rand(-.14,.05));
+      }
+      for(let i=0;i<9;i++){
+        stripe(side,-.05,.08+i*.09,dark?'#efd67d':'#e0efad',dark?.014:.037,rand(-.24,.16));
+      }
+      for(let j=0;j<12;j++) {
+        const off=rand(.12,.97);
+        const tint=rnd()<.45?choose([color[0],'#9fc77a','#f7d588']):choose([tone,'#102930','#413420']);
+        stripe(side,off,off+rand(.02,.25),tint,rand(.022,.11),rand(-.27,.31));
+      }
+    }
+    if(o.washes) for(const a of o.washes) spray(...a);
+
+    // 细长的披麻皴。每束都沿着独立的脊线下行，不作平行排线。
+    for(let i=0;i<h*.57*drift;i++) {
+      let s=rand(-1.08,1.08), t=rand(-.08,.85), lean=rand(-.37,.37);
+      const len=rand(.08,.57);
+      let p=[];
+      for(let k=0;k<9;k++) {
+        const f=k/8, u=t+f*len;
+        p.push(pos(u,s+lean*f)+amp*bell()*.96,top+h*u);
+      }
+      const bright=rnd()<.41;
+      tip(p,bright?'#fff5ae':choose(['#0f2432','#392515']),rand(.14,.88)*amp,
+        rand(.04,bright?.18:.28)*ink);
+    }
+    // 叠在转折处的短皴，有些只落在一侧。
+    let t=rand(.007,.023), phase=rand(0,9);
+    const last=o.until??rand(.43,.68);
+    while(t<last && wrinkle>0) {
+      const s0=.15*Math.sin(phase+t*12)+bell()*.055;
+      const x=pos(t,s0), y=top+t*h, width=coord(t,3)-coord(t,1);
+      const size=clamp(Math.sqrt(h/140),.36,1.45);
+      const span=rand(.10,.27)*(1-.7*t);
+      const k=clamp(1.22-1.4*t,.32,1);
+      for(const side of [-1,1]) {
+        if(rnd()<.08+t*.19) continue;
+        const a=span*rand(.29,1.04);
+        const u=rand(.2,.78)*Math.min(1,.29+15/Math.max(1,width));
+        const xend=pos(t+a,s0+side*u);
+        const dx=xend-x, dy=a*h;
+        const p=[x,y],z=rand(-1,1);
+        for(let j=1;j<=7;j++) {
+          const f=j/7;
+          const bend=side*size*(1.8+z)*Math.sin(f*PI);
+          p.push(x+dx*Math.pow(f,.76)+bend+bell()*size*1.5,
+            y+dy*Math.pow(f,1.21)+bell()*1.44*size);
+        }
+        const inkColor=choose(['#161e1c','#122430','#22251b','#342613']);
+        tip(p,inkColor,rand(1.2,5.2)*size,ink*k*rand(.04,.15),.64);
+        tip(p,inkColor,rand(.38,.98)*size,ink*k*rand(.24,.71),.68);
+        for(let j=0;j<rand(2,5);j++) {
+          const delta=rand(.1,4.4)*size;
+          const q=p.map((v,i)=>v+(i%2?delta:rand(-1,1)*size));
+          tip(q,j===0?'#ffefb3':inkColor,rand(.22,.94)*size,ink*k*rand(.13,.41));
+        }
+      }
+      if(rnd()<.25+.33*(t<.18)) moss(x,y,rand(.6,2.2)*size,rand(3,11),ink*k);
+      t+=rand(3.1,8.3)*size/h/wrinkle;
+    }
+    // 转到赭石山脚的线条。
+    for(let i=0;i<h*.25*base;i++){
+      const s=rand(-1,1), a=rand(.56,.93), kick=rand(-.19,.2);
+      const p=[];
+      for(let j=0;j<=8;j++){
+        const t=mix(a,1,j/8);
+        p.push(pos(t,s+kick*j/8)+bell()*amp*1.65,top+t*h);
+      }
+      tip(p,rnd()<.78?'#451d0d':'#fcce7b',rand(.28,1.63)*amp,rand(.06,.42)*ink,0,1);
+    }
+    if(o.extra) o.extra();
+  }
+  // 在所有笔触完成后一次裁出山体，避免对每一根细线重算山形的蒙版。
+  C.globalCompositeOperation='destination-in';
+  wash(shape,'#000');
+  C.globalCompositeOperation='source-over';
+  pen(outline,'#162224',.49*amp+.14,ink*.44*edge);
+  pen(outline,'#1f2825',1.56*amp,ink*.08*edge);
+  if(o.dots) {
+    for(let i=0;i<outline.length;i+=2) {
+      if(outline[i+1]<top+h*o.dots && rnd()<.36)
+        moss(outline[i],outline[i+1],rand(.6,2.2)*amp,rand(3,9),ink*.81);
+    }
+  }
+  if(C!==old) {
+    if(fade) {
+      C.globalCompositeOperation='destination-in';
+      C.fillStyle=gradient(top,end,[[0,'#000'],[1-fade,'#000'],[1-fade*.44,'#0007'],[1,'#0000']]);
+      C.globalAlpha=1; C.fillRect(min,top-6,max-min,h+12);
+    }
+    const el=C.canvas;
+    C=old; C.globalAlpha=alpha;
+    C.drawImage(el,min,top-6,el.width/S,el.height/S);
+    el.width=1;
+  }
+}
+
+// ── groves.js ──
+// 数种点叶。树冠从末梢向外簇生，近树另添根爪、复勾与断枝。
+const leaves=[
+  ['#13211b','#1a2a1d','#202917','#375133','#73814a'],
+  ['#1b3027','#243d2b','#365237','#55754c','#95ad6d'],
+  ['#2b2013','#312617','#554221','#776134','#a67738'],
+  ['#15251e','#365c49','#527e5a','#91bb80','#c7d79b'],
+  ['#19190e','#1c1e10','#23240c','#212716','#393b16']
+];
+function tree(x,y,H,kind=0,force=1,lean=0) {
+  const bark=choose(['#291911','#261915','#332016','#181612']);
+  const a=clamp(H/39,.17,1.66), thick=H*rand(.025,.056);
+  const leaf=leaves[kind];
+  const u=lean+H*rand(-.16,.16),v=rand(-1,1)*H*.09;
+  const tx=x+u,ty=y-H;
+  const trunk=[x+rand(-.08,.08)*H,y+.36*a,x,y,x+v*.55,y-H*.19,x+v*.4+u*.37,y-H*.44,
+    x+u*.62-v*.3,y-H*.66,tx+v*.34,y-H*.85,tx,ty];
+  tip(trunk,bark,thick*1.37,force,.79,.13);
+  pen(trunk,bark,.3+thick*.26,force,.38);
+  if(H>23) {
+    pen(trunk.slice(0,10).map((q,i)=>q-(i%2?0:thick*.32)),'#cd964d',.29,force*.8,.66);
+    for(let j=0;j<3;j++) tip([x+v*.41,y-H*.14,x+bell()*a,y-H*.02,x+rand(-4,4)*a,y+rand(-.78,.88)*a],bark,thick*.74,force,.36);
+  }
+  function tuft(px,py,size) {
+    if(rnd()<.08) return;
+    const many=Math.max(4,size*5);
+    for(let j=0;j<many;j++){
+      const z=rnd(),t=rand(0,tau);
+      const dx=px+Math.cos(t)*size*z,dy=py+Math.sin(t)*size*z*.7;
+      const light=(py-dy)/size+rnd();
+      const idx=light<.54?rnd()*2:light<1?rnd()*3:2+rnd()*3;
+      const r=rand(.22,.87)*Math.sqrt(size*.47);
+      spot(dx,dy,r,r*rand(.43,.94),leaf[idx|0],force*rand(.62,1),rand(-1.6,1.6));
+      if(H>27 && j%3===0) spot(dx+.37*a,dy-.31*a,r*.64,r*.38,leaf[3],force*.86);
+    }
+  }
+  const b=H>24?8:H>10?5:3;
+  for(let j=0;j<b;j++) {
+    const side=j%2?1:-1;
+    let i=j<2?6:j<5?8:10;
+    const x0=trunk[i], y0=trunk[i+1];
+    const dx=H*side*rand(.108,.39)*(1-.38*j/b);
+    const dy=H*rand(.14,.38)*(1-.42*j/b);
+    const ax=x0+dx*rand(.26,.65), ay=y0-dy*rand(.42,.72);
+    const bp=[x0,y0,x0+dx*.2,y0-dy*.35,ax,ay,x0+dx*.8,y0-.71*dy,x0+dx,y0-dy];
+    tip(bp,bark,.26+thick*.61,force,.97,.13);
+    pen(bp,bark,.18+a*.15,force,.6);
+    for(let k=0;k<(H>16?3:1);k++) {
+      const xx=k?ax:x0+dx, yy=k?ay:y0-dy;
+      const ex=xx+rand(-.15,.18)*H,ey=yy-rand(.025,.186)*H;
+      pen([xx,yy,xx+(ex-xx)*.48+bell()*a,yy+(ey-yy)*.7,ex,ey],bark,rand(.19,.51)*Math.sqrt(a),force);
+      if(k===0||H>28) tuft(ex,ey,rand(1.48,4.6)*a);
+    }
+    tuft(x0+dx,y0-dy,rand(1.8,5)*a);
+  }
+  tuft(tx,ty,rand(2.4,4.9)*a);
+  if(H>24) {
+    tip([x-6*a,y,x,y+.89*a,x+8*a,y+bell()*.56],bark,.98*a,.77*force);
+    moss(x,y,rand(.93,2.1)*a,6,.65*force);
+  }
+}
+function grove(p,h=13,step=3,alpha=.9,kind=-1) {
+  along(p,step,(x,y)=>{
+    const k=h*rand(.48,1.18);
+    tree(x,y+bell()*Math.min(2,h*.1),k,kind<0?choose([0,0,0,1,2,4]):kind,alpha);
+  });
+}
+function fringe(p,scale=1,density=.88,kind=-1) {
+  along(p,scale*1.8,(x,y)=>{
+    if(rnd()<density) {
+      const h=rand(2.3,7.8)*scale;
+      tree(x,y+1.5*scale+bell(),h,kind<0?choose([0,1,2,4,4]):kind,rand(.64,1));
+      if(rnd()<.89) moss(x,y-rand(1,4)*scale,scale*2.1,rand(3,12),.83);
+    }
+  });
+  freckle(p,1.32*scale,density*.65,.73);
+}
+function ripples(x,y,w,k=1) {
+  for(let j=0;j<w*.64;j++){
+    const t=rand(-.98,.98), xx=x+w*.5*t,yy=y+bell()*k*3.5;
+    const l=rand(1.7,8.5)*k;
+    tip([xx-l,yy+.4,xx,yy+bell()*.53,xx+l*rand(.2,1.4),yy],choose(['#182518','#292614','#dac783','#464027']),rand(.23,.83)*k,rand(.37,.89));
+  }
+}
+function rock(x,y,w,h,key='blue',wet=false) {
+  const c=pigments[key], cx=x+w*rand(-.22,.22);
+  const p=[x-w*.55,y-1,x-w*rand(.33,.5),y-h*rand(.33,.64),cx-w*rand(.08,.23),y-h*rand(.69,1.01),cx,y-h,
+    cx+w*rand(.07,.21),y-h*rand(.65,1.05),x+w*rand(.31,.48),y-h*rand(.35,.71),x+w*.52,y-1,
+    x+w*.23,y+bell()*1.6,x-w*.15,y+bell()*1.5];
+  const shape=path(p,true,rand(.57,1.16));
+  wash(shape,gradient(y-h,y,[[0,c[0]],[.22,c[1]],[.52,c[2]],[.79,c[3]],[1,c[5]]]));
+  inShape(shape,()=>{
+    const d=sign();
+    for(let j=0;j<6;j++) {
+      const a=w*.036*j*d;
+      wash([cx+a,y-h*1.12,cx+a+d*w*.15,y-h*.59,x+a+w*d*.31,y,
+        x+w*d,y+3,x+w*d,y-h*1.12],j%2?'#222919':'#031e30',.14,.65);
+    }
+    for(let j=0;j<w*.38;j++) {
+      const a=rand(-.5,.5)*w;
+      tip([cx+a*.4,y-h,cx+a*.8+bell()*1.3,y-h*.6,x+a+bell()*2,y-h*.32,x+a,y+1],
+        choose(['#112b38','#372419','#f9d394']),rand(.18,1.06),rand(.13,.54));
+    }
+    tip([cx-w*.26,y-h*.48,cx-w*.08,y-h*.72,cx,y-h*.77,cx+w*.16,y-h*.56,cx+w*.27,y-h*.22],
+      '#102019',rand(.33,.93),.68);
+  });
+  pen(shape,'#251f18',rand(.31,.57),.58);
+  tip([x-w*.61,y-.35,x-w*.29,y-h*.05,x+w*.14,y+.74,x+w*.68,y+bell()], '#342514',rand(.66,2.06),.65);
+  if(w>14) moss(cx,y-h+1,1.37,rand(3,7),.75);
+  if(wet) ripples(x,y+.36,w*1.73);
+}
+function gravel(p,minW,maxW,wet=false,palette=['blue','teal','moss','pale']) {
+  along(p,.56*(minW+maxW)*.63,(x,y)=>{
+    const w=rand(minW,maxW);
+    rock(x,y+bell()*2,w,rand(.26,.78)*w,choose(palette),wet);
+  });
+}
+
+// 冲沟和沙岸处密集的赭石皴。上沿另加草皮，反复描极细的褐边。
+function bluff(rim,foot,depth=22,key='sand') {
+  const y=rim.filter((v,i)=>i%2);
+  const shape=path(rim.concat(foot),true,.55);
+  const c=pigments[key];
+  wash(shape,gradient(Math.min(...y),Math.max(...y)+depth,[c[2],c[4],c[5]]));
+  inShape(shape,()=>{
+    along(rim,.84,(x,y)=>{
+      const z=rand(-6,7)+noise(x*.09,y*.12)*9, l=rand(.34,1.4)*depth;
+      const p=[x,y-2,x+z*.21+bell(),y+l*.2,x+z*.54+bell()*2,y+l*.52,x+z+bell()*3,y+l];
+      tip(p,choose(['#53260c','#391d0b','#e5bb6c','#a96831']),rand(.26,1.89),rand(.14,.51),rand(.4,1),.1);
+    });
+    for(let j=0;j<6;j++) pen(rim.map((v,i)=>v+(i%2?j+bell():0)),'#3c2814',rand(.24,2.7),rand(.08,.24),.65);
+  });
+  pen(shape,'#3e2b17',.71,.84);
+  freckle(rim,.84,.61,.6);
+}
+function turf(p,top,base,colors=['#778350','#656f32','#434321']) {
+  const g=path(p,true,.58);
+  const xs=p.filter((_,i)=>!(i%2)), x1=Math.min(...xs), x2=Math.max(...xs);
+  wash(g,gradient(top,base,colors));
+  inShape(g,()=>{
+    for(let j=0;j<116;j++) {
+      const x=rand(x1,x2);
+      const y=rand(top,base);
+      tip([x-34,y+bell()*3,x-12,y,x+17,y+bell(),x+43,y+bell()*2],choose(['#1f472a','#8fc883','#e4b659','#302d19']),rand(.29,2.72),rand(.03,.21));
+    }
+  });
+  pen(g,'#27351b',.58,.68);
+}
+
+// ── village.js ──
+const timber='#301c10', tile='#201d18', plaster='#e0be7e';
+
+function roof(x,y,w,h,light=false) {
+  const r=x+w,dx=Math.min(w*.23,h*1.17), dark=light?'#655237':tile;
+  const p=[x-.9,y-.7,x+w*.32,y+.19,r-2,y-.25,r+1,y-.96,r-dx+.8,y-h-.35,
+    x+dx-.6,y-h,x-.9,y-.7];
+  wash(p,gradient(y-h,y,light?['#a78b54','#785532']:['#312b21','#191a16','#272217']));
+  pen(p,dark,.62,.96);
+  for(let j=x+1;j<r;j+=rand(.54,1.24)) {
+    const t=(j-x)/w;
+    pen([x+dx+(w-2*dx)*t,y-h,j,y-.52],choose(['#0f1512','#bda36c','#302219']),.28,rand(.32,.86));
+  }
+  pen([x-1,y-.7,x+w*.41,y+.25,r-.75,y-.06,r+.95,y-.86],dark,.72,1,.49);
+  pen([x,y+.28,r-1,y+.6],'#d8ad62',.24);
+  pen([x+dx-1.38,y-h-1.11,x+dx-.1,y-h-.21,r-dx,y-h-.5,r-dx+.93,y-h-1.43],timber,.58);
+  pen([x+dx,y-h-.67,r-dx,y-h-1],'#c7a566',.28);
+}
+function hut(x,y,w,h,mode=0) {
+  const k=h*.45, r=x+w, d=w*.12;
+  wash([x+d,y-k-1,r-d,y-k-1,r-d,y,x+d,y],mode===1?'#977140':plaster);
+  wash([x+d,y-k-1,x+w*.29,y-k-1,x+w*.29,y,x+d,y],'#805634',.84);
+  for(const u of [x+d,x+w*.29,r-d,x+w*.68]){
+    pen([u,y-k,u,y+1],timber,.64);
+    pen([u+.56,y-k,u+.56,y],'#d29352',.32);
+  }
+  for(const z of [y-k+.77,y-1,y]) pen([x+d-1,z,r-d+1,z],timber,.47);
+  const px=x+w*.38;
+  if(mode!==1){
+    wash([px,y-k*.66,px+w*.18,y-k*.66,px+w*.18,y,px,y],timber);
+    for(let j=0;j<5;j++) pen([px+j*w*.033,y-k*.66,px+j*w*.033,y],'#bc9655',.23);
+    pen([r-w*.3,y-k*.55,r-w*.18,y-k*.55],timber,k*.29);
+  }
+  roof(x,y-k,w,h*.43,mode===2);
+  if(mode===1){
+    pen([x+.6,y-k,x+w*.19,y-h*.79,x+w*.34,y-k],'#130f0b',.88);
+    pen([x+w*.21,y-k,x+w*.21,y-h*.71],timber,.56);
+  }
+}
+
+// 薄雾里只看得见屋脊，远处以单线界画。
+function hamlet(){
+  seed=416;
+  const a='#523119';
+  for(const [x,y,w] of [[863,424,18],[897,426,38],[846,445,38],[865,437,28],[904,444,45],
+      [928,438,24],[958,438,31],[942,450,32],[851,454,34],[880,455,55],[885,467,36],[827,459,31]]) {
+    const h=rand(3.5,6.2);
+    const p=[x,y,x+8,y-h,x+w-5,y-h-.6,x+w,y-1,x,y];
+    wash(p,'#84623d',.41);
+    pen(p,a,.59,.81);
+    pen([x+7,y-h-1.4,x+8,y-h,x+16,y-.5],a,.65,.79);
+    pen([x+2,y+1.34,x+w-1,y+.4],a,.36,.83);
+    for(let i=0;i<5;i++) pen([x+w*i/5+3,y+1,x+w*i/5+3,y+rand(3.4,7)],a,.44,.61);
+    for(let i=0;i<13;i++){
+      const u=rand(x-4,x+w+4);
+      moss(u,y+rand(3,9),rand(.4,2.5),6,.28,'#432615');
+    }
+  }
+  for(let j=0;j<5;j++) grove([836+j*34,447+bell()*10,857+j*34,449+bell()*10],8,1.94,.34);
+  spray(934,449,112,41,'#c6964f',.24);
+  spray(944,444,118,55,'#ba955c',.21);
+  spray(873,472,62,23,'#e2b368',.37);
+}
+function fence(p,h=3,dx=3.7) {
+  const col='#362619';
+  along(p,dx,(x,y)=>{
+    pen([x,y+.12,x+bell()*.44,y-h-.65],col,.42,.94);
+    pen([x+.37,y,x+.37,y-h-.55],'#d2ad6d',.25,.8);
+  });
+  for(const q of [h,h*.53]) {
+    const rail=p.map((v,i)=>v-(i%2?q:0));
+    pen(rail,col,.66,.94);
+    pen(rail.map((v,i)=>v-(i%2?.29:0)),'#deb66e',.21,.88);
+  }
+}
+function walker(x,y,h,coat='#d8bd81',walking=1) {
+  C.save(); C.translate(x,y); C.scale(walking*h/7,h/7);
+  pen([-.36,-2,-.85,-.14,-1.3,0],soot,.56);
+  pen([.26,-2,.7,-.27,1.32,-.08],soot,.52);
+  const p=[-.8,-5,-1.36,-1.43,.27,-1.34,.96,-1.7,.51,-3.86,1.3,-3,-.08,-5];
+  wash(p,coat); pen(p,soot,.26);
+  spot(.18,-5.63,.66,.88,'#b97e4a');
+  spot(.09,-6.13,.91,.49,soot);
+  spot(-.34,-6.64,.33,.3,soot);
+  pen([.85,-3.17,1.57,-3.72,1.84,-.08],soot,.29);
+  C.restore();
+}
+
+function mill(){
+  // 河道两侧的引水石堤
+  const dam=[134,682,182,678,229,678,214,706,198,709,166,709,167,698,136,694];
+  wash(dam,gradient(680,711,['#211c10','#3b2f18','#142114']));
+  pen(dam,timber,.7);
+  for(let i=0;i<60;i++){
+    const x=rand(135,213),y=rand(686,705);
+    tip([x-9,y,x,y+bell(),x+6,y],'#d39a4c',.48,.34);
+  }
+  // 水轮在屋檐阴影之下。偏斜的桨板与轮圈分别勾线。
+  C.save(); C.translate(180,699); C.transform(.63,.06,-.15,1,0,0);
+  for(let j=0;j<17;j++){
+    C.rotate(tau/17);
+    pen([0,0,0,10.4],'#bd8546',.65,.92);
+    pen([.67,0,.67,10.4],'#1b170e',.64,.98);
+    wash([-.6,9.8,1,9.8,2,12.22,-1.43,12.22],'#876233');
+    pen([-1.3,11.5,2.16,11.5],'#e4bd7b',.55);
+  }
+  for(const r of [8.53,10.2,1.66]){
+    C.beginPath(); C.arc(0,0,r,0,tau);
+    C.strokeStyle='#d7a66a'; C.lineWidth=.71; C.stroke();
+  }
+  C.restore();
+  for(let j=0;j<4;j++) ripples(181,708+j*.7,24-j*3,.49);
+  for(let u of [157,162,170,189,206,222,235]) {
+    pen([u,683,u+bell()*.69,708-rand(1,4)],timber,1);
+    pen([u-.39,683,u-.45,703],'#d1a660',.28,.83);
+  }
+  pen([146,684.21,235,685],timber,2.6);
+  pen([146,683.4,236,684.18],'#dfbd81',1.2);
+  pen([158,687,209,686],timber,1.42);
+  pen([195,703,205,686,210,702],timber,1.31);
+  hut(126,686,26,13,2);
+  hut(143,682,29,17);
+  hut(199,682,36,15,2);
+  hut(232,686,32,18,1);
+  hut(152,683,67,24,1);
+  for(let u of [170,175,197,204]) pen([u,671,u,682],timber,.63);
+  wash([179,675,193,675,193,681,179,681],'#443222');
+  for(let j=0;j<10;j++) pen([180+j*1.35,675,180+j*1.35,681],'#bc8a4c',.36);
+  walker(176,682,6.3,'#eff1bf');
+  walker(205,684,6,'#b5734c',-1);
+  fence([149,684,188,684,243,684.5],3,4.1);
+  // 倒垂到岸边的提罾架
+  pen([208,703,221,683,226,708],timber,.79);
+  pen([209,700,217,696,226,700],timber,.35);
+  pen([216,681,220,681,233,709],timber,.53);
+}
+
+function bridge() {
+  // 木便桥从树丛探出，桥身随山路缓缓抬升。
+  const deck=[575,686,591,685,603,682,615,676,629,669,647,663,659,661,680,661,698,659,707,655];
+  for(const [x,y,z] of [[589,685,697],[604,682,697],[622,673,707],[647,663,696],[664,661,691],[689,660,678],[700,658,671]]) {
+    for(const d of [0,4.2]) {
+      pen([x+d,y,x+d+bell()*.65,z],timber,1.04);
+      pen([x+d-.51,y+1,x+d-.49,z-.58],'#ebba76',.36,.86);
+    }
+    pen([x-2,y+5,x+7,y+7],timber,1);
+    pen([x-2.9,y+1.77,x+1,y+5.55,x+5,y+.13],timber,.69);
+  }
+  pen(deck,'#412c1a',2.42,1,.58);
+  pen(deck.map((v,i)=>v-(i%2?.77:0)),'#dcb678',1.06,1,.58);
+  along(deck,2,(x,y)=>pen([x-.55,y+.51,x,y-.53],'#302415',.43));
+  fence(deck,2.24,4.3);
+  walker(606,680,8.43,'#edd6a3',1);
+  walker(655,661,8.4,'#b2764d',-1);
+  walker(662,660,7.7,'#cdcd98',-1);
+}
+function skiff(x,y,w) {
+  C.save(); C.translate(x,y); C.scale(w/32,w/32);
+  wash('M-16 -6 Q-10 -3 16 -5 L10 -.6 Q-12 3 -16 -6Z','#b28550');
+  pen('M-16 -6 Q-10 -3 16 -5 L10 -.6 Q-12 3 -16 -6Z','#302118',.68);
+  pen('M-14 -4 Q0 0 14 -4','#473420',.85);
+  pen('M-13 -2.3 Q-1 1.6 11 -2','#d9b779',.6);
+  for(let i=-9;i<9;i+=3) pen([i,-4,i-.4,-2.6],timber,.49);
+  C.restore();
+  ripples(x,y,w*1.5,.54);
+}
+
+// ── horizon.js ──
+function ground() {
+  seed=1113;
+  for(let i=0;i<noiseGrid.length;i++) noiseGrid[i]=rand(-1,1);
+  C.fillStyle=gradient(0,H,[
+    [0,'#696141'],[.12,'#89764a'],[.34,'#b49355'],[.54,'#c8a263'],
+    [.715,'#b58e48'],[.81,'#9b8646'],[.865,'#70733c'],[1,'#636733']
+  ]);
+  C.fillRect(0,0,W,H);
+  spray(229,316,510,300,'#e9bd72',.2);
+  spray(680,396,518,197,'#f5cc79',.2);
+  spray(1101,401,269,419,'#e6c278',.24);
+  // 江面密集的长短线在浪尖交接。
+  for(let j=0;j<153;j++) {
+    const y=650+j*1.02;
+    for(let x=rand(-26,0);x<W;) {
+      const l=rand(9,39), a=rand(.36,1.38), h=y+.9*noise(x/36,y/8);
+      const p=[x,h,x+l*.21,h-a*.6,x+l*.48,h-a,x+l*.72,h-a*.4,x+l,h+bell()*.58];
+      pen(p,'#252d1c',rand(.24,.62),rand(.23,.61),1);
+      if(rnd()<.78) pen(p.map((v,i)=>v+(i%2?.49:0)),'#dace84',rand(.19,.5),rand(.17,.47),1);
+      x+=l+rand(-2.8,3);
+    }
+  }
+}
+
+const far={fade:.91,alpha:.53,ink:.93,wrinkle:.78,drift:.4,shade:.68};
+function haze(key,p,a=.52,f=.92,more={}) {
+  peak(key,p,{...far,fade:f,alpha:a,...more});
+}
+function distance() {
+  // 远岫被赭雾隔开，淡墨方向随峰峦转折。
+  haze('haze',[[300,71],[306,52,72,79],[328,43,77,87],[375,11,67,122],[420,-40,40,146]],.4);
+  haze('haze',[[330,109],[340,86,103,120],[392,69,108,139]],.6,.94);
+  haze('haze',[[333,224],[342,211,231,239],[370,194,243,256],[400,153,219,280]],.17);
+  haze('haze',[[344,183],[364,159,178,219],[405,127,159,255]],.26);
+  haze('cloud',[[352,213],[366,197,220,239],[412,164,215,252]],.51);
+  haze('haze',[[361,248],[373,235,246,265],[387,213,242,272],[444,176,233,301]],.62);
+  haze('moss',[[391,205],[396,179,209,230],[413,167,186,241],[471,138,179,282]],.66);
+  haze('haze',[[186,431],[195,417,431,442],[224,402,438,454],[295,384,453,501]],.54);
+  haze('haze',[[195,401],[207,380,410,416],[232,370,395,432],[261,362,400,442],[330,320,382,467]],.65);
+  haze('cloud',[[226,430],[238,418,432,442],[244,413,448,461],[265,404,449,469],[307,392,436,496],[336,365,432,531]],.61,.84);
+  haze('haze',[[239,536],[248,514,540,546],[259,494,522,552],[314,469,511,594],[372,454,536,620]],.75);
+  haze('cloud',[[268,557],[292,540,562,573],[327,533,569,600],[364,499,547,654]],.72);
+  haze('cloud',[[286,495],[301,479,496,516],[336,464,506,552],[386,439,506,577]],.74);
+  haze('deep',[[299,521],[310,508,524,533],[327,497,528,553],[366,474,521,573]],.68);
+  haze('moss',[[292,476],[317,450,469,484],[354,432,449,499],[392,413,444,523]],.52);
+  haze('cloud',[[325,548],[332,536,548,565],[373,512,539,582]],.58);
+  haze('teal',[[254,820],[269,794,825,844],[311,781,859,870],[370,768,857,913]],.29);
+  haze('haze',[[301,840],[319,817,851,859],[346,815,860,882],[367,801,864,912]],.33);
+  haze('haze',[[312,935],[330,918,937,944],[356,898,945,972]],.44);
+  haze('haze',[[310,1020],[324,987,1008,1031],[329,965,987,1033],[390,925,992,1067]],.38);
+  haze('haze',[[332,948],[351,925,954,971],[396,878,942,1007]],.56);
+  haze('haze',[[357,898],[364,889,912,924],[398,855,910,962]],.59);
+  haze('haze',[[294,1260],[307,1236,1264,1279],[339,1212,1266,1301],[394,1201,1233,1331],[474,1163,1224,1365]],.58);
+  haze('moss',[[368,1284],[392,1266,1288,1304],[440,1246,1284,1330],[499,1210,1277,1352]],.61);
+  haze('haze',[[434,1226],[455,1211,1224,1253],[497,1193,1222,1289]],.56);
+  for(const a of [[349,376,150,32],[900,393,198,36],[237,405,250,32],[1038,398,272,19]]) spray(...a,'#dbb168',.43);
+  // 左侧雾里的坡田与树丛
+  for(const p of [[288,449,324,449,353,458,376,472,435,472],[305,447,340,434,374,422,434,404],[320,414,344,415,365,407]]) {
+    for(let i=0;i<8;i++) pen(p.map((v,j)=>v+(j%2?i*.97+bell()*3:0)),'#58371e',.57,rand(.07,.24),.85);
+    freckle(p,1.42,.51,.38);
+  }
+  spray(367,437,111,44,'#c9a361',.46);
+  for(const p of [[295,443,313,438,344,422,371,425],[315,462,348,456,395,478,417,476],[315,431,353,448,399,427,421,425]]){
+    for(let i=0;i<14;i++) tip(p.map((q,j)=>q+(j%2?i*.54+bell()*3:bell()*11)),i%3?'#7a4920':'#52613c',rand(.56,2.3),rand(.06,.27));
+    freckle(p,.78,.62,.31);
+  }
+  spray(325,443,42,7,'#839372',.47,-.37);
+}
+
+function crown() {
+  // 最上层独立的远峰、左右夹峙的青壁
+  peak('cloud',[[32,724],[36,719,727,739],[43,709,722,744],[49,695,722,748],
+    [96,683,714,764],[143,649,718,786],[208,614,709,801]],{fade:.84,alpha:.81,ink:1.35,until:.4,dark:1});
+  peak('teal',[[78,634],[84,616,643,656],[104,609,652,676],[135,600,640,708],
+    [187,587,615,723],[277,558,588,761],[422,531,563,786],[533,504,553,776]],
+    {fade:.29,ink:1.17,until:.22,dark:-1,washes:[[607,166,13,105,'#032c64',.78,.35],[626,109,22,60,'#e4e188',.33,.49]]});
+  peak('deep',[[108,727],[113,715,729,742],[131,692,724,765],[154,673,719,791],[254,621,728,832]],
+    {fade:.53,ink:1.3,until:.33});
+  peak('blue',[[103,671],[108,654,669,679],[116,646,679,689],[131,639,685,710],[154,623,665,732],
+    [224,576,627,765],[330,549,574,772],[472,530,551,777],[530,519,535,699]],
+    {ink:1.53,dark:-1,until:.22,fade:.55,washes:[[662,196,58,121,'#071937',.68,.6],[605,237,24,181,'#caaa66',.68,.48]]});
+  peak('deep',[[145,681],[151,659,674,709],[161,650,678,726],[186,635,662,749],[222,614,643,750],
+    [267,606,617,745],[327,583,604,746],[459,543,565,727]],
+    {fade:.59,ink:1.38,until:.28,washes:[[633,215,13,152,'#2855b1',.85,.48]]});
+  // 危岩下伸出的一迭迭平台。薄薄的石绿留在平台迎光处。
+  for(const [x,y,w] of [[686,162,20],[669,173,42],[674,184,38],[651,197,57],[634,214,48],[627,228,42],[607,244,48],[610,257,37],[602,272,32],[593,287,26]]) {
+    const p=[x,y+4,x+4,y,x+w*.42,y-1,x+w*.66,y+.3,x+w,y-2,x+w+3,y+11,x+8,y+25,x+4,y+12];
+    wash(p,gradient(y-2,y+21,[[0,choose(['#699480','#528e8d','#9cb677'])],[.23,'#477a91'],[.35,'#1b405d'],[.62,'#326790'],[1,'#39537200']]),.96,.55);
+    for(let i=0;i<14;i++) {
+      const f=rand(0,12), a=x+rand(.05,.25)*w;
+      tip([a-5,y+f+rand(1,5),a+2,y+f,a+w*.36,y+f+bell()*1.8,x+w,y+f+rand(-3,3)],
+        choose(['#0e2636','#332916','#afd384','#80b1a9']),rand(.37,1.8),rand(.29,.95));
+    }
+    freckle(p.slice(0,10),.72,.36,.66);
+  }
+  peak('gold',[[123,762],[130,747,762,770],[151,726,751,779],[167,714,779,803],[201,711,796,814],
+    [273,725,803,823],[369,733,819,842],[413,741,823,865]],{fade:.41,ink:1.43,until:.3,
+      washes:[[796,192,24,111,'#071a1f',.95,-.25],[763,189,39,99,'#b9a35f',.8]]});
+  peak('lime',[[126,732],[133,718,732,740],[174,704,726,751],[193,691,715,753],[256,608,678,780],[325,575,616,795]],
+    {fade:.58,ink:1.13,until:.21});
+  peak('teal',[[169,784],[179,775,785,799],[191,759,777,805],[225,742,777,814],[289,735,792,823],
+    [350,746,805,846],[409,743,828,879]],{fade:.57,ink:1.24,until:.39});
+  peak('lapis',[[174,745],[177,728,741,750],[189,715,735,754],[220,690,724,762],[271,657,746,793],
+    [334,629,768,819],[409,604,775,843]],{fade:.59,ink:1.2,dark:-1,until:.5,
+      washes:[[775,251,14,93,'#2063ae',.97,-.5]]});
+  peak('teal',[[185,728],[201,704,725,737],[222,688,720,750],[260,634,726,771],[310,613,760,784],[399,585,771,800]],
+    {ink:1.27,until:.62,fade:.51,wrinkle:1.29,dark:-1,washes:[[725,255,30,112,'#b5b36b',.86,-.44]]});
+  // 从主峰左肩斜贯下来的一道深蓝断面
+  peak('lapis',[[218,692],[224,675,690,701],[237,655,679,714],[261,634,685,728],
+    [320,602,668,745],[383,571,624,766],[479,547,579,768],[538,531,570,753]],
+    {fade:.61,dark:1,ink:1.47,until:.32,wrinkle:1.5,shade:1.3,
+      washes:[[621,286,8,108,'#cfca74',.86,.53],[639,289,8,135,'#0c2540',.86,.53],[697,326,64,131,'#645832',.55]]});
+  peak('moss',[[235,688],[246,675,689,700],[262,653,687,715],[290,633,689,728],
+    [346,611,679,747],[384,597,673,762],[486,553,652,774],[533,546,624,765]],
+    {fade:.65,ink:1.08,wrinkle:1.26,until:.42,dark:-1,washes:[[637,310,14,95,'#0a1930',.86,.44],[695,293,34,101,'#d5ab63',.39]]});
+  // 山腰的大片雾气让底部隐没，保留左边石壁通到瀑口。
+  spray(747,404,176,125,'#c9a063',.93,-.29);
+  spray(771,356,118,46,'#c99d5c',.57,-.2);
+  spray(584,438,15,99,'#562a15',.34,.28);
+}
+
+
+// 在几道高脊施以细密的折笔，让侧坡的长皴与脊上的碎石相接。
+function facets(){
+  seed=512;
+  function crease(x,y,k,count,lean,strength) {
+    for(let i=0;i<count;i++) {
+      const f=i/count, l=rand(3,8)*k, q=strength*(1-.69*f);
+      x+=lean+bell()*1.73; y+=rand(2.2,5.5)*k;
+      const p=[x-l*1.46,y+l*1.33,x-l*.67,y+l*.28,x-l*.26,y+l*.1,x,y,x+1.2,y+l*.27,
+        x+l*.33,y+l*.25,x+l,y+l*1.48];
+      tip(p,'#182324',rand(.63,1.41)*k,q);
+      for(let j=0;j<5;j++) {
+        const a=p.map((v,b)=>v+bell()*1.47*k+(b%2?j*.71:0));
+        tip(a,j===2?'#c5da98':'#1c2017',rand(.22,.69)*k,rand(.32,.88)*q);
+      }
+      const u=sign();
+      for(let j=0;j<4;j++){
+        const v=x+rand(.22,1)*u*l;
+        tip([v,y+1,v+l*u*.21,y+l*.75,v+u*l*.57,y+l*1.29,v+u*l,y+l*rand(2.6,5)],
+          '#111e16',rand(.31,.88)*k,q*rand(.23,.73));
+      }
+      if(rnd()<.62) moss(x,y,2*k,rand(3,11),q);
+    }
+  }
+  for(const p of [[726,36,.89,6,-.4,.87],[643,79,1.12,6,.36,.69],[664,99,.93,7,.33,1.1],
+      [680,111,1,9,1,.72],[726,177,.89,9,.11,.89],[784,171,.88,6,1.52,.92],
+      [700,211,1,7,-1,.93],[688,243,1.16,17,-.6,.61],[666,155,.83,7,-1.2,.95]]) crease(...p);
+  for(const p of [[675,111,691,124,699,129,707,131],[739,117,749,131,758,124,769,138],
+    [704,203,687,218,658,234,636,272],[697,222,708,238,719,249,731,283]]) {
+    freckle(p,1.24,.96,.85);
+    freckle(p,.68,.72,.99);
+  }
+  for(const [x,y,dx,dy,c] of [[650,114,-47,99,'#123144'],[664,129,-67,106,'#162a32'],
+    [636,93,-36,68,'#5f9085'],[706,237,30,79,'#152331'],[724,205,46,92,'#374123'],[685,256,-39,107,'#17232b']]) {
+    for(let j=0;j<26;j++){
+      const a=x+rand(-7,9), b=y+rand(-6,12);
+      tip([a,b,a+dx*.19,b+dy*.13,a+dx*.53+bell()*3,b+dy*.39,
+        a+dx*.74+bell()*2.3,b+dy*.62,a+dx,b+dy],c,rand(.22,1.23),rand(.15,.55));
+    }
+  }
+  spray(618,281,21,87,'#3162aa',.55,.47);
+  spray(650,218,53,12,'#8ebf80',.43,-.4);
+  spray(663,253,28,11,'#3679ab',.37,-.77);
+  spray(743,342,103,57,'#c59858',.46,-.25);
+  spray(625,421,85,64,'#bd8d4e',.63,.45);
+  mineral(675,135,23,31,['#317b98','#1458b2','#15457a','#528786']);
+}
+
+// ── west.js ──
+function westHills() {
+  seed=141;
+  peak('moss',[[435,269],[442,241,257,277],[470,228,252,285],[504,205,230,292],[550,172,225,331],[588,132,234,377]],{alpha:.77,fade:.7,dots:.142});
+  peak('moss',[[468,245],[478,229,249,265],[510,206,229,290],[583,178,246,351]],{fade:.67,dots:.13,alpha:.78});
+  peak('teal',[[495,215],[503,189,214,230],[542,178,205,251],[569,152,207,303],[605,132,219,347]],{fade:.26,alpha:.91,dots:.085});
+  peak('moss',[[446,19],[453,-11,29,44],[508,-37,18,73],[580,-67,15,112]],{fade:.25,dots:.08});
+  peak('blue',[[347,105],[355,87,103,116],[382,70,115,134],[402,48,93,157],
+    [460,29,60,192],[499,7,31,203],[561,-14,21,236],[642,-21,4,284]],{fade:.23,alpha:.95,ink:.91,until:.31});
+  peak('teal',[[379,151],[386,132,145,161],[417,99,128,175],[424,94,124,192],[459,69,107,202],
+    [502,49,89,239],[555,20,68,251],[612,-16,53,279],[667,-49,33,271]],
+    {fade:.27,ink:.92,dots:.042,washes:[[136,463,62,99,'#b59b53',.58],[57,484,11,84,'#1c5186',.86,.45]]});
+  haze('moss',[[479,169],[497,141,167,185],[535,128,174,196],[582,118,173,204],[642,65,174,252]],.96,.21,{dots:.075});
+  fringe([146,496,158,487,169,479,178,485],.81);
+  peak('jade',[[449,99],[460,73,99,109],[484,56,93,130],[522,45,87,163],[585,39,76,193],[641,31,71,224],[663,11,73,241]],
+    {fade:.14,dark:-1,until:.39,washes:[[44,520,14,125,'#134486',.89,.25]]});
+  fringe([58,477,70,464,95,450,102,450,119,470,139,482,146,492],.92);
+  peak('moss',[[478,117],[495,101,118,138],[522,83,111,153],[587,62,108,183],[629,46,127,219],[660,29,122,244]],
+    {fade:.21,dots:.087,ink:.86});
+  peak('lime',[[512,122],[527,104,127,139],[553,90,120,151],[586,83,116,162],[619,71,109,185],[651,40,77,207],[671,33,87,209]],
+    {fade:.21,ink:.84,washes:[[105,618,13,56,'#67391b',.74,-.05]]});
+  freckle([82,556,89,530,103,503,112,501,129,515,146,520],1.1,.83,.81);
+  // 左坡裸露的石骨
+  for(let i=0;i<18;i++){
+    const x=rand(103,120),y=rand(581,632),q=rand(2,9);
+    tip([x+4,y-10,x+bell()*5,y,x+q,y+5,x+q*.2,y+9,x+q,y+15],
+      choose(['#4d2713','#432317','#dca555']),rand(.31,2.18),rand(.27,.87));
+  }
+  wash([212,602,251,577,289,558,313,552,359,529,415,529,416,635,305,606],gradient(549,614,['#bba052','#a97d3d']),.97,.56);
+  fringe([240,584,252,574,289,557,312,550,347,532],1.23,.92);
+  grove([219,605,277,602,315,597],14,5.6,.77);
+  hut(209,606,34,18,2);
+  grove([177,622,225,604,272,607],13,4,.86);
+  turf([132,649,185,624,226,611,245,611,224,604,306,600,373,606,367,650],
+    606,647,['#789357','#7b783c','#b68a44']);
+  bluff([121,656,157,646,211,629,256,616,311,615,348,616],[346,674,118,678],24);
+  spray(138,657,48,18,'#73602a',.63);
+  turf([94,656,137,643,208,622,245,613,233,606,303,605,316,615,258,621,194,637,167,648,131,662],609,651);
+  grove([122,647,169,631,210,619,234,614],rand(13,22),4.71,.95);
+  grove([208,659,243,641,288,643,303,629],19,4.51,.86,1);
+  turf([96,675,147,664,214,656,239,647,266,642,358,638,364,685,137,690],645,691);
+  hut(247,653,42,21,2); hut(239,665,41,23,1);
+  grove([246,666,271,669,289,655],15,4,.96,2);
+  grove([130,682,158,664,185,664],18,4.6,.76);
+  mill();
+  // 夹岸沿河向下，岸路从石脚折回来。
+  bluff([-12,719,64,706,134,687,168,687],[163,710,144,724,93,747,75,768,-12,773],34);
+  turf([-14,715,52,687,110,681,154,682,169,687,153,690,139,698,116,701,114,708,70,724,2,727],682,723);
+  grove([122,692,139,679,155,679],16,3.3,.94);
+  peak('jade',[[519,-19],[566,-61,-11,4],[602,-85,-16,16],[639,-99,-2,44],[688,-106,9,99]],{fade:.22});
+  peak('blue',[[599,-31],[629,-60,-1,19],[650,-86,12,57],[694,-95,36,76],[759,-91,44,98]],{fade:.11});
+  peak('teal',[[636,83],[649,52,76,96],[682,41,70,117],[706,32,61,139],[729,20,53,160]],{fade:.33,dots:.1});
+  fringe([22,624,39,640,54,649,79,637,90,641],.88,.88);
+  bluff([-16,747,32,747,77,726,116,718,109,709,139,700,154,695],[156,722,142,732,124,742,103,748,82,768,-16,773],26);
+  const track=[-7,747,40,743,76,727,111,716,103,709,117,701,143,697,150,686];
+  pen(track,'#536727',7,.9,.87); pen(track,'#7b803b',3.6,.68,.87); pen(track,'#b59549',1.06,.71,.87);
+  gravel([153,730,134,736,118,747,100,747,77,767,39,774],7,24,true);
+  grove([-12,742,12,739,24,732],20,4.3);
+  skiff(30,779,34);
+  bluff([206,714,234,710,256,691,284,702],[282,747,230,743,223,733,225,722,206,723],16);
+  turf([200,708,225,696,252,693,275,696,246,712,204,712],697,713);
+  grove([228,709,237,702,251,698],19,3);
+  gravel([210,725,224,726],4,8,true);
+  ripples(191,721,38,.67);
+  ripples(191,733,29,.74);
+  ripples(122,782,107,1.21);
+}
+
+// ── east.js ──
+function eastHills() {
+  seed=1964;
+  haze('teal',[[466,954],[475,941,956,975],[489,931,955,996],[536,910,941,1032],[604,872,924,1076]],.81,.59,{dots:.09});
+  haze('cloud',[[377,1113],[385,1105,1113,1127],[415,1087,1112,1142],[477,1036,1098,1175]],.73,.8);
+  peak('blue',[[374,1150],[378,1135,1149,1156],[394,1106,1149,1166],[421,1090,1146,1177],
+    [442,1071,1151,1195],[492,1025,1164,1206],[542,1010,1180,1226],[601,974,1199,1262]],
+    {fade:.56,ink:.94,until:.44,alpha:.81,dots:.085,washes:[[1104,463,54,104,'#c69e62',.91,.45]]});
+  peak('haze',[[414,1151],[433,1139,1152,1175],[460,1127,1167,1195],[517,1089,1178,1215],[580,1051,1182,1245]],
+    {fade:.42,ink:1.22,until:.4,alpha:.86});
+  freckle([1131,439,1148,415,1167,427,1185,448],.95,.92);
+  haze('teal',[[450,1174],[461,1165,1176,1192],[493,1145,1189,1206],[550,1121,1199,1233]],.93,.46,{dots:.19});
+  turf([1198,556,1230,541,1245,548,1287,526,1301,588,1211,594],536,595,['#90834a','#8e703b','#9e6d2d']);
+  fringe([1203,544,1229,541,1245,554,1268,537,1302,520],1.26,.87);
+  spray(1270,552,34,25,'#7f652e',.64);
+  grove([1220,568,1263,550,1293,531],18,2.8,.93);
+  haze('teal',[[492,1218],[507,1184,1224,1234],[535,1175,1228,1248],[614,1110,1219,1291]],.82,.28,{dots:.17});
+  peak('teal',[[483,1181],[487,1160,1181,1192],[496,1151,1182,1203],[538,1126,1178,1227],
+    [576,1104,1188,1233],[625,1081,1194,1272],[667,1055,1208,1291]],{fade:.17,ink:1.07,dots:.07});
+  peak('moss',[[499,1155],[517,1127,1150,1171],[559,1105,1167,1191],
+    [604,1088,1184,1208],[643,1069,1181,1227],[672,1051,1194,1248]],{fade:.17,ink:1,until:.29});
+  fringe([1124,520,1155,494,1164,493,1180,476],.93,.81);
+  // 在右侧的明坡下露出几片梯田。
+  turf([945,558,1024,546,1081,538,1124,544,1128,595,953,621],539,578,['#adac60','#907a3b','#705126']);
+  bluff([1003,551,1041,548,1089,548,1101,557],[1087,576,1058,585,1038,596,1004,590],35);
+  spray(1076,550,41,26,'#987b42',.7);
+  grove([1051,551,1067,540,1097,548],8,2.6,.82);
+  peak('jade',[[517,1119],[525,1104,1119,1134],[554,1091,1121,1154],[600,1071,1120,1174],[640,1049,1114,1201],[674,1023,1107,1224]],
+    {fade:.16,ink:.71,until:.28,washes:[[1122,535,36,66,'#9ab77c',.92]]});
+  fringe([1100,528,1108,520,1124,515,1135,531,1146,541],.85,.81);
+  peak('pale',[[484,1028],[492,1011,1023,1036],[504,981,1017,1041],[526,962,997,1051],[574,950,998,1067],[638,918,990,1092]],
+    {fade:.25,ink:.86,dots:.17});
+  peak('moss',[[498,990],[508,975,990,1011],[550,957,986,1021],[592,935,968,1047],[633,913,977,1074]],
+    {fade:.23,until:.36,ink:.85});
+  fringe([968,512,987,499,1007,500,1029,483],.88);
+  freckle([999,569,1006,542,1013,520,1020,513,1039,517],.8,.97);
+  peak('teal',[[567,960],[574,931,950,969],[596,920,944,1002],[642,891,967,1033],[663,872,976,1043]],{fade:.22,dots:.17});
+  // 右岸青礁
+  peak('blue',[[563,1274],[567,1254,1267,1291],[607,1231,1261,1322],[662,1191,1268,1340]],{fade:.2,dots:.12});
+  peak('teal',[[580,1286],[594,1250,1282,1301],[631,1224,1265,1324],[664,1207,1243,1338]],{fade:.19});
+  gravel([1137,661,1178,655,1217,646,1242,650,1298,652],14,42,false,['moss','blue','teal']);
+  gravel([1207,667,1240,659,1283,666],7,21,true);
+  grove([1215,658,1246,656,1284,657],22,3.57,.89);
+  for(const [x,y] of [[1200,663],[1216,678],[1253,690]]) {
+    bluff([x,y+4,x+17,y-2,1288,y-7],[1296,y+7,x,y+7],8);
+    turf([x-3,y+3,x+31,y-5,1292,y-8,1295,y,1266,y+1],y-6,y+4);
+    ripples(x+34,y+9,66,.76);
+  }
+  grove([1220,663,1249,658,1293,655],13,3.51,.96,1);
+  grove([1011,628,1073,623,1110,652,1150,660],25,3.42,.91);
+  peak('blue',[[538,1027],[554,1017,1028,1040],[594,1005,1036,1069],[627,985,1053,1088],
+    [647,965,1061,1117],[690,931,1087,1187],[722,910,1084,1197]],
+    {fade:.13,dark:1,ink:.73,washes:[[1078,629,23,90,'#144076',.63,-.55]]});
+  peak('moss',[[563,1014],[576,1003,1016,1029],[615,984,1014,1047],[659,976,1018,1060],[703,946,1022,1087],[729,915,1037,1116]],
+    {fade:.17,dark:1,ink:.8,until:.46});
+  // 屋舍夹在小的青色山坳之间
+  grove([869,595,914,590],19,2.9,.86);
+  hut(879,601,34,20,0); hut(863,608,40,21,1);
+  grove([869,615,902,612,914,599],13,2.7,.88);
+  // 树丛下凸向江心的长汀。脚边有一条赭石小径。
+  const coast=[935,673,984,682,1004,678,1039,697,1084,706,1110,710,1141,707,1156,698,
+    1185,697,1201,712,1226,723,1242,740];
+  bluff(coast,[1239,747,1183,758,1128,762,1096,753,1002,748,942,725],53);
+  pen(coast,'#ba9459',1.83,.73,.62);
+  turf([1075,709,1120,697,1119,681,1156,668,1179,666,1197,696,1175,700,1130,712,1108,714],671,712);
+  gravel([1126,681,1158,673,1188,679],8,19,true);
+  grove([1141,697,1161,698,1177,696],39,5.6,.98);
+  grove([1090,710,1119,716,1138,713],31,5.8,.98);
+  tree(1134,719,46,0); tree(1106,718,34,2);
+  pen('M944 667 C990 691 999 661 1023 692 S1110 722 1145 707 S1150 692 1163 682','#c7a264',1.86,.71);
+  gravel([1031,734,1065,755,1122,763,1168,759],13,39,true);
+  for(let i=0;i<11;i++) ripples(1183+i*7,770-i*1.5,71,.91);
+}
+
+// ── gorge.js ──
+// 水从石面向前转折才落下，暗缝里只露出几股细线。
+function fall(x,y,w,h,dx,white=.84) {
+  const p=[x,y,x+w*.63+dx,y+1,x+w+dx,y+h,x+dx,y+h];
+  wash(p,gradient(y,y+h,['#bcaa78','#80673f','#c4af76']),.47,.6);
+  for(let i=0;i<w*2.21;i++) {
+    const t=rnd(),u=x+t*w*.96,v=y+bell()*.83;
+    const span=rand(.87,1.08);
+    const q=[u-rand(.5,4),v,u+dx*.44,v+h*.041,u+dx*.82,v+h*.16,u+dx*.98,v+h*.37,u+dx+bell()*.42,v+h*span];
+    const dark=i%3===0;
+    tip(q,dark?'#412d1b':'#ece3a8',rand(.33,1.13),rand(.24,.8)*white,.27,.24);
+    pen(q,dark?'#53422c':'#fff6be',rand(.12,.49),rand(.44,1)*white,.94);
+  }
+  for(let i=0;i<w*4;i++) {
+    const z=x+dx+rand(-.25,1.25)*w;
+    spot(z,y+h+bell()*1.38,rand(.15,.72),rand(.12,.44),'#efe6ae',rand(.3,.84));
+  }
+}
+function waterfall(){
+  // 两股高瀑的上游
+  seed=854;
+  for(const p of [[514,461,541,476,548,486,563,493,551,502,567,517],[542,483,552,492,558,493,551,498,557,507,581,519]]) {
+    for(let i=0;i<7;i++) pen(p.map((q,k)=>q+(k%2?i*.71+bell():i*.47+bell()*2)),choose(['#502c13','#cdae73']),.52,.54,.64);
+  }
+  fringe([548,510,559,515,589,521,612,490,628,473],1.23);
+  peak('moss',[[432,626],[440,613,624,636],[468,589,621,650],[501,577,617,670],[538,554,608,694],[585,518,603,733]],
+    {fade:.24,dots:.06,ink:.92});
+  peak('jade',[[437,673],[447,661,680,686],[478,643,665,697],[535,616,657,737]],{fade:.26,dots:.06});
+  peak('gold',[[480,612],[495,598,616,638],[538,566,605,672],[588,545,609,688]],{fade:.22,dots:.12});
+  fringe([597,489,611,481,625,490,644,497,656,477],1.07);
+  peak('gold',[[510,596],[525,581,606,620],[573,568,604,654]],{fade:.46,ink:1.17});
+  wash([522,527,554,515,569,521,585,519,598,550,578,608,532,619,507,599],
+    gradient(522,619,['#2e2415','#846339','#b98e4d','#758052']),.95,.74);
+  spray(572,538,18,38,'#221b14',.91);
+  for(let j=0;j<38;j++) {
+    const x=rand(547,600);
+    tip([x,519,x+1,531,x+rand(-4,2),555,x-2,599],'#351d0a',rand(.35,2.33),rand(.07,.49));
+  }
+  peak('moss',[[510,534],[519,516,542,556],[540,498,549,565],[581,480,529,547],[622,471,515,555]],{fade:.32,ink:.77,until:.2});
+  freckle([552,521,561,533,563,551,551,558],.88,.9);
+  fall(560,520,5.48,78,9.1);
+  fall(574,521,3.7,72,6.5,.94);
+  for(let j=0;j<28;j++) {
+    const x=rand(519,604),y=rand(599,621);
+    tip([x-15,y+1,x-7,y-1,x,y,x+8,y-.65],choose(['#d2d091','#75653b']),.8,.78);
+  }
+  spray(574,601,20,9,'#d4bf85',.36);
+  for(let j=0;j<29;j++){
+    const x=rand(547,566),y=rand(562,601);
+    tip([x+2,y-8,x,y-3,x+bell()*3,y,x-5,y+3,x-4,y+7],choose(['#4b2a12','#f4cc82']),rand(.42,1.15),.56);
+  }
+  rock(553,617,35,21,'moss');
+  gravel([522,613,552,620,571,615],5,14,true);
+  spray(559,627,44,18,'#a68747',.68);
+  grove([590,570,603,558,623,554,636,540,658,518],17,2.59,.95);
+}
+function middleSpur(){
+  // 中景一高一矮的蓝、绿双脊，右侧的石绿从坡肩流向谷口。
+  seed=147;
+  const slope=[761,443,795,464,821,474,860,471,883,492,902,530,935,558,952,591,938,620,954,643,929,671,750,647];
+  wash(slope,gradient(469,634,['#759d72','#ab9f53','#af8645','#8c5a28']),1,.74);
+  pen(slope,'#4f4321',.66,.76,.68);
+  for(let j=0;j<48;j++) {
+    const a=rand(812,860),y=rand(478,491);
+    tip([a-10,y,a,y+1,a+5,y+6,a+17,y+19,a+42,y+68],choose(['#313220','#eaca75']),rand(.34,1.44),rand(.16,.56));
+  }
+  fringe([800,469,828,474,856,470,873,481],1.12);
+  grove([785,484,814,509,837,497],15,3,.93);
+  peak('blue',[[357,749],[363,733,747,755],[383,708,736,763],[404,701,736,785],[430,694,747,800],
+      [465,672,751,821],[524,641,752,873],[587,598,718,908],[621,560,732,928],[659,537,719,969]],
+    {fade:.18,until:.32,ink:1.07,dark:-1,washes:[[707,414,12,111,'#123359',.72,.39],[668,531,38,121,'#9c743a',.65,.46]]});
+  fringe([709,385,719,374,731,372,747,357,755,362],.98);
+  fringe([763,385,772,400,789,405],.94);
+  peak('teal',[[392,747],[402,734,745,764],[423,718,751,786],[466,695,760,805],[509,670,763,821],[541,647,755,864],
+    [595,605,741,927],[658,560,726,961]],{fade:.22,until:.32,ink:1.02,washes:[[760,457,41,51,'#8e9d5c',.64],[678,517,34,75,'#99632a',.44,.25]]});
+  freckle([739,437,751,408,762,416,770,424,781,421,793,443],1.5,.9);
+  peak('moss',[[460,764],[469,754,768,778],[502,734,772,800],[542,703,774,823],[586,666,773,867],[636,615,765,883]],{fade:.17,until:.4,dots:.12});
+  fringe([750,473,762,461,776,467,794,491,802,504],1);
+  grove([681,554,700,547,717,536,736,507],19,3,.99);
+  grove([789,549,807,554,826,544],15,2,.93);
+  peak('blue',[[520,850],[529,827,844,857],[557,797,835,870],[595,765,845,890],[613,759,850,909],[669,727,856,952]],
+    {fade:.17,ink:.86,until:.46});
+  peak('teal',[[481,751],[496,730,753,767],[544,717,749,790],[580,681,746,811],[607,655,759,844],
+    [649,598,741,869],[697,560,708,886]],{fade:.24,ink:1.1,until:.45,dark:-1});
+  grove([654,601,669,587,690,594,713,575,723,566],19,3.4,.98,2);
+  grove([712,580,728,552,741,527],8,2,.82);
+  // 坡脚小院仅露出屋脊和开间；先淡染过渡，最后在檐前点树。
+  const oldSeed=seed;
+  spray(907,562,47,37,'#b39a57',.78);
+  spray(921,593,32,44,'#a78145',.73,.4);
+  freckle([898,530,913,550,935,561,946,577],1.2,.5,.53);
+  grove([876,594,899,582,920,585],12,2.3,.71);
+  hut(887,591,27,16,0); hut(872,597,28,14,2);
+  grove([879,601,888,603,899,600,912,594,920,589],10,2,.9);
+  spray(894,594,34,22,'#98662f',.26);
+  for(let j=0;j<9;j++){
+    const y=rand(590,626);
+    tip([913,y+1,929,y-2,949,y-11,977,y-20],'#715832',rand(.3,.83),.48);
+  }
+  seed=oldSeed;
+  // 松间石阶
+  const steps=[642,601,662,599,677,603,684,614,695,620,701,644,695,651];
+  pen(steps,'#ad8240',4.74,1,.84);
+  along(steps,1.56,(x,y,dx,dy)=>{
+    const l=rand(1,4);
+    tip([x-dy*l,y+dx*l,x+.22,y+.44,x+dy*l,y-dx*l],'#4c2b0f',rand(.65,1.48),.95);
+  });
+  fence([652,601,674,606,693,622],4,4);
+  rock(672,643,50,20,'teal');
+  spray(668,643,64,13,'#967039',.68);
+  peak('blue',[[548,616],[565,599,611,625],[590,579,607,627],[614,563,606,650],[649,547,627,666],
+    [674,539,619,697],[713,525,621,698]],{fade:.26,ink:.88,until:.25,dots:.11});
+  peak('pale',[[581,611],[599,591,616,626],[615,579,614,647],[651,547,614,658],
+    [695,516,623,692]],{fade:.33,ink:.65,until:.3});
+  grove([626,602,647,611,649,609],28,6.42);
+  tree(638,612,36,0,1,-5);
+  spray(671,650,41,20,'#a4753b',.76);
+  spray(676,662,72,28,'#be9147',.84,-.29);
+  tip([599,684,636,663,678,657,695,653,713,649],'#dbb15d',5.17,.71,1,.9);
+}
+
+// ── banks.js ──
+// 平缓的坡脚上是横卧、斜出的纹理。围绕几处转折落笔。
+function bank(p,y,z,colors,folds) {
+  const g=path(p,true,.73);
+  wash(g,gradient(y,z,colors));
+  inShape(g,()=>{
+    for(const [x0,y0,dx,dy] of folds) {
+      const signX=Math.sign(dx);
+      spray(x0+dx*.36,y0+dy*.26,Math.abs(dx),dy*.83,'#dcba65',.24);
+      for(let j=0;j<39;j++) {
+        const y=y0+rand(-dy*.37,dy*.49),x=x0+rand(-.18,.18)*dx-(y-y0)*signX;
+        const u=rand(.11,1);
+        const q=[x,y,x+dx*.13,y-rand(0,8),x+dx*.3,y-1.8,x+dx*.55,y+u*dy*.39,x+dx*.84,y+dy*.81,x+dx,y+dy];
+        for(let k=0;k<q.length;k++) q[k]+=bell()*1.91;
+        tip(q,j%3?'#442409':'#ffdf9d',rand(.3,1.9),rand(.045,.31));
+        if(rnd()<.56) tip(q.slice(0,rnd()<.63?8:6),'#2a1d11',rand(.3,.98),rand(.1,.51));
+      }
+    }
+  });
+  pen(g,'#332210',.52,.83);
+}
+function eastBank(){
+  seed=3633;
+  const p=[1065,710,1117,717,1145,710,1185,700,1207,715,1236,726,1244,743,1214,750,1167,757,1123,759,1091,754];
+  bank(p,705,762,['#84934d','#b59048','#876328','#72532d'],
+    [[1182,708,46,44],[1148,722,39,44],[1092,716,42,42]]);
+  turf([1066,707,1098,708,1139,706,1166,692,1184,678,1196,697,1183,700,1156,708,1121,718],692,725);
+  grove([1105,717,1137,717],32,6.9,1);
+  freckle([1136,711,1152,706,1186,699],.88,.73,.69);
+  gravel([1054,735,1075,754,1094,762,1124,762,1168,759],13,33,true);
+  const head=[755,614,766,583,817,587,859,606,881,632,931,650,969,663,998,697,1044,735,1036,755,819,775,764,768];
+  wash(head,gradient(583,758,['#647f52','#78934f','#62632f','#6b4c22']),1,.61);
+  pen(head,'#4b361c',.59,.88,.61);
+  for(let i=0;i<48;i++){
+    const x=rand(761,856),y=rand(579,628);
+    tip([x,y,x+4,y+19,x+27,y+35,x+64,y+66],choose(['#1e3a27','#8cae5d']),rand(.4,2.27),.37);
+  }
+  for(let i=0;i<6;i++) rock(794+i*5,611+i*9,rand(29,58),rand(16,31),'teal');
+  // 右下的一道林带由密至疏
+  grove([764,587,814,594,856,611,887,646,929,660,942,665],22,3.89,.98);
+  grove([864,627,893,649,930,665,963,672],23,7.3,.93);
+  tree(880,645,42,2); tree(856,612,32,1);
+  peak('pale',[[641,835],[648,812,841,854],[664,793,843,889],[700,773,829,954],[738,745,820,1006]],
+    {fade:.24,ink:.96,until:.64,wrinkle:1.3});
+  bank([777,765,809,710,835,691,882,679,931,676,959,670,979,685,1008,719,1041,747,1015,756,867,776],
+    676,769,['#789352','#99954c','#b88d46','#563317'],
+    [[886,681,-55,61],[838,703,39,45],[938,687,58,41],[891,719,44,31],[947,706,95,47]]);
+  freckle([912,684,934,689,945,696],.91,.88,.77);
+  grove([872,682,886,679,909,677],36,8.9,.99);
+  tree(912,678,42,0,1,-3.4);
+  tree(959,680,40,4); tree(966,671,34,1,1,-2.7);
+  tree(844,692,24,0,1,-14);
+  freckle([810,674,826,668,840,689,864,685],1.25,.91);
+  // 河口的一块低滩
+  turf([795,772,838,748,908,741,952,737,988,743,1026,747,1068,765,1032,773,905,778],
+    741,778,['#53672f','#888047','#79501b']);
+  ripples(956,779,198);
+  ripples(922,782,107,1.2);
+  gravel([1027,732,1057,744,1069,760,1084,769],13,38,true,['teal','blue']);
+  rock(1039,776,38,20,'teal',true);
+  for(let j=0;j<5;j++) rock(822+j*13,768-j*8,rand(19,38),rand(8,20),'pale',true);
+  for(let j=0;j<81;j++){
+    const x=rand(976,1029),y=rand(764,777);
+    tip([x,y,x+bell()*1.4,y-4,x+bell()*7,y-rand(4,14)],'#282515',rand(.26,.79),rand(.54,1.0),.93);
+  }
+}
+
+function stream(){
+  seed=2306;
+  // 木桥下的壁石、水道和石级
+  wash([541,651,581,666,602,683,649,691,672,690,697,666,757,636,758,756,710,777,605,767],
+    gradient(665,763,['#a08142','#604023','#292213','#575a31']),1,.6);
+  // 暗部通到桥脚，桥桩在滩石之间落地
+  wash([598,703,620,702,647,694,665,690,693,674,708,666,722,711,707,722,619,736],
+    gradient(676,723,['#66532e','#67502a','#43351b']),1,.48);
+  gravel([616,708,640,711,660,699,688,680,705,662],14,24);
+  rock(672,736,55,34,'gold');
+  rock(647,736,40,29,'teal');
+  rock(626,741,46,41,'moss');
+  rock(685,712,39,28,'moss');
+  rock(701,739,39,32,'gold');
+  gravel([650,704,676,697,705,680],6,18);
+  bridge();
+  rock(624,713,21,14,'teal'); rock(648,704,17,12,'moss');
+  rock(666,697,18,11,'teal'); rock(690,684,18,12,'teal');
+  freckle([635,699,656,694,683,687,704,680],.61,.92,.43);
+  // 三层水帘与水口的回波
+  for(let j=0;j<24;j++){
+    const u=rand(612,692),v=rand(705,714);
+    tip([u-6,v+1,u,v,u+rand(2,9),v+bell()*.46],'#c1ae70',.57,.47);
+  }
+  fall(650,709,16,27,7.4);
+  fall(615,710,18,31,9.7);
+  rock(651,747,24,13,'teal'); rock(678,747,29,15,'teal');
+  rock(703,757,26,24,'blue');
+  fall(668,740,19,16,9.1);
+  fall(629,743,17,17,9.6);
+  rock(661,761,20,9,'teal');
+  rock(633,765,33,10,'moss');
+  fall(677,756,22,12,10);
+  fall(644,758,25,12,10);
+  for(let j=0;j<18;j++) {
+    const x=rand(634,728),y=rand(771,786);
+    for(let k=0;k<4;k++) {
+      const v=y+k*1.46;
+      pen([x-9,v+2,x,v-1,x+8,v-.6,x+19,v+3],k===1?'#25271a':'#cdc688',.43,.8,.97);
+    }
+  }
+  for(let j=0;j<11;j++) ripples(681+j*9,790+bell()*8,41,.93);
+  // 桥头和夹峙的翠峰
+  bank([516,663,540,641,554,652,578,684,601,688,614,698,615,717,637,751,634,766,580,751],
+    650,754,['#7f8a47','#7d9b65','#796338','#493421'],[[592,706,31,47]]);
+  grove([544,665,562,673,578,688,604,694],31,6.4,.99);
+  tree(589,691,35,1); tree(576,686,42,0); tree(598,690,46,0);
+  peak('moss',[[567,759],[573,744,754,765],[583,729,750,775],[602,718,743,792],
+    [642,704,755,816],[682,696,743,845],[726,708,750,839],[767,692,731,807]],
+    {fade:.12,ink:.87,dots:.12,dark:1,until:.34,washes:[[748,626,38,104,'#a4c273',.78]]});
+  peak('jade',[[593,750],[607,732,748,766],[646,705,746,789],[682,698,748,800],[732,716,743,806],[775,697,740,790]],
+    {fade:.12,ink:.81,until:.21,shade:1.28,washes:[[765,672,52,98,'#a99049',.74]]});
+  freckle([724,638,738,615,757,603,776,628],.94,.84);
+  freckle([702,646,718,614,737,595,748,593,764,601],.66,.74);
+  peak('blue',[[686,764],[697,745,757,773],[721,732,758,788],[757,724,752,787],[779,706,733,797]],{fade:.13,dots:.12});
+  rock(785,764,52,40,'teal',true);
+  rock(763,769,36,28,'lime',true);
+  gravel([716,781,748,775,776,777,814,768,833,778],11,29,true);
+  gravel([623,762,642,779,675,793,699,801],21,51,true);
+}
+
+// ── near.js ──
+function mineral(x,y,w,h,color) {
+  // 叠色山石上局部的剥蚀，颗粒沿绢丝聚散。
+  for(let i=0;i<w*h*1.53;i++) {
+    const a=rand(-1,1),b=rand(-1,1);
+    if(a*a+b*b>1) continue;
+    const u=x+w*a,v=y+h*b;
+    const t=noise(u*.19,v*.4)+noise(u*.057,v*.107)+.46*noise(u*.04,v*.78)+bell()*.48;
+    const k=1-a*a*.71-b*b*.46;
+    if(t>.12) spot(u,v,rand(.15,.97),rand(.14,.87),choose(color),rand(.56,1)*k*t,rand(-1,1));
+    if(t<-.61) spot(u,v,rand(.14,.7),rand(.12,.65),'#0f2c49',rand(.26,.76)*k);
+  }
+}
+function near(){
+  seed=3701;
+  // 主峰前左边的山系。先落一堵很深的石青断壁，再在它前面叠小峰。
+  peak('blue',[[405,481],[415,463,482,497],[450,422,475,508],[473,379,465,522],
+    [528,335,475,526],[608,287,469,531],[664,270,477,548],[696,254,477,576],[729,265,474,587]],
+    {fade:.12,ink:1.01,until:.29,dots:.09,washes:[[519,565,19,111,'#081d33',.86,-.045],[456,457,62,61,'#4486a4',.41]]});
+  fringe([447,432,469,415,479,405,497,415],.74);
+  fringe([524,472,529,490,542,516],1.31);
+  peak('pale',[[425,428],[430,414,429,442],[468,398,441,478],[510,364,448,499],
+    [566,304,433,516],[628,282,462,527],[674,248,452,545]],{fade:.17,dark:-1,until:.35,ink:.93});
+  fringe([406,449,418,429,430,425,442,431],.98);
+  peak('teal',[[502,345],[511,331,342,361],[519,319,361,380],[567,304,347,416],
+    [614,286,344,426],[672,251,343,446]],{fade:.19,ink:.89,dots:.14,until:.27,washes:[[351,566,41,60,'#c19b57',.8]]});
+  fringe([315,534,329,508,346,502,372,514,386,498],.98);
+  freckle([318,556,338,521,351,514,369,529],.94,.89);
+  peak('moss',[[436,451],[448,431,451,467],[489,400,450,493],[517,387,447,505],
+    [565,367,453,514],[643,330,443,534],[681,322,438,552]],
+    {fade:.16,ink:1.07,until:.4,dark:1,washes:[[426,465,54,43,'#a2ad6a',.74]]});
+  peak('jade',[[490,435],[508,422,437,453],[536,400,444,479],[569,383,433,495],[609,355,422,510],[665,310,421,536]],
+    {fade:.23,dots:.1,ink:.86});
+  grove([334,630,355,614,384,609,401,600],18,3.12,.91);
+  hut(328,633,35,18,2);
+  hut(348,635,27,17,1);
+  hut(370,619,32,16);
+  grove([334,637,356,640,384,622],14,3.1);
+  peak('blue',[[612,321],[625,298,323,338],[640,279,326,366],[670,252,318,413],
+    [709,243,290,452],[748,229,309,451],[773,216,289,449]],{fade:.085,ink:1,dots:.083,until:.45});
+  freckle([274,650,315,615,334,621,347,634],.91,.42);
+  grove([294,628,319,613,332,618],12,3.24,.94);
+  gravel([220,769,261,758,285,742,310,733],15,32,true);
+  wash([313,724,325,688,343,661,368,651,414,641,383,707],'#776b38',.5,.69);
+  gravel([318,710,344,665,382,650],13,36);
+  spray(347,674,16,60,'#987d46',.82,.59);
+  // 青山右麓一直延伸到溪边
+  peak('blue',[[519,471],[524,448,463,484],[546,422,456,503],[610,378,452,519],
+    [650,354,459,538],[677,328,466,570],[712,306,475,589],[742,288,472,609],[770,272,495,615]],
+    {fade:.057,ink:.93,dark:-1,until:.28,shade:1.15,washes:[[544,709,49,102,'#ac7237',.68,-.42]]});
+  fringe([420,503,435,491,459,511,475,521],1);
+  for(let i=0;i<40;i++) {
+    const x=rand(528,577),y=rand(689,736);
+    tip([x-5,y-13,x,y+bell()*6,x+bell()*5,y+15,x+17,y+32],
+      choose(['#421c12','#492311','#ecbd7b']),rand(.26,1.83),rand(.16,.62),.16,.7);
+  }
+  peak('teal',[[544,446],[565,424,450,467],[603,399,450,489],[641,380,449,504],
+    [680,336,451,524],[708,315,430,516],[758,273,421,571],[778,255,416,572]],
+    {fade:.08,ink:.85,until:.22,dark:-1});
+  // 主近峰上一层浓石青，青绿在左，散落的矿物点留亮。
+  peak(['#294a72','#235493','#235a94','#356a88','#78693e','#7c4925'],
+    [[552,444],[577,423,449,460],[594,406,449,476],[632,389,445,493],
+     [669,359,453,517],[690,327,468,524],[724,300,410,506],[768,246,403,522]],
+    {ink:.98,fade:.06,until:.25,wrinkle:.86,dark:-1,shade:.84,
+      washes:[[385,641,21,131,'#799457',.96,.6],[400,634,11,105,'#102339',.83,.52],[476,638,31,63,'#3479b6',.79]],
+      extra(){
+        mineral(465,626,49,64,['#e3e895','#accf8e','#a7cb8a','#508dae','#204fa7','#e7c68d']);
+        for(let i=0;i<48;i++) {
+          const x=rand(417,481),y=rand(586,671);
+          tip([x-17,y+bell(),x,y+bell(),x+rand(8,46),y+bell()*1.16],
+            choose(['#93bf8b','#ece5aa','#326291']),rand(.21,1.55),rand(.12,.37));
+        }
+      }});
+  fringe([378,638,399,596,417,567,435,546,448,545,471,578,486,604,497,631],1.23,.92);
+  grove([397,609,422,561,443,549],10,2.51,.87);
+  peak('teal',[[688,449],[699,421,466,486],[728,358,459,527],[771,299,415,572]],{fade:.04,ink:1.12,wrinkle:1.3});
+  peak('pale',[[696,493],[714,473,497,517],[745,418,504,550],[779,345,512,580]],{fade:.12,ink:1.14});
+  gravel([552,767,593,776,627,798,653,809],21,47,true,['teal','blue','pale']);
+  turf([34,810,129,797,165,788,223,769,294,756,338,750,382,744,436,752,408,771,450,772,525,772,583,784,620,810],
+    744,819,['#334823','#548148','#777a36','#67723b','#426441']);
+  turf([159,810,267,786,360,771,409,774,491,771,563,779,619,810],771,817,['#817d46','#819152','#5f8045','#414927']);
+  // 近岸高木。稍微弯曲的树脚和向水一侧的出枝。
+  grove([161,799,182,787,202,783,230,772],29,7.43,.99);
+  for(const t of [[289,776,45,3,1,-10],[311,769,36,1],[337,774,47,0],[365,766,51,2],
+    [378,767,48,0],[393,765,47,2],[410,760,56,1],[420,783,43,0],[435,790,57,1],[449,777,40,1],
+    [459,778,48,3],[473,789,49,1],[487,780,41,2],[483,793,41,0,1,11],[526,780,47,0,1,7]]) tree(...t);
+  for(let i=0;i<53;i++) {
+    const x=rand(280,529);
+    tip([x-17,779+bell()*8,x,777+bell()*5,x+11,777+bell()*6],choose(['#252909','#efe299']),rand(.17,1),rand(.19,.53));
+  }
+}
+
+// ── silk.js ──
+// 绢丝、积尘、展卷留下的擦痕均由同一组种子生成。
+function patina(){
+  seed=1308;
+  for(let i=0;i<1400;i++){
+    const x=rand(0,W),y=rand(0,H);
+    spot(x,y,rand(.18,1.2),rand(.11,.58),choose(['#401d0e','#f0daa2','#151715']),rand(.08,.39),rand(-1,1));
+  }
+  for(let i=0;i<68;i++) {
+    const x=rand(0,W),y=rand(0,H);
+    const p=[x,y];
+    const h=rand(6,76);
+    for(let k=0;k<14;k++) p.push(p[p.length-2]+bell()*1.15,y+h*k/14);
+    pen(p,'#3e220d',rand(.17,.58),rand(.075,.22));
+    pen(p.map((v,j)=>v+(j%2?0:.6)),'#fff2c1',rand(.14,.58),rand(.08,.4));
+    if(i%5===0) along(p,1.25,(x,y)=>spot(x,y,rnd()*.65,rnd()*.85,'#f4dfbb',rnd()*.5));
+  }
+  for(const [x,y,h] of [[105,2,96],[361,0,597],[513,4,769],[820,1,398],[998,0,767],[1082,53,448],[1256,12,520]]) {
+    const points=[];
+    for(let k=0;k<80;k++) points.push(x+noise(k*.16,x)*1.45+bell()*.72,y+h*k/80);
+    for(let j=0;j<9;j++) {
+      const u=rand(-4,4);
+      pen(points.map((a,i)=>a+(i%2?0:u+bell()*.57)),u>0?'#fff2bb':'#3a1b0b',rand(.26,1.5),rand(.018,.062),.42);
+    }
+  }
+  for(let y of [0,799]) for(let i=0;i<19;i++){
+    const p=[];
+    for(let x=0;x<W+6;x+=3) p.push(x,y+bell()*1.12+noise(x/42,i)*.93);
+    pen(p,choose(['#f5db9e','#6c4520','#ebcf8e']),rand(.21,.74),rand(.09,.49));
+  }
+}
+// 同一位置在不同分辨率下保留大尺度的斑驳。用双线性取样轻轻洇开硬边。
+function silk(){
+  const w=C.canvas.width,h=C.canvas.height;
+  const src=C.getImageData(0,0,w,h).data;
+  const bandH=128, out=C.createImageData(w,bandH), data=out.data;
+  seed=3209;
+  const warp=new Float32Array(w), weft=new Float32Array(h), band=new Float32Array(w);
+  for(let i=0;i<w;i++){
+    const x=i/S;
+    warp[i]=Math.cos(x*5.93+1.9*noise(x/5,12))*2.7+bell()*3.8;
+    band[i]=noise(x/48,63)*4+noise(x/11,23)*3.8+noise(x/2,88)*1.6;
+  }
+  for(let i=0;i<h;i++) weft[i]=Math.sin(i*6.31/S+1.9*noise(i/S/6,42))*3.3+bell()*3.9;
+  for(let j=0,k=0;j<h;j++){
+    const y=j/S;
+    for(let i=0;i<w;i++,k+=4) {
+      const x=i/S;
+      const n=noise(x*.59,y*.65), m=noise(y*.7,33+x*.63);
+      const a=noise(x*.18,149+y*.16), b=noise(x*.21,y*.17);
+      const med=noise(x*.055,y*.05), broad=noise(x*.009,y*.013);
+      const wet=(y>632?.65:1)*S;
+      const u=clamp(i+(n*.34+a*.57+bell()*.265+med*.56)*wet,0,w-1.01);
+      const v=clamp(j+(m*.32+b*.6+bell()*.21+broad*.7)*wet,0,h-1.01);
+      const ii=u|0,jj=v|0, idx=(ii+jj*w)*4, r=idx+w*4;
+      const t=u-ii,f=v-jj;
+      const p=(1-t)*(1-f),q=t*(1-f),l=(1-t)*f,z=t*f;
+      const red=src[idx]*p+src[idx+4]*q+src[r]*l+src[r+4]*z;
+      const green=src[idx+1]*p+src[idx+5]*q+src[r+1]*l+src[r+5]*z;
+      const blue=src[idx+2]*p+src[idx+6]*q+src[r+2]*l+src[r+6]*z;
+      const stone=clamp(.12+(blue-red)*.012+(green-red)*.005);
+      const stria=warp[i]+weft[j]+2.1*noise(x*.027,y*1.8);
+      const granule=bell(), dust=bell();
+      const texture=n*4.1+m*5.7+a*4.3+b*3.7+med*6.6+granule*17;
+      const abrasion=clamp((n+.46*med+granule*.71+dust*.29-1.01)*1.9);
+      const worn=abrasion*(.15+.50*stone)+.056;
+      const glaze=clamp((red-green)/51);
+      const valley=clamp((y-260)/290)*clamp((741-y)/112);
+      const age=glaze*(7+valley*10)+4;
+      const tone=stria+texture*(.75+.58*stone)+broad*6.4+band[i]+dust*3.3;
+      data[k+3]=255;
+      data[k]=mix(red,185,worn)-age+tone+2.5*bell()+med*2.6;
+      data[k+1]=mix(green,143,worn)-age*.89+tone*.96+bell()*2;
+      data[k+2]=mix(blue,78,worn)-age*.76+stone*4.3+tone*.92+bell()*3.5-broad*2.2;
+    }
+    if((j+1)%bandH===0 || j===h-1) {
+      C.putImageData(out,0,j-j%bandH,0,0,w,1+j%bandH);
+      k=0;
+    }
+  }
+}
+
+// ── worker.js ──
+// 先完成一遍可操作的小画，再在后台画大幅。两幅各自从头落笔。
+async function paint(scale, report, deliver, yieldThread=false) {
+  S=scale;
+  const sheet=canvas(W*S,H*S);
+  C=context(sheet);
+  const steps=[
+    [ground,distance],
+    [crown,facets],
+    [hamlet,westHills],
+    [eastHills,waterfall,middleSpur],
+    [eastBank,stream,near,patina],
+    [silk]
+  ];
+  for(let i=0;i<steps.length;i++) {
+    report(i);
+    if(yieldThread) await new Promise(done=>setTimeout(done,16));
+    steps[i].forEach(fn=>fn());
+  }
+  deliver(sheet);
+  C=null;
+}
+
+if(typeof document==='undefined') {
+  self.onmessage=async ({data:resolution})=>{
+    for(const s of [1.25,resolution]) {
+      await paint(s,step=>self.postMessage({step,s}),sheet=>{
+        const bitmap=sheet.transferToImageBitmap();
+        self.postMessage({bitmap,s},[bitmap]);
+        sheet.width=1;
+      });
+    }
+    self.close();
+  };
+}</script>
+  <script>(()=>{
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const view=$('view'), sheet=$('sheet'), mount=$('mount'), loading=$('loading');
+  const dots=[...document.querySelectorAll('nav button')], locator=$('locator');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const cameras=[[640,400,1],[688,185,2.44],[580,540,4.28],[641,689,4.21],[182,681,5.1],[412,720,3.9]];
+  const cam={x:640,y:400,z:1};
+  let vw,vh,fit,frame=0,selected=0,dimensions=0;
+  const zoomMax=()=>Math.max(8,Math.min(18,4/fit));
+  function limit(c) {
+    c.z=clamp(c.z,1,zoomMax());
+    const rx=Math.min(W/2,vw/(2*fit*c.z)),ry=Math.min(H/2,vh/(2*fit*c.z));
+    c.x=clamp(c.x,rx,W-rx); c.y=clamp(c.y,ry,H-ry);
+    return c;
+  }
+  function draw() {
+    limit(cam);
+    const k=fit*cam.z, w=W*k,h=H*k;
+    const left=vw/2-cam.x*k, top=vh/2-cam.y*k;
+    Object.assign(mount.style,{width:w+'px',height:h+'px',transform:'translate('+left+'px,'+top+'px)'});
+    $('percent').textContent=Math.round(cam.z*100)+'%';
+    $('less').disabled=cam.z<=1.001; $('more').disabled=cam.z>=zoomMax()-.001;
+    const r=locator.querySelector('i').style;
+    r.left=100*clamp(-left/w)+'%'; r.top=100*clamp(-top/h)+'%';
+    r.width=100*clamp(vw/w)+'%'; r.height=100*clamp(vh/h)+'%';
+    dots.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===(cam.z===1?0:selected))));
+  }
+  function resize(){
+    cancelAnimationFrame(frame);
+    vw=view.clientWidth; vh=view.clientHeight;
+    fit=Math.max(.03,Math.min((vw-10)/W,(vh-10)/H));
+    if(!dimensions++ && vh>vw*1.15) {
+      cam.z=Math.min(3.6,(vh-10)/H/fit);
+      selected=-1;
+    }
+    draw();
+  }
+  function set(target,id=-1,duration=0){
+    selected=id;
+    limit(target);
+    cancelAnimationFrame(frame);
+    if(!duration||reduced.matches){Object.assign(cam,target);draw();return}
+    const origin={...cam}, start=performance.now();
+    function step(now){
+      const u=clamp((now-start)/duration),t=ease(u);
+      cam.x=mix(origin.x,target.x,t); cam.y=mix(origin.y,target.y,t);
+      cam.z=origin.z*Math.pow(target.z/origin.z,t);
+      draw();
+      if(u<1) frame=requestAnimationFrame(step);
+    }
+    frame=requestAnimationFrame(step);
+  }
+  function locate(i){
+    const [x,y,z]=cameras[i];
+    set({x,y,z:i?Math.min(zoomMax(),z*Math.max(1,Math.min(2.2,vh/vw*1.25))):1},i,540);
+  }
+  function zoom(z,u=vw/2,v=vh/2,ms=0){
+    z=clamp(z,1,zoomMax());
+    const k=(1/cam.z-1/z)/fit;
+    set({z,x:cam.x+(u-vw/2)*k,y:cam.y+(v-vh/2)*k},-1,ms);
+  }
+  dots.forEach((b,i)=>{b.onclick=()=>locate(i);b.title=b.textContent+' ('+i+')'});
+  $('more').onclick=()=>zoom(cam.z*1.35,vw/2,vh/2,180);
+  $('less').onclick=()=>zoom(cam.z/1.35,vw/2,vh/2,180);
+  $('percent').onclick=()=>locate(0);
+  $('notes').onclick=()=>$('info').showModal();
+  $('info').onclick=e=>{
+    const r=$('info').getBoundingClientRect();
+    if(e.target===$('info')&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)) $('info').close();
+  };
+  function quiet(on) {
+    document.body.classList.toggle('quiet',on);
+    $('show').classList.remove('dim');
+    if(on) setTimeout(()=>$('show').classList.add('dim'),2400);
+    resize();
+  }
+  $('show').onclick=()=>quiet(false); $('hide').onclick=()=>quiet(true);
+
+  view.addEventListener('wheel',e=>{
+    e.preventDefault();
+    const b=view.getBoundingClientRect();
+    const dy=e.deltaY*(e.deltaMode?18:1);
+    zoom(cam.z*Math.exp(-clamp(dy,-180,180)*.00159),e.clientX-b.left,e.clientY-b.top);
+  },{passive:false});
+  function doubleAt(x,y){
+    if(cam.z>=2.4) locate(0); else zoom(3.6,x,y,340);
+  }
+  const active=new Map();
+  let grip,tap;
+  function contact(){
+    const [a,b=a]=active.values();
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1};
+  }
+  function grab(){
+    if(active.size===0){grip=null;return}
+    const g=contact();
+    grip={...g,start:performance.now(),z:cam.z,px:cam.x+(g.x-vw/2)/(cam.z*fit),py:cam.y+(g.y-vh/2)/(cam.z*fit),moved:active.size>1};
+  }
+  function point(e){
+    const r=view.getBoundingClientRect();
+    return {x:e.clientX-r.left,y:e.clientY-r.top};
+  }
+  view.onpointerdown=e=>{
+    if(e.button!==0) return;
+    e.preventDefault();
+    cancelAnimationFrame(frame);
+    view.setPointerCapture(e.pointerId);
+    active.set(e.pointerId,point(e)); view.classList.add('held');
+    grab();
+  };
+  view.onpointermove=e=>{
+    if(!active.has(e.pointerId)||!grip) return;
+    active.set(e.pointerId,point(e));
+    const g=contact();
+    if(!grip.moved&&Math.hypot(g.x-grip.x,g.y-grip.y)<3) return;
+    grip.moved=true;
+    const z=clamp(grip.z*g.d/grip.d,1,zoomMax());
+    set({x:grip.px-(g.x-vw/2)/(z*fit),y:grip.py-(g.y-vh/2)/(z*fit),z});
+  };
+  function release(e){
+    if(!active.delete(e.pointerId)) return;
+    const now=performance.now();
+    if(e.type==='pointerup'&&grip&&!grip.moved&&now-grip.start<350){
+      if(tap&&now-tap.t<340&&Math.hypot(tap.x-grip.x,tap.y-grip.y)<29){
+        doubleAt(grip.x,grip.y); tap=null;
+      } else tap={t:now,x:grip.x,y:grip.y};
+    } else tap=null;
+    if(!active.size) view.classList.remove('held');
+    grab(); if(grip) grip.moved=true;
+  }
+  view.onpointerup=view.onpointercancel=view.onlostpointercapture=release;
+  function moveTo(e){
+    const b=locator.getBoundingClientRect();
+    const z=cam.z<1.1?2.7:cam.z;
+    set({z,x:W*(e.clientX-b.left)/b.width,y:H*(e.clientY-b.top)/b.height});
+  }
+  locator.onpointerdown=e=>{locator.setPointerCapture(e.pointerId);moveTo(e)};
+  locator.onpointermove=e=>{if(locator.hasPointerCapture(e.pointerId))moveTo(e)};
+  window.addEventListener('keydown',e=>{
+    if($('info').open||e.ctrlKey||e.metaKey||e.altKey) return;
+    const key=e.key.toLowerCase();
+    if(key==='h') quiet(!document.body.classList.contains('quiet'));
+    else if(key==='escape') quiet(false);
+    else if(/^[0-5]$/.test(key)) locate(Number(key));
+    else if(key==='+'||key==='=') zoom(cam.z*1.22);
+    else if(key==='-') zoom(cam.z/1.22);
+    else if(key.startsWith('arrow')) {
+      const d=66/fit/cam.z;
+      set({x:cam.x+d*((key==='arrowright')-(key==='arrowleft')),
+        y:cam.y+d*((key==='arrowdown')-(key==='arrowup')),z:cam.z});
+    } else return;
+    e.preventDefault();
+  });
+  addEventListener('resize',resize); resize();
+
+  const save=$('save');
+  const labels=['铺绢 · 远岫','积墨 · 层峦','设色 · 村舍','分水 · 双瀑','点景 · 林岸','收笔 · 绢纹'];
+  const small=matchMedia('(pointer:coarse) and (max-width:1100px)').matches;
+  const scale=small?2:4;
+  let didShow=false;
+  function report(i,s){
+    if(!didShow){
+      $('wash').textContent=labels[i]; loading.querySelector('progress').value=i+.4;
+    } else if(s>1.25) $('size').textContent='细绘 '+Math.round((i+1)*100/7)+'%';
+  }
+  function show(bitmap,s,done){
+    sheet.width=bitmap.width;sheet.height=bitmap.height;
+    sheet.getContext('2d',{alpha:false}).drawImage(bitmap,0,0);
+    if(bitmap.close) bitmap.close();
+    const mini=$('mini');
+    mini.getContext('2d').drawImage(sheet,0,0,mini.width,mini.height);
+    mount.style.visibility='visible';loading.style.display='none';
+    didShow=true; document.body.dataset.state=done?'ready':'preview';
+    if(done) {
+      $('size').textContent=sheet.width+' × '+sheet.height;
+      save.disabled=false;
+      save.title='存画 · '+sheet.width+' × '+sheet.height+' PNG';
+    }
+  }
+  save.onclick=()=>{
+    save.disabled=true;
+    $('size').textContent='正在保存';
+    sheet.toBlob(blob=>{
+      save.disabled=false;
+      if(!blob){$('size').textContent='保存失败，请重试';return}
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download='千里江山图-双瀑溪桥.png'; a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      $('size').textContent=sheet.width+' × '+sheet.height;
+    },'image/png');
+  };
+  async function fallback(){
+    try {
+      await paint(2,i=>report(i,2),surface=>show(surface,2,true),true);
+    } catch(e) {
+      if(!didShow) $('wash').textContent='绘制失败，请刷新重试';
+      else {$('size').textContent='预览画幅';save.disabled=false}
+      console.error(e);
+    }
+  }
+  function start(){
+    if(!window.Worker||!window.OffscreenCanvas) return fallback();
+    const blob=new Blob([$('painter').textContent],{type:'text/javascript'});
+    const url=URL.createObjectURL(blob);
+    try{
+      const worker=new Worker(url);
+      worker.onmessage=({data})=>{
+        if(data.bitmap) show(data.bitmap,data.s,data.s===scale);
+        else report(data.step,data.s);
+      };
+      worker.onerror=()=>{worker.terminate();fallback()};
+      worker.postMessage(scale);;
+    }catch{fallback()}
+    finally{URL.revokeObjectURL(url)}
+  }
+  start();
+})();</script>
+</body>
+</html>

@@ -1,4 +1,26 @@
-# 千里江山图 · 青绿山水数字长卷 (v2.0)
+# 千里江山图 · 青绿山水
+
+## 双瀑溪桥 · 局部临摹
+
+[在线赏画](https://qing233729-dev.github.io/qianli-jiangshan-tu/cascade.html)　·　[下载单文件 HTML](https://raw.githubusercontent.com/qing233729-dev/qianli-jiangshan-tu/main/cascade.html)　·　[绘画源码](src/cascade)
+
+![从主峰到双瀑、溪桥和左岸水磨](docs/cascade.jpg)
+
+双瀑溪桥是本次选段的题名。沿主峰左肩的青色石台往下看，瀑布在两山之间分成两股。木桥上有行人，桥下的水绕过叠石流进江中。往左沿岸找，水磨的轮子半藏在屋檐下，河边还泊着一叶小舟。
+
+| 双瀑与溪桥 | 左岸水磨 |
+| --- | --- |
+| ![桥上行旅与桥下跌水](docs/cascade-bridge.jpg) | ![水磨、屋舍与岸路](docs/cascade-mill.jpg) |
+
+**取景与画法**　原作见[故宫博物院藏品页](https://www.dpm.org.cn/collection/paint/228354.html)。构图对照[维基共享资源的全卷扫描](https://commons.wikimedia.org/wiki/File:Wang_Ximeng._A_Thousand_Li_of_Rivers_and_Mountains._%28Complete,_51,3x1191,5_cm%29._1113._Palace_museum,_Beijing.jpg)。以该 39,974 × 1,600 版本的左上角为原点，从横坐标 14,600 起取 2,560 × 1,600 的范围。色彩略作提亮，人物与小景有取舍。山体横断线、房屋与桥的位置逐处设定，皴线、点叶、绢丝、颜料颗粒和磨痕用固定种子生成。画面全部由 JavaScript 和 Canvas 2D 绘制，不读取扫描图、贴图或网络资源。`docs/` 里的预览图由画布导出，只供本页展示。
+
+**赏画**　将 [cascade.html](cascade.html) 单独保存到本机，用浏览器打开。滚轮或双指缩放，拖动画面或右下角小图移卷。按 1 至 5 分别看主峰、双瀑、溪桥、水磨、岸林。按 0 回到全景，H 可隐藏和恢复工具栏。手机竖屏先展示画心中段，点“全景”可看完整构图。
+
+**存画**　预览出现后可以先浏览。精绘完成后点“存画”导出整幅 PNG，画面没有工具栏。桌面版为 5,120 × 3,200。小屏触控设备及兼容模式采用 2,560 × 1,600，以减少内存占用。
+
+**重建与验收**　运行 `node scripts/build-cascade.mjs` 即可从 [src/cascade](src/cascade) 重建单文件，无需安装 npm 包。可选测试需 Python、Playwright 和 Chrome，运行 `python scripts/check-cascade.py` 检查断网打开、导出、定位、缩放和模拟触控。加 `--previews` 可重新生成上面的三幅预览。
+
+## 青绿山水数字长卷 (v2.0)
 
 > **在线直连体验（GitHub Pages）**：https://qing233729-dev.github.io/qianli-jiangshan-tu/
 
