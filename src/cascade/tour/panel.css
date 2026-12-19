@@ -98,3 +98,9 @@ body.quiet #flatTrip{bottom:12px}
   #tour #mapPanel{top:47px;width:min(260px,calc((100dvh - 140px)*1.15))}
   #enter svg{display:none}.tools #enter span{display:inline}
 }
+@media (pointer:coarse) and (max-height:520px),(max-width:720px) and (max-height:520px){
+  #tour #mapPanel{right:50%;transform:translateX(50%);max-width:calc(100vw - 238px)}
+}
+@media (max-width:539px) and (min-height:521px) and (max-height:660px){
+  #tour #mapPanel{width:min(85vw,calc((100dvh - 320px)*1.15))}
+}

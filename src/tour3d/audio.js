@@ -91,6 +91,18 @@
       return true;
     }
 
+    document.addEventListener('visibilitychange', () => {
+      if (!ctx || !enabled) return;
+      if (document.hidden) {
+        clearTimeout(noteTimer);
+        noteTimer = null;
+        ctx.suspend();
+      } else {
+        ctx.resume();
+        if (!noteTimer) noteTimer = setTimeout(pluckGuqin, 700);
+      }
+    });
+
     function toggle() {
       if (!ctx && !initAudio()) return false;
       if (ctx.state === 'suspended') ctx.resume();

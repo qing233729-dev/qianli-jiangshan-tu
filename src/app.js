@@ -79,7 +79,7 @@
 
     function getMinZoom() {
       // Allow zooming out far enough to see the entire 4400px panoramic scroll at once!
-      return Math.min(0.42, (viewW * 0.95) / (SCROLL_W * getBaseScale()));
+      return Math.min(1, (viewW * 0.95) / (SCROLL_W * getBaseScale()));
     }
 
     function clampCameraTargets() {
@@ -103,6 +103,7 @@
     }
 
     function resize() {
+      const overview = cam.tzoom === getMinZoom();
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       viewW = window.innerWidth;
       viewH = window.innerHeight;
@@ -111,6 +112,7 @@
       minimap.width = Math.max(320, Math.floor(miniWrap.clientWidth * dpr));
       minimap.height = Math.max(24, Math.floor(miniWrap.clientHeight * dpr));
       drawMinimapBase();
+      if (overview) cam.tzoom = getMinZoom();
       clampCameraTargets();
     }
 
@@ -157,7 +159,7 @@
     }
 
     function setStage(stageNum) {
-      currentStage = clamp(stageNum, 1, 5);
+      currentStage = clamp(parseInt(stageNum, 10) || 5, 1, 5);
       document.querySelectorAll('.stage-chip').forEach((b) => {
         b.classList.toggle('active', parseInt(b.dataset.stage, 10) === currentStage);
       });
@@ -234,12 +236,17 @@
       btnLight.textContent = LIGHTING_PRESETS[lightIdx].label;
     }
 
+    function detailZoom() {
+      return Math.min(3.6, Math.max(1.05, 1.4 * viewW / (SCROLL_W * getBaseScale())));
+    }
     btnAuto.addEventListener('click', () => {
       autoUnroll = !autoUnroll;
-      if (autoUnroll && cam.tx < 420) {
-        cam.tx = SCROLL_W - 420;
+      const half = viewW / (2 * getBaseScale() * cam.tzoom);
+      if (autoUnroll && (half*2 >= SCROLL_W || cam.tx <= half-29)) {
+        cam.tzoom = detailZoom();
+        cam.tx = SCROLL_W;
         cam.ty = SCROLL_H * 0.54;
-        cam.tzoom = 1.05;
+        clampCameraTargets();
       }
       updateActionButtons();
     });
@@ -305,46 +312,55 @@
       a.click();
     });
 
-    // Pointer drag & wheel zoom interactions
+    // Drag or pinch around the point under the fingers. Keep the surviving
+    // pointer as the next drag origin when a two-finger gesture ends.
+    const touches = new Map();
     let dragging = false;
-    let lastPX = 0;
-    let lastPY = 0;
-
-    canvas.addEventListener('pointerdown', (e) => {
-      dragging = true;
+    function gesture() {
+      const [a,b] = touches.values();
+      if (!b) return { x:a.x, y:a.y, span:0 };
+      return { x:(a.x+b.x)/2, y:(a.y+b.y)/2, span:Math.hypot(a.x-b.x,a.y-b.y) };
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || touches.size >= 2) return;
       autoUnroll = false;
       updateActionButtons();
-      lastPX = e.clientX;
-      lastPY = e.clientY;
+      touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      dragging = true;
       canvas.classList.add('dragging');
       canvas.setPointerCapture(e.pointerId);
     });
-
-    canvas.addEventListener('pointermove', (e) => {
+    canvas.addEventListener('pointermove', e => {
       pointerX = e.clientX;
       pointerY = e.clientY;
       pointerInCanvas = true;
-      if (!dragging) return;
-      const dx = e.clientX - lastPX;
-      const dy = e.clientY - lastPY;
-      lastPX = e.clientX;
-      lastPY = e.clientY;
-      const scale = getBaseScale() * cam.zoom;
-      cam.tx -= dx / scale;
-      cam.ty -= dy / scale;
+      if (!touches.has(e.pointerId)) return;
+      const old = gesture();
+      touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      const next = gesture();
+      const before = getBaseScale() * cam.tzoom;
+      if (old.span >= 2 && next.span >= 2) {
+        cam.tzoom = clamp(cam.tzoom * next.span / old.span, getMinZoom(), 3.6);
+      }
+      const after = getBaseScale() * cam.tzoom;
+      cam.tx += (old.x-viewW/2)/before - (next.x-viewW/2)/after;
+      cam.ty += (old.y-viewH/2)/before - (next.y-viewH/2)/after;
       clampCameraTargets();
     });
-
-    canvas.addEventListener('pointerleave', () => {
-      pointerInCanvas = false;
-    });
-
-    const endDrag = () => {
-      dragging = false;
-      canvas.classList.remove('dragging');
-    };
-    canvas.addEventListener('pointerup', endDrag);
-    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('pointerleave', () => { pointerInCanvas = false; });
+    function endDrag(e) {
+      if (e.type === 'blur') {
+        touches.clear();
+        miniDragging = false;
+        pointerInCanvas = false;
+      } else touches.delete(e.pointerId);
+      dragging = touches.size > 0;
+      canvas.classList.toggle('dragging', dragging);
+    }
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+      canvas.addEventListener(event, endDrag);
+    }
+    window.addEventListener('blur', endDrag);
 
     canvas.addEventListener(
       'wheel',
@@ -380,6 +396,7 @@
     function jumpFromMinimap(clientX) {
       const rect = miniWrap.getBoundingClientRect();
       const u = clamp((clientX - rect.left) / rect.width, 0, 1);
+      if (viewW >= SCROLL_W * cam.tzoom * getBaseScale()) cam.tzoom = detailZoom();
       cam.tx = u * SCROLL_W;
       clampCameraTargets();
     }
@@ -395,9 +412,20 @@
     });
     miniWrap.addEventListener('pointerup', () => (miniDragging = false));
     miniWrap.addEventListener('pointercancel', () => (miniDragging = false));
+    miniWrap.addEventListener('lostpointercapture', () => (miniDragging = false));
 
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
+      if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing) return;
+      if (e.repeat && !e.key.startsWith('Arrow')) {
+        if (e.key === ' ') e.preventDefault();
+        return;
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        autoUnroll = false;
+        updateActionButtons();
+      }
       if (e.key === 'h' || e.key === 'H') {
         document.body.classList.toggle('ui-hidden');
       } else if (e.key === ' ') {
@@ -412,7 +440,7 @@
       } else if (e.key === 'm' || e.key === 'M') {
         loupeEnabled = !loupeEnabled;
         updateActionButtons();
-      } else if (e.key >= '1' && e.key <= '5') {
+      } else if (/^[1-5]$/.test(e.key)) {
         stopStageDemo();
         setStage(parseInt(e.key, 10));
         captionEl.textContent = STAGES[currentStage - 1].note;
@@ -428,6 +456,7 @@
 
     // Expose hook for automated visual inspection & high-res export verification
     global.__QLJS_VIEWER__ = {
+      getStats: () => ({ ...cam, autoUnroll, currentStage, dragging, livingEnabled, loupeEnabled }),
       setChapter,
       setStage,
       setCamera(x, y, zoom) {

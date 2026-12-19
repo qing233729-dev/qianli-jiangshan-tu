@@ -393,6 +393,72 @@ body.ui-hidden #show-ui-btn:hover {
   }
 }
 
+/* Shared handscroll and riverside controls. Let labels wrap between buttons. */
+#loader { padding: 12px; text-align: center; }
+.loader-title { font-size: clamp(20px, 4vw, 28px); letter-spacing: .18em; }
+.loader-sub { max-width: 42em; line-height: 1.6; }
+#show-ui-btn, body.ui-hidden .ui-chrome { visibility: hidden; }
+body.ui-hidden #show-ui-btn { visibility: visible; }
+.top-actions { max-width: calc(100vw - 392px); flex-wrap: wrap; justify-content: flex-end; }
+.pill-btn, .chip { white-space: nowrap; touch-action: manipulation; }
+.minimap-wrap { touch-action: none; }
+.caption-card { bottom: calc(var(--dock-top) + 10px); }
+#stick, #altitude { display: none; }
+@media (max-width: 960px), (max-height: 520px) {
+  .top-actions { top: 10px; right: 10px; max-width: calc(100vw - 225px); gap: 5px; }
+  .title-plaque { top: 10px; left: 10px; }
+  .plaque-text p, .group-label, .control-hint, .zoom-indicator { display: none; }
+  .pill-btn { font-size: 11px; letter-spacing: .03em; padding: 5px 8px; }
+  .dock-row, .chip-group { justify-content: center; gap: 4px; }
+  .chip { padding: 4px 7px; font-size: 11px; letter-spacing: .02em; }
+  .bottom-dock { gap: 5px; bottom: 8px; padding: 7px; }
+  .caption-card { border-radius: 10px; width: max-content; max-width: calc(100vw - 32px); }
+}
+@media (max-width: 680px), (max-height: 520px) {
+  .title-plaque { display: none; }
+  .top-actions { left: 7px; right: 7px; top: 7px; gap: 4px; max-width: none; justify-content: center; }
+  .pill-btn { padding: 5px 6px; }
+  .bottom-dock { width: calc(100vw - 14px); }
+  body[data-nav] .bottom-dock { left: 7px; }
+  .minimap-card { display: none; }
+  .chip { font-size: 11px; padding: 4px 5px; }
+  .minimap-wrap { height: 28px; }
+}
+@media (max-height: 620px) {
+  .caption-card { display: none; }
+}
+@media (max-height: 400px) {
+  .pill-btn, .chip { font-size: 10.5px; padding: 4px 5px; }
+  .bottom-dock { gap: 3px; padding: 4px; bottom: 5px; }
+  .dock-row, .chip-group { gap: 3px; }
+  .minimap-wrap { height: 22px; }
+  #loader { gap: 8px; }
+}
+@media (any-pointer: coarse) {
+  body[data-nav] .control-hint, body[data-nav] .caption-card { display: none; }
+  body:is([data-nav=walk],[data-nav=fly]) #stick, body[data-nav=fly] #altitude {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    z-index: 19;
+    bottom: calc(var(--dock-top) + 16px);
+    touch-action: none;
+    -webkit-touch-callout: none;
+  }
+  #stick, #altitude button {
+    border: 1px solid #efd7a485; border-radius: 50%; color: var(--gold-bright);
+    background: #1d211ca8; backdrop-filter: blur(6px);
+  }
+  #stick { left: 20px; width: clamp(74px, 15vmin, 98px); aspect-ratio: 1; }
+  #stick i { width: 38%; aspect-ratio: 1; border-radius: 50%; background: #efdbadc9; pointer-events: none; }
+  #altitude { right: 20px; gap: 6px; }
+  #altitude button { width: 38px; height: 38px; font-family: inherit; font-size: 15px; touch-action: none; }
+  #altitude button:active { background: var(--jade); }
+}
+@media (any-pointer: coarse) and (min-width: 901px) and (min-height: 521px) {
+  #altitude { right: 268px; }
+}
+
   </style>
 </head>
 <body>
@@ -449,6 +515,18 @@ body.ui-hidden #show-ui-btn:hover {
   </div>
 
   <script>
+/* ===== controls.js ===== */
+// Dock height changes with fonts, viewport, and the active controls.
+(() => {
+  const dock = document.querySelector('.bottom-dock');
+  const place = () => document.body.style.setProperty('--dock-top',
+    (dock.offsetHeight + parseFloat(getComputedStyle(dock).bottom)) + 'px');
+  place();
+  if (window.ResizeObserver) new ResizeObserver(place).observe(dock);
+  window.addEventListener('resize', place);
+})();
+
+
 /* ===== prng.js ===== */
 // Deterministic PRNG & multi-octave ridged/value noise for Song landscape generation
 (function (global) {
@@ -4689,7 +4767,7 @@ body.ui-hidden #show-ui-btn:hover {
 
     function getMinZoom() {
       // Allow zooming out far enough to see the entire 4400px panoramic scroll at once!
-      return Math.min(0.42, (viewW * 0.95) / (SCROLL_W * getBaseScale()));
+      return Math.min(1, (viewW * 0.95) / (SCROLL_W * getBaseScale()));
     }
 
     function clampCameraTargets() {
@@ -4713,6 +4791,7 @@ body.ui-hidden #show-ui-btn:hover {
     }
 
     function resize() {
+      const overview = cam.tzoom === getMinZoom();
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       viewW = window.innerWidth;
       viewH = window.innerHeight;
@@ -4721,6 +4800,7 @@ body.ui-hidden #show-ui-btn:hover {
       minimap.width = Math.max(320, Math.floor(miniWrap.clientWidth * dpr));
       minimap.height = Math.max(24, Math.floor(miniWrap.clientHeight * dpr));
       drawMinimapBase();
+      if (overview) cam.tzoom = getMinZoom();
       clampCameraTargets();
     }
 
@@ -4767,7 +4847,7 @@ body.ui-hidden #show-ui-btn:hover {
     }
 
     function setStage(stageNum) {
-      currentStage = clamp(stageNum, 1, 5);
+      currentStage = clamp(parseInt(stageNum, 10) || 5, 1, 5);
       document.querySelectorAll('.stage-chip').forEach((b) => {
         b.classList.toggle('active', parseInt(b.dataset.stage, 10) === currentStage);
       });
@@ -4844,12 +4924,17 @@ body.ui-hidden #show-ui-btn:hover {
       btnLight.textContent = LIGHTING_PRESETS[lightIdx].label;
     }
 
+    function detailZoom() {
+      return Math.min(3.6, Math.max(1.05, 1.4 * viewW / (SCROLL_W * getBaseScale())));
+    }
     btnAuto.addEventListener('click', () => {
       autoUnroll = !autoUnroll;
-      if (autoUnroll && cam.tx < 420) {
-        cam.tx = SCROLL_W - 420;
+      const half = viewW / (2 * getBaseScale() * cam.tzoom);
+      if (autoUnroll && (half*2 >= SCROLL_W || cam.tx <= half-29)) {
+        cam.tzoom = detailZoom();
+        cam.tx = SCROLL_W;
         cam.ty = SCROLL_H * 0.54;
-        cam.tzoom = 1.05;
+        clampCameraTargets();
       }
       updateActionButtons();
     });
@@ -4915,46 +5000,55 @@ body.ui-hidden #show-ui-btn:hover {
       a.click();
     });
 
-    // Pointer drag & wheel zoom interactions
+    // Drag or pinch around the point under the fingers. Keep the surviving
+    // pointer as the next drag origin when a two-finger gesture ends.
+    const touches = new Map();
     let dragging = false;
-    let lastPX = 0;
-    let lastPY = 0;
-
-    canvas.addEventListener('pointerdown', (e) => {
-      dragging = true;
+    function gesture() {
+      const [a,b] = touches.values();
+      if (!b) return { x:a.x, y:a.y, span:0 };
+      return { x:(a.x+b.x)/2, y:(a.y+b.y)/2, span:Math.hypot(a.x-b.x,a.y-b.y) };
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || touches.size >= 2) return;
       autoUnroll = false;
       updateActionButtons();
-      lastPX = e.clientX;
-      lastPY = e.clientY;
+      touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      dragging = true;
       canvas.classList.add('dragging');
       canvas.setPointerCapture(e.pointerId);
     });
-
-    canvas.addEventListener('pointermove', (e) => {
+    canvas.addEventListener('pointermove', e => {
       pointerX = e.clientX;
       pointerY = e.clientY;
       pointerInCanvas = true;
-      if (!dragging) return;
-      const dx = e.clientX - lastPX;
-      const dy = e.clientY - lastPY;
-      lastPX = e.clientX;
-      lastPY = e.clientY;
-      const scale = getBaseScale() * cam.zoom;
-      cam.tx -= dx / scale;
-      cam.ty -= dy / scale;
+      if (!touches.has(e.pointerId)) return;
+      const old = gesture();
+      touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      const next = gesture();
+      const before = getBaseScale() * cam.tzoom;
+      if (old.span >= 2 && next.span >= 2) {
+        cam.tzoom = clamp(cam.tzoom * next.span / old.span, getMinZoom(), 3.6);
+      }
+      const after = getBaseScale() * cam.tzoom;
+      cam.tx += (old.x-viewW/2)/before - (next.x-viewW/2)/after;
+      cam.ty += (old.y-viewH/2)/before - (next.y-viewH/2)/after;
       clampCameraTargets();
     });
-
-    canvas.addEventListener('pointerleave', () => {
-      pointerInCanvas = false;
-    });
-
-    const endDrag = () => {
-      dragging = false;
-      canvas.classList.remove('dragging');
-    };
-    canvas.addEventListener('pointerup', endDrag);
-    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('pointerleave', () => { pointerInCanvas = false; });
+    function endDrag(e) {
+      if (e.type === 'blur') {
+        touches.clear();
+        miniDragging = false;
+        pointerInCanvas = false;
+      } else touches.delete(e.pointerId);
+      dragging = touches.size > 0;
+      canvas.classList.toggle('dragging', dragging);
+    }
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+      canvas.addEventListener(event, endDrag);
+    }
+    window.addEventListener('blur', endDrag);
 
     canvas.addEventListener(
       'wheel',
@@ -4990,6 +5084,7 @@ body.ui-hidden #show-ui-btn:hover {
     function jumpFromMinimap(clientX) {
       const rect = miniWrap.getBoundingClientRect();
       const u = clamp((clientX - rect.left) / rect.width, 0, 1);
+      if (viewW >= SCROLL_W * cam.tzoom * getBaseScale()) cam.tzoom = detailZoom();
       cam.tx = u * SCROLL_W;
       clampCameraTargets();
     }
@@ -5005,9 +5100,20 @@ body.ui-hidden #show-ui-btn:hover {
     });
     miniWrap.addEventListener('pointerup', () => (miniDragging = false));
     miniWrap.addEventListener('pointercancel', () => (miniDragging = false));
+    miniWrap.addEventListener('lostpointercapture', () => (miniDragging = false));
 
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
+      if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing) return;
+      if (e.repeat && !e.key.startsWith('Arrow')) {
+        if (e.key === ' ') e.preventDefault();
+        return;
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        autoUnroll = false;
+        updateActionButtons();
+      }
       if (e.key === 'h' || e.key === 'H') {
         document.body.classList.toggle('ui-hidden');
       } else if (e.key === ' ') {
@@ -5022,7 +5128,7 @@ body.ui-hidden #show-ui-btn:hover {
       } else if (e.key === 'm' || e.key === 'M') {
         loupeEnabled = !loupeEnabled;
         updateActionButtons();
-      } else if (e.key >= '1' && e.key <= '5') {
+      } else if (/^[1-5]$/.test(e.key)) {
         stopStageDemo();
         setStage(parseInt(e.key, 10));
         captionEl.textContent = STAGES[currentStage - 1].note;
@@ -5038,6 +5144,7 @@ body.ui-hidden #show-ui-btn:hover {
 
     // Expose hook for automated visual inspection & high-res export verification
     global.__QLJS_VIEWER__ = {
+      getStats: () => ({ ...cam, autoUnroll, currentStage, dragging, livingEnabled, loupeEnabled }),
       setChapter,
       setStage,
       setCamera(x, y, zoom) {

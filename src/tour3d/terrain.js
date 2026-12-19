@@ -25,8 +25,8 @@
   }
 
   function isOnBridge(x, z) {
-    if (x < BRIDGE.xLeft - 1.2 || x > BRIDGE.xRight + 1.2) return false;
-    const halfW = Math.abs(x) < BRIDGE.pavHalfW + 0.6 ? BRIDGE.pavHalfW + 0.7 : BRIDGE.width * 0.56;
+    if (x < BRIDGE.xLeft || x > BRIDGE.xRight) return false;
+    const halfW = Math.abs(x) < BRIDGE.pavHalfW - .45 ? BRIDGE.pavHalfW - .71 : BRIDGE.width * .5 - .63;
     return Math.abs(z - BRIDGE.z) <= halfW;
   }
 
@@ -238,7 +238,7 @@
   ];
 
   // Build high-detail smooth terrain base (valleys, ochre sandy shores, village terraces & winding paths)
-  function buildTerrainMesh(gl) {
+  function buildTerrainMesh(gl, record) {
     const xMin = -235, xMax = 235, zMin = -185, zMax = 130;
     const nx = 240, nz = 150;
     const verts = (nx + 1) * (nz + 1);
@@ -288,11 +288,12 @@
       }
     }
 
+    if (record) record(pos, idx);
     return uploadPeakLikeMesh(gl, pos, norm, uv, meta, idx);
   }
 
   // Build ALL 42+ sculpted fluted Song peaks + 12 azurite river boulders + 360° distant silk horizon peaks!
-  function buildSculptedPeaksMesh(gl) {
+  function buildSculptedPeaksMesh(gl, record) {
     const pos = [];
     const norm = [];
     const uv = [];
@@ -318,7 +319,7 @@
         const row = [];
         const fRow = [];
         // Authentic Northern Song concave talus skirt flaring into foothills + weathered rounded granite dome crest (矾头)!
-        const domeTop = Math.pow(Math.cos(v * Math.PI * 0.492), 0.56);
+        const domeTop = r === rings ? 0 : Math.pow(Math.cos(v * Math.PI * 0.492), 0.56);
         const skirtFlare = 0.56 + 0.74 * Math.pow(1.0 - v, 2.25);
         const profileR = domeTop * skirtFlare;
         for (let s = 0; s <= segs; s++) {
@@ -345,7 +346,8 @@
           const pz = cz + sa * rz * profileR * radMod + leanZ * Math.pow(v, 1.3);
           const ledgeStep = Math.sin(v * 14.0 + phase1 + ca * 2.2) * height * 0.015 * Math.sin(v * Math.PI);
           const shoulderLift = shoulderAlign * shoulderEnv * height * 0.09;
-          const py = baseY - 2.8 + (height + 2.8) * Math.pow(v, 0.84) + ledgeStep + shoulderLift;
+          const py = r === rings ? baseY + height :
+            baseY - 2.8 + (height + 2.8) * Math.pow(v, 0.84) + ledgeStep + shoulderLift;
 
           row.push([px, py, pz]);
           fRow.push(clamp(fluteVal, -1, 1));
@@ -420,6 +422,7 @@
       addSculptedPeak(cx, cz, -2, h, rx, rz, 3, hRng.range(-4, 4), hRng.range(-4, 4), 800 + i, 18, 10);
     }
 
+    if (record) record(pos, idx);
     return uploadPeakLikeMesh(
       gl,
       new Float32Array(pos),

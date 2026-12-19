@@ -244,7 +244,10 @@
   };
   $('flatStop').onclick=stopFlat;
   function exit(){
-    if(location.hash==='#tour')history.replaceState(null,'',location.href.split('#')[0]);
+    if(location.hash==='#tour'){
+      if(history.state?.fromPainting) history.back();
+      else history.replaceState(null,'',location.href.split('#')[0]);
+    }
     tour.close();touring=false;resize();start();$('enter').focus({preventScroll:true});
   }
   const tour=createTour($,exit,()=>{
@@ -264,7 +267,8 @@
   }
   $('enter').onclick=()=>{
     nextSpot=Math.max(0,selected);
-    location.hash='tour';
+    history.pushState({fromPainting:true},'','#tour');
+    navigate();
   };
   addEventListener('hashchange',navigate);
   navigate();

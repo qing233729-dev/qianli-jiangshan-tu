@@ -63,10 +63,15 @@
   </div>
 
   <div class="minimap-card ui-chrome" title="点击地图任意位置瞬移飞往该处">
-    <canvas id="minimap" width="220" height="128"></canvas>
+    <canvas id="minimap" width="220" height="165"></canvas>
     <div class="minimap-label"><span>西 · 远岫</span><span>点击定位</span><span>东 · 渔村</span></div>
   </div>
 
+  <div id="stick" class="ui-chrome" aria-label="拖动摇杆移动"><i></i></div>
+  <div id="altitude" class="ui-chrome">
+    <button data-lift="1" aria-label="上升">升</button>
+    <button data-lift="-1" aria-label="下降">降</button>
+  </div>
   <!-- INJECT_JS -->
 </body>
 </html>

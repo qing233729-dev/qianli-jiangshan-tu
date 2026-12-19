@@ -194,6 +194,12 @@ body.quiet #flatTrip{bottom:12px}
   .tour-actions,.tour-title{height:35px}
   #tour #mapPanel{top:47px;width:min(260px,calc((100dvh - 140px)*1.15))}
   #enter svg{display:none}.tools #enter span{display:inline}
+}
+@media (pointer:coarse) and (max-height:520px),(max-width:720px) and (max-height:520px){
+  #tour #mapPanel{right:50%;transform:translateX(50%);max-width:calc(100vw - 238px)}
+}
+@media (max-width:539px) and (min-height:521px) and (max-height:660px){
+  #tour #mapPanel{width:min(85vw,calc((100dvh - 320px)*1.15))}
 }</style>
 </head>
 <body>
@@ -3056,7 +3062,7 @@ function tick(now){
   previous=now;
   const dt=min(.1,delta);
   if(!help.open){
-    update(dt);time+=dt;
+    update(mode==='guide'?min(.35,delta):dt);time+=dt;
     const bob=mode==='walk'&&!reduce.matches ? .027*sin(sway)*min(1,hypot(velocity.x,velocity.z)/2) : 0;
     render({...cam,y:cam.y+bob},time,quality);
     if(!$('mapPanel').hidden)drawMap(cam);
@@ -3433,7 +3439,10 @@ return {open,close};
   };
   $('flatStop').onclick=stopFlat;
   function exit(){
-    if(location.hash==='#tour')history.replaceState(null,'',location.href.split('#')[0]);
+    if(location.hash==='#tour'){
+      if(history.state?.fromPainting) history.back();
+      else history.replaceState(null,'',location.href.split('#')[0]);
+    }
     tour.close();touring=false;resize();start();$('enter').focus({preventScroll:true});
   }
   const tour=createTour($,exit,()=>{
@@ -3453,7 +3462,8 @@ return {open,close};
   }
   $('enter').onclick=()=>{
     nextSpot=Math.max(0,selected);
-    location.hash='tour';
+    history.pushState({fromPainting:true},'','#tour');
+    navigate();
   };
   addEventListener('hashchange',navigate);
   navigate();

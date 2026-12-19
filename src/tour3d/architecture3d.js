@@ -617,7 +617,7 @@
     return b.upload(gl);
   }
 
-  function buildAllArchitecture(gl, foliageBuilder) {
+  function buildAllArchitecture(gl, foliageBuilder, record) {
     const b = createMeshBuilder();
     buildLongBridge(b, foliageBuilder);
     buildVillages(b, foliageBuilder);
@@ -630,7 +630,7 @@
     addArchedFootbridge(b, [54.5, 2.0, 4.8], [64.2, 2.0, 5.2], 2.2, 2.1);
 
     return {
-      staticMesh: b.upload(gl),
+      staticMesh: b.upload(gl, record),
       waterwheelMesh: buildWaterwheelMesh(gl),
       waterwheelPos: [-46.8, 2.05, 17.6],
       boatMeshes: {

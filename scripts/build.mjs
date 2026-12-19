@@ -15,10 +15,11 @@ const outDir = path.join(rootDir, 'outputs');
 fs.mkdirSync(outDir, { recursive: true });
 
 function bundleApp({ dir, templateFile, cssFile, jsOrder, standaloneOut, siteOut, siteLinksHtml }) {
-  const template = fs.readFileSync(path.join(dir, templateFile), 'utf8');
-  const css = fs.readFileSync(path.join(dir, cssFile), 'utf8');
-  const jsBundle = jsOrder
-    .map((file) => `/* ===== ${file} ===== */\n${fs.readFileSync(path.join(dir, file), 'utf8')}`)
+  const read = file => fs.readFileSync(path.join(dir, file), 'utf8').replaceAll('\r\n', '\n');
+  const template = read(templateFile);
+  const css = read(cssFile) + '\n' + read(path.relative(dir, path.join(srcDir,'controls.css')));
+  const jsBundle = [path.relative(dir, path.join(srcDir,'controls.js')).replaceAll('\\','/'), ...jsOrder]
+    .map((file) => `/* ===== ${file} ===== */\n${read(file)}`)
     .join('\n\n');
 
   const base = template
@@ -66,6 +67,7 @@ bundleApp({
     'textures.js',
     'gl.js',
     'terrain.js',
+    'navigation.js',
     'shaders.js',
     'architecture3d.js',
     'nature3d.js',

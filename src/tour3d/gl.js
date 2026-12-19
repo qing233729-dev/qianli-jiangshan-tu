@@ -54,6 +54,9 @@
     gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
     gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      throw new Error('Reflection framebuffer unavailable');
+    }
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return { fbo, tex, depth, width, height };
@@ -230,7 +233,8 @@
       }
     }
 
-    function upload(gl) {
+    function upload(gl, record) {
+      if (record) record(pos, idx);
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
       const bindAttr = (loc, data, size) => {

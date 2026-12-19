@@ -40,7 +40,7 @@ def main() -> int:
         page.on("pageerror", lambda err: errors.append(f"pageerror: {err}"))
         page.on("console", lambda msg: errors.append(f"console.{msg.type}: {msg.text}") if msg.type == "error" else None)
 
-        page.goto(HTML_FILE.as_uri(), wait_until="load")
+        page.goto(HTML_FILE.as_uri()+'?quality=full', wait_until="load")
         page.wait_for_function("() => window.__QLJS3D__ && window.__QLJS3D__.ready === true", timeout=30000)
         wait_frames(page, 10)
 

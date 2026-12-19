@@ -141,7 +141,7 @@ function tick(now){
   previous=now;
   const dt=min(.1,delta);
   if(!help.open){
-    update(dt);time+=dt;
+    update(mode==='guide'?min(.35,delta):dt);time+=dt;
     const bob=mode==='walk'&&!reduce.matches ? .027*sin(sway)*min(1,hypot(velocity.x,velocity.z)/2) : 0;
     render({...cam,y:cam.y+bob},time,quality);
     if(!$('mapPanel').hidden)drawMap(cam);
