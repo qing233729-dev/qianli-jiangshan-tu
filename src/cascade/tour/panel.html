@@ -1,0 +1,58 @@
+<section id="tour" hidden aria-label="双瀑溪桥实时游览">
+  <canvas id="world" tabindex="0" aria-label="实时山水。拖动转向，用方向键看四周，W A S D 移动，F 切换徒步和飞览。"></canvas>
+  <div id="tourLoading" role="status"><b>双瀑溪桥</b><span>叠山理水，铺设溪桥</span></div>
+  <div class="tour-ui">
+    <div class="tour-top">
+      <div class="tour-title">
+        <button id="leave" title="回到画卷 (Esc)"><svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg>回卷</button>
+        <span class="tour-line"></span><strong>双瀑溪桥</strong>
+      </div>
+      <div class="tour-actions">
+        <button id="chart" title="游览地图 (M)" aria-label="游览地图" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg></button>
+        <button id="sound" title="开启水声" aria-label="水声" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="muted" d="m16 10 5 5m-5 0 5-5"/><path class="playing" d="M16 9q3 3 0 6m2-9q6 6 0 12"/></svg></button>
+        <button id="guideHelp" aria-label="游览操作" aria-haspopup="dialog" title="游览操作"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.9c-.8.3-1 .9-1 2.1m0 3v.1"/></svg></button>
+        <button id="clearView" title="净览 (H)" aria-label="隐藏游览界面"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button>
+      </div>
+    </div>
+    <div id="mapPanel" hidden>
+      <canvas id="tourMap" width="600" height="520" aria-label="俯瞰山川地图，红色箭头表示所在位置。点击景点可前往。"></canvas>
+    </div>
+    <div class="touch-tools">
+      <div id="joystick" aria-label="移动摇杆"><span></span></div>
+      <div id="elevate">
+        <button id="rise" aria-label="上升"><svg viewBox="0 0 24 24"><path d="m5 16 7-8 7 8"/></svg></button>
+        <button id="drop" aria-label="下降"><svg viewBox="0 0 24 24"><path d="m5 8 7 8 7-8"/></svg></button>
+      </div>
+    </div>
+    <div class="tour-bottom">
+      <div id="tourNotice" role="status"></div>
+      <div class="tour-dock">
+        <div class="modes" role="group" aria-label="游览方式">
+          <button id="playTour" title="自动导览或暂停 (空格)"><svg viewBox="0 0 24 24"><path class="start" d="M6 4v16l13-8z"/><path class="pause" d="M8 5v14M16 5v14"/></svg><span>导览</span></button>
+          <button id="walk" title="切换至岸路或桥面步行 (F)"><svg viewBox="0 0 24 24"><circle cx="13" cy="4" r="1.65"/><path d="m5 13 2-4 5-2 4 5h4m-8-5-2 7 5 2 2 5M9 16l-4 5"/></svg>徒步</button>
+          <button id="fly" title="自由飞览 (F)"><svg viewBox="0 0 24 24"><path d="m2 10 9-1 10-5-5 10-2 7-3-7zM21 4 11 14"/></svg>飞览</button>
+        </div>
+        <span class="tour-line"></span>
+        <div id="tourSpots" role="group" aria-label="前往景点">
+          <button>全景</button><button>主峰</button><button>双瀑</button><button>溪桥</button><button>水磨</button><button>岸林</button>
+        </div>
+      </div>
+      <div id="timeline">
+        <span id="guideTime">0:00</span>
+        <input id="scrub" type="range" min="0" max="124" step="0.1" value="0" aria-label="导览进度">
+        <span>2:04</span>
+      </div>
+    </div>
+  </div>
+  <button id="restoreTour" title="恢复界面 (H)" aria-label="恢复游览界面"><svg viewBox="0 0 24 24"><path d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"/></svg></button>
+  <dialog id="tourHelp" aria-labelledby="tourLabel">
+    <form method="dialog"><button aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></form>
+    <small>千里江山图　·　双瀑溪桥</small>
+    <h2 id="tourLabel">画中游</h2>
+    <p>导览从江面飞向溪桥，溯流看双瀑，升到主峰后折向水磨。拉动进度条可以选段，按空格暂停或继续。拖动转向或移动即可接手。</p>
+    <p>徒步可走过木桥，沿土路往西到水磨。飞览可越过山谷。选徒步时会落在脚下或附近的路上。点「溪桥」可直接到桥头。</p>
+    <p class="guide">拖动看四周，滚轮或双指调远近。触屏用左侧摇杆移动，右侧按钮升降。键盘用 WASD 移动，方向键转向，E 升 Q 降，Shift 加速。F 切换徒步与飞览，M 看地图，H 净览，Esc 回卷。</p>
+    <hr>
+    <p class="guide">这段可游山水依照临摹画面重构，山后、屋侧和道路转折为补绘。水声由程序合成，默认关闭。</p>
+  </dialog>
+</section>

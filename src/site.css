@@ -1,0 +1,40 @@
+/* The web edition links the two standalone paintings. */
+.plaque-text a {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: .08em;
+  color: var(--gold);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.plaque-text a:hover { color: var(--gold-bright); }
+.plaque-text a[href$="#tour"] {
+  color: #f8d9a0;
+  padding: 3px 5px;
+  background: #883d2d;
+  text-decoration: none;
+}
+@media (max-width: 1070px) {
+  .top-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    left: 362px;
+    gap: 5px;
+  }
+}
+@media (max-width: 760px) {
+  .top-actions {
+    top: 65px;
+    left: 12px;
+    justify-content: flex-start;
+  }
+  .plaque-text a { display: inline-block; padding: 5px 1px; }
+}
+@media (max-width: 760px) and (max-height: 490px) {
+  .top-actions { left: 298px; top: 12px; justify-content: flex-end; }
+  .top-actions .pill-btn { padding: 4px 5px; }
+  .bottom-dock { padding: 7px 10px; gap: 5px; bottom: 7px; }
+  .dock-row { gap: 4px; }
+  .chip { padding: 2px 5px; font-size: 11px; }
+  .minimap-wrap { height: 24px; }
+}

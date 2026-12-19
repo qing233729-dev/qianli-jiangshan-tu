@@ -1,27 +1,25 @@
-# 千里江山图 · 3D 实时入画游览 & 数字长卷 (v3.0)
+# 千里江山图 · 青绿山水数字展馆
 
-> **在线实时 3D 游览（GitHub Pages）**：https://qing233729-dev.github.io/qianli-jiangshan-tu/
-> **2D 古卷赏析与细观镜**：https://qing233729-dev.github.io/qianli-jiangshan-tu/scroll.html
+本仓库收录两组零外部素材、零运行时依赖的纯代码北宋《千里江山图》互动作品，均支持**离线单文件打开**与 **GitHub Pages 在线直连游览**：
 
-以纯代码（**零外部模型、零贴图、零框架/CDN 依赖**）打造北宋王希孟《千里江山图》**实时 3D 入画游览体验**（WebGL2 自定义 GLSL 青绿山水着色器，打包仅 **~147 KB**），并保留 v2.0 **2D 古绢长卷赏析**（Canvas 2D，**~173 KB**），支持一键互切！
+| 作品 | 在线体验 | 离线单文件 |
+| :--- | :--- | :--- |
+| **长桥水亭 · 3D 实时入画游览 (v3.0)** | [进入 3D 漫游](https://qing233729-dev.github.io/qianli-jiangshan-tu/) | [`outputs/千里江山图-3D漫游.html`](outputs/%E5%8D%83%E9%87%8C%E6%B1%9F%E5%B1%B1%E5%9B%BE-3D%E6%BC%AB%E6%B8%B8.html) |
+| **长桥水亭 · 2D 青绿数字长卷 (v2.0)** | [展卷赏析](https://qing233729-dev.github.io/qianli-jiangshan-tu/scroll.html) | [`outputs/千里江山图.html`](outputs/%E5%8D%83%E9%87%8C%E6%B1%9F%E5%B1%B1%E5%9B%BE.html) |
+| **双瀑溪桥 · 实时游览与局部临摹** | [走进画里](https://qing233729-dev.github.io/qianli-jiangshan-tu/cascade.html#tour) · [回看临摹](https://qing233729-dev.github.io/qianli-jiangshan-tu/cascade.html) | [`cascade.html`](cascade.html) |
+
+---
+
+## 一、长桥水亭 · 3D 实时入画游览 (v3.0)
+
+[在线游览](https://qing233729-dev.github.io/qianli-jiangshan-tu/)　·　[2D 古卷](https://qing233729-dev.github.io/qianli-jiangshan-tu/scroll.html)　·　[游览源码](src/tour3d)　·　[Release v3.0.0](https://github.com/qing233729-dev/qianli-jiangshan-tu/releases/tag/v3.0.0)
 
 ![3D 实时入画游览界面](docs/tour3d-ui.jpg)
 
-## v3.0 实时 3D 游览亮点
-
-- **WebGL2 青绿山水非真实感着色器 (NPR GLSL)**：
-  - 严格还原北宋**下赭石、中石绿、上石青**矿物叠染与经纬古绢天空质感，内置平滑矿物颗粒、沿坡面垂落的**披麻/斧劈皴笔触**、视图法线**墨线外轮廓勾勒**与**攒三聚五墨青苔点**。
-  - 实时**五遍设色解构**：在 3D 空间内一边自由飞行一边切换或点击「设色演示」，亲眼看着素绢墨稿逐步渲染出赭石、石绿、石青、烟岚云气与全部工笔建筑！
-- **4 种实时游览模式**：
-  - **`自由飞游`**：拖动环顾四周，`WASD` 自由穿行，`Q/E` 或空格/`Shift` 升降，滚轮推进，点击右下角**雷达小图**任意位置直接飞往该处。
-  - **`长桥漫步`**：第一人称落脚长桥西首木坊之内，踏着微拱木板直入**桥心十字重檐水亭**，沿途与携伞、挑担、策杖旅人擦肩而过。
-  - **`一叶扁舟`**：沿澄江水道泛舟缓行，360° 仰望九十余米高的主峰飞瀑与临水村舍。
-  - **`自动巡游`**：Catmull-Rom 样条运镜凌虚穿行五境青绿山川，随时拖动或按键接管自由游览。
-- **360° 完整宋韵场景**：
-  - 经典**长桥十字重檐水亭**（桥头木坊、木桩桥墩交叉支撑、斗拱暗层与金匾灯笼）、**主峰三叠动画飞瀑**与山涧清溪、**半山招提与五层古塔**、**临水长廊水榭**、**旋转木水车**、**木栈码头**、**竹架渔罾**、**古松/丹枫/垂柳/芦苇**、**5 艘游弋扁舟远帆**与**长空归雁**。
-- **四时天光 & 古韵音景**：支持 **`青绿正午` / `晨岚微熹` / `暮霭金辉` / `月夜寒江`** 四套实时天光（暮色与月夜自动点亮水亭灯笼、村舍窗纸与五层古塔！）；内置 Web Audio API 实时合成山风流泉与五声音阶古琴泛音环境音（默认静音，一键开启）。
-
-## 3D 实景渲染预览
+以纯 WebGL2 自定义 GLSL 着色器打造（单文件仅 **~147 KB**）：
+- **青绿山水 NPR 着色**：严格还原北宋**下赭石、中石绿、上石青**矿物叠染与经纬古绢天空质感，内置沿坡面垂落的披麻/斧劈皴笔触、墨线外轮廓与墨青苔点，并支持在 3D 空间内实时切换/演示**五遍设色**全过程。
+- **4 种实时游览模式**：`自由飞游`（`WASD` + `Q/E` 升降 + 右下角雷达小图瞬移）、`长桥漫步`（第一人称踏桥直入十字重檐水亭）、`一叶扁舟`（泛舟澄江 360° 观景）、`自动巡游`（Catmull-Rom 样条穿行五境）。
+- **四时天光 & 古韵音景**：支持 **`青绿正午` / `晨岚微熹` / `暮霭金辉` / `月夜寒江`**（暮色与月夜自动点亮水亭灯笼、古塔与村舍窗纸），内置 Web Audio API 实时合成山风流泉与五声音阶古琴泛音。
 
 | 长桥水亭 · 桥头木坊与十字重檐亭 | 长桥漫步 · 第一人称过桥入亭 |
 | :---: | :---: |
@@ -39,54 +37,88 @@
 | :---: | :---: |
 | ![素绢墨稿](docs/tour3d-stage1.jpg) | ![2D 全卷一览](docs/panorama.jpg) |
 
-## 快速打开与开发
+---
 
-### 直接体验（离线零依赖）
-- **3D 实时游览**：双击打开 [`outputs/千里江山图-3D漫游.html`](outputs/%E5%8D%83%E9%87%8C%E6%B1%9F%E5%B1%B1%E5%9B%BE-3D%E6%BC%AB%E6%B8%B8.html)（或根目录 [`index.html`](index.html)）
-- **2D 古卷赏析**：双击打开 [`outputs/千里江山图.html`](outputs/%E5%8D%83%E9%87%8C%E6%B1%9F%E5%B1%B1%E5%9B%BE.html)（或根目录 [`scroll.html`](scroll.html)）
+## 二、双瀑溪桥 · 实时游览与局部临摹
 
-### 本地重新构建与预览
+[走进画里](https://qing233729-dev.github.io/qianli-jiangshan-tu/cascade.html#tour)　·　[回看临摹](https://qing233729-dev.github.io/qianli-jiangshan-tu/cascade.html)　·　[离线单文件](https://raw.githubusercontent.com/qing233729-dev/qianli-jiangshan-tu/main/cascade.html)　·　[游览源码](src/cascade/tour)
+
+[![从江面望向木桥和双瀑](docs/tour-overview.jpg)](https://qing233729-dev.github.io/qianli-jiangshan-tu/cascade.html#tour)
+
+从江上出发，越过溪桥，沿水声向上看双瀑。飞过主峰前的山脊，再沿西岸落到水磨前。**自动导览全程 2 分 04 秒**，循环播放。拖动进度条可以重看某一段。随时拖动视角或移动，就能自己走。
+
+想从桥头出发，直接点「溪桥」。走到桥中，向左能看到瀑布，向右是江上的帆船。往西沿土路绕过山脚，可以走上水磨的栈廊。右上角的地图标有当前位置、朝向和路线，点景名即可前往。
+
+| 过桥 | 水磨 |
+| --- | --- |
+| ![从西侧桥头往东看](docs/tour-walk.jpg) | ![轮叶入水与屋檐](docs/tour-mill.jpg) |
+
+| 操作 | 电脑 | 触屏 |
+| --- | --- | --- |
+| 移动 | WASD，按住 Shift 加速 | 左侧摇杆 |
+| 转向和拉近 | 拖动或方向键转向，滚轮调远近 | 拖动转向，双指缩放 |
+| 切换徒步与飞览 | F 切换，飞览时 E 升、Q 降 | 点底部模式，右侧箭头升降 |
+| 导览与定位 | 空格暂停或继续，数字 0 至 5 选景 | 点导览、进度条或景名 |
+| 地图、净览、返回 | M 看地图，H 隐藏界面，Esc 逐层返回 | 点地图、净览或回卷 |
+
+![双瀑、木桥与桥下跌水](docs/tour-bridge.jpg)
+
+**离线使用**　把 `cascade.html` 单独保存到本机，用浏览器打开后点「入画」或按 T。在画卷里先选一个局部再入画，会到达对应景点。水声默认关闭，可以点右上角的喇叭开启。系统设置了减少动态效果时，进入后视点停在原地，可手动开启导览。三维游览需要 WebGL 2，无法启用时可沿原画作平面导览。
+
+**取景和边界**　三维场景沿用下方局部临摹的构图和设色。画卷未展示的山背、屋侧、岸路以及空间尺度按游览需要补绘。步行限于桥面、栈廊和可通行的岸地，房屋内部未建模。山石、木构、树木、瀑水、船只与飞鸟由 JavaScript 和 WebGL 2 实时绘制，水声由 Web Audio 合成。所有纹理在本地生成，无外部素材或运行时依赖。
+
+### 双瀑溪桥 · 局部临摹
+
+[在线赏画](https://qing233729-dev.github.io/qianli-jiangshan-tu/cascade.html)　·　[下载单文件 HTML](https://raw.githubusercontent.com/qing233729-dev/qianli-jiangshan-tu/main/cascade.html)　·　[绘画源码](src/cascade)
+
+![从主峰到双瀑、溪桥和左岸水磨](docs/cascade.jpg)
+
+双瀑溪桥是本次选段的题名。沿主峰左肩的青色石台往下看，瀑布在两山之间分成两股。木桥上有行人，桥下的水绕过叠石流进江中。往左沿岸找，水磨的轮子半藏在屋檐下，河边还泊着一叶小舟。
+
+| 双瀑与溪桥 | 左岸水磨 |
+| --- | --- |
+| ![桥上行旅与桥下跌水](docs/cascade-bridge.jpg) | ![水磨、屋舍与岸路](docs/cascade-mill.jpg) |
+
+**取景与画法**　原作见[故宫博物院藏品页](https://www.dpm.org.cn/collection/paint/228354.html)。构图对照[维基共享资源的全卷扫描](https://commons.wikimedia.org/wiki/File:Wang_Ximeng._A_Thousand_Li_of_Rivers_and_Mountains._%28Complete,_51,3x1191,5_cm%29._1113._Palace_museum,_Beijing.jpg)。以该 39,974 × 1,600 版本的左上角为原点，从横坐标 14,600 起取 2,560 × 1,600 的范围。色彩略作提亮，人物与小景有取舍。山体横断线、房屋与桥的位置逐处设定，皴线、点叶、绢丝、颜料颗粒和磨痕用固定种子生成。静态临摹全部由 JavaScript 和 Canvas 2D 绘制，不读取扫描图、贴图或网络资源。`docs/` 里的预览图由画布导出，只供本页展示。
+
+**赏画**　将 [cascade.html](cascade.html) 单独保存到本机，用浏览器打开。滚轮或双指缩放，拖动画面或右下角小图移卷。按 1 至 5 分别看主峰、双瀑、溪桥、水磨、岸林。按 0 回到全景，H 可隐藏和恢复工具栏。手机竖屏先展示画心中段，点“全景”可看完整构图。
+
+**存画**　预览出现后可以先浏览。精绘完成后点“存画”导出整幅 PNG，画面没有工具栏。桌面版为 5,120 × 3,200。小屏触控设备及兼容模式采用 2,560 × 1,600，以减少内存占用。
+
+---
+
+## 三、长桥水亭 · 2D 青绿山水数字长卷 (v2.0)
+
+[在线赏画](https://qing233729-dev.github.io/qianli-jiangshan-tu/scroll.html)　·　[离线单文件](outputs/%E5%8D%83%E9%87%8C%E6%B1%9F%E5%B1%B1%E5%9B%BE.html)
+
+以纯代码（HTML5 Canvas 2D，`4400 × 1280`）还原北宋王希孟《千里江山图》长桥水亭与主峰叠翠选段，提供**五遍设色分层解构**、**自动演示**、**`2.4×` 博物细观镜 (`M`)**、**入画微动**与高清 PNG 导出。
+
+| 数字展陈界面 | 第一遍设色 · 素绢墨稿 |
+| :---: | :---: |
+| ![2D 数字展陈界面](docs/preview-ui.jpg) | ![2D 素绢墨稿](docs/stage1-ink.jpg) |
+
+| 长桥微距（2.2×） | 渔村微距（2.2×） |
+| :---: | :---: |
+| ![长桥微距](docs/macro-bridge.jpg) | ![渔村微距](docs/macro-village.jpg) |
+
+---
+
+## 四、本地重建与测试
+
 ```bash
-# 同时打包 3D 实时游览版与 2D 古卷 v2.0 版
+# 一键构建全部作品（index.html / scroll.html / cascade.html / outputs/*.html）
 node scripts/build.mjs
+
+# 仅重建《双瀑溪桥》单文件
+node scripts/build-cascade.mjs
 
 # 启动本地静态预览服务器（默认 http://127.0.0.1:4173）
 node scripts/serve.mjs
-```
 
-### 快捷键（3D 实时游览）
-- **鼠标拖动**：环顾四周（`自由飞游` / `长桥漫步` / `一叶扁舟` 均可 360° 观景）
-- **`W` `A` `S` `D` / 方向键**：移动 / 行走（`Shift` 加速；`Q` / `E` / `空格` 控制升降）
-- **滚轮**：前后推进
-- **`1` ~ `5`**：实时切换「五遍设色」着色器层
-- **`H`**：隐藏/恢复 UI 进入纯享赏景
-
-## 目录结构
-
-```text
-qianli-jiangshan-tu/
-├── index.html                        # 3D 实时游览入口（GitHub Pages 主页）
-├── scroll.html                       # 2D 古卷 v2.0 入口
-├── outputs/
-│   ├── 千里江山图-3D漫游.html         # 3D 离线自包含单文件 (~147 KB)
-│   └── 千里江山图.html                # 2D 离线自包含单文件 (~173 KB)
-├── src/
-│   ├── tour3d/                       # WebGL2 3D 实时游览源码
-│   │   ├── math.js                   # 向量/矩阵/噪声/Catmull-Rom 样条
-│   │   ├── gl.js                     # 轻量 WebGL2 着色器编译与几何批处理
-│   │   ├── terrain.js                # 共享解析地形高程场、岸线纹理与 360° 远山环
-│   │   ├── shaders.js                # 古绢天空、五遍设色 NPR 山体、江水、飞瀑与烟岚 GLSL
-│   │   ├── architecture3d.js         # 长桥十字亭、木坊、五层古塔、水榭、水车、渔罾与扁舟
-│   │   ├── nature3d.js               # 古松、丹枫夹叶、垂柳、飞瀑丝带、云雾与归雁
-│   │   ├── audio.js                  # Web Audio API 实时山风流泉与五声音阶古琴泛音
-│   │   ├── app3d.js                  # 四种游览模式、四时天光、雷达小图与截图导出
-│   │   ├── styles3d.css              # 博物展陈风 UI 样式
-│   │   └── template3d.html           # 3D 单文件模板
-│   └── *.js / styles.css / template.html  # 2D 古卷 v2.0 模块化源码
-├── scripts/
-│   ├── build.mjs                     # 零依赖双版本打包脚本
-│   ├── serve.mjs                     # 本地静态预览服务器
-│   ├── capture_3d_previews.py        # 无头 Chrome WebGL2 多视角自动校验脚本
-│   └── capture_previews.py           # 2D 长卷预览校验脚本
-└── docs/                             # 3D 与 2D 高清预览图
+# 校验脚本（可选，需 Playwright + Chrome/Edge）
+node scripts/check-route.mjs
+python scripts/check-tour.py
+python scripts/check-cascade.py
+python scripts/capture_3d_previews.py
+python scripts/capture_previews.py
 ```
