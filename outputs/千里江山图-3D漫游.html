@@ -1,0 +1,4077 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>千里江山图 · 3D 实时入画游览</title>
+  <style>
+:root {
+  --bg-deep: #151310;
+  --panel-bg: rgba(24, 21, 17, 0.72);
+  --panel-border: rgba(216, 190, 137, 0.3);
+  --gold: #d8be89;
+  --gold-bright: #f2dfb6;
+  --text-main: #f2e8d4;
+  --text-muted: rgba(242, 232, 212, 0.7);
+  --jade: #367861;
+  --azurite: #20546d;
+  --seal: #a83327;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #171410;
+  color: var(--text-main);
+  font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+#stage.dragging {
+  cursor: grabbing;
+}
+
+/* Loading Veil */
+#loader {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: radial-gradient(circle at 50% 48%, #2a2319 0%, #14110d 100%);
+  transition: opacity 0.65s ease, visibility 0.65s ease;
+}
+
+#loader.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loader-seal {
+  width: 58px;
+  height: 58px;
+  border: 2px solid var(--seal);
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  color: var(--seal);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  line-height: 1.1;
+  background: rgba(168, 51, 39, 0.08);
+  box-shadow: 0 0 28px rgba(168, 51, 39, 0.24);
+}
+
+.loader-title {
+  font-size: 28px;
+  letter-spacing: 0.35em;
+  padding-left: 0.35em;
+  color: var(--gold-bright);
+  font-weight: 500;
+}
+
+.loader-sub {
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+}
+
+.loader-bar {
+  width: 250px;
+  height: 2px;
+  background: rgba(216, 190, 137, 0.2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.loader-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--jade), var(--gold), var(--azurite));
+  transition: width 0.22s ease;
+}
+
+/* Chrome Toggle */
+.ui-chrome {
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+body.ui-hidden .ui-chrome {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+/* Title Plaque */
+.title-plaque {
+  position: fixed;
+  top: 18px;
+  left: 20px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 15px 9px 11px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36);
+}
+
+.plaque-seal {
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  background: var(--seal);
+  color: #f3e6cc;
+  font-size: 11px;
+  line-height: 1.15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.plaque-text h1 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: var(--gold-bright);
+  line-height: 1.25;
+}
+
+.plaque-text p {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Top Actions */
+.top-actions {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 62vw;
+}
+
+.pill-btn {
+  appearance: none;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.07em;
+  padding: 6.5px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: all 0.2s ease;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pill-btn:hover {
+  background: rgba(45, 39, 30, 0.92);
+  border-color: rgba(242, 223, 182, 0.58);
+  color: var(--gold-bright);
+}
+
+.pill-btn.active {
+  background: linear-gradient(135deg, rgba(40, 95, 76, 0.85), rgba(26, 74, 96, 0.85));
+  border-color: rgba(216, 190, 137, 0.72);
+  color: #fff6e2;
+}
+
+#show-ui-btn {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  z-index: 25;
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.ui-hidden #show-ui-btn {
+  opacity: 0.76;
+  pointer-events: auto;
+}
+
+body.ui-clean #show-ui-btn {
+  display: none;
+}
+
+/* Caption Card */
+.caption-card {
+  position: fixed;
+  left: 20px;
+  bottom: 138px;
+  z-index: 18;
+  max-width: min(500px, 60vw);
+  padding: 8px 14px;
+  background: rgba(20, 18, 14, 0.72);
+  border: 1px solid rgba(216, 190, 137, 0.25);
+  border-radius: 10px;
+  backdrop-filter: blur(10px);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--gold-bright);
+  line-height: 1.5;
+}
+
+/* Bottom Dock */
+.bottom-dock {
+  position: fixed;
+  left: 20px;
+  bottom: 16px;
+  z-index: 20;
+  width: min(760px, calc(100vw - 268px));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 13px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 13px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42);
+}
+
+.dock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chip-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.group-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  margin-right: 3px;
+}
+
+.chip {
+  appearance: none;
+  border: 1px solid rgba(216, 190, 137, 0.2);
+  background: rgba(255, 245, 224, 0.04);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  padding: 4px 8.5px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.chip:hover {
+  color: var(--gold-bright);
+  border-color: rgba(216, 190, 137, 0.48);
+  background: rgba(216, 190, 137, 0.12);
+}
+
+.chip.active {
+  color: #fff8e8;
+  border-color: rgba(238, 218, 176, 0.72);
+  background: linear-gradient(135deg, rgba(46, 108, 86, 0.8), rgba(27, 78, 102, 0.8));
+}
+
+.chip.stage-chip.active {
+  background: linear-gradient(135deg, rgba(164, 114, 54, 0.82), rgba(45, 104, 84, 0.82));
+}
+
+.control-hint {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+/* Radar Minimap in bottom-right */
+.minimap-card {
+  position: fixed;
+  right: 20px;
+  bottom: 16px;
+  z-index: 20;
+  padding: 6px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#minimap {
+  width: 212px;
+  height: 124px;
+  border-radius: 7px;
+  display: block;
+  cursor: crosshair;
+  border: 1px solid rgba(216, 190, 137, 0.28);
+}
+
+.minimap-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  padding: 0 2px;
+}
+
+@media (max-width: 900px) {
+  .minimap-card { display: none; }
+  .bottom-dock { width: calc(100vw - 24px); left: 12px; bottom: 12px; }
+  .caption-card { left: 12px; bottom: 168px; max-width: calc(100vw - 24px); }
+  .title-plaque { top: 10px; left: 10px; }
+  .plaque-text p { display: none; }
+  .top-actions { top: 10px; right: 10px; max-width: 58vw; gap: 4px; }
+  .pill-btn { padding: 4px 7px; font-size: 10.5px; }
+}
+
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div id="loader">
+    <div class="loader-seal">入画<br />行游</div>
+    <div class="loader-title">千里江山图</div>
+    <div id="loader-sub" class="loader-sub">铺陈古绢 · 初始化 WebGL2 青绿引擎…</div>
+    <div class="loader-bar"><div id="loader-fill" class="loader-fill"></div></div>
+  </div>
+
+  <div class="title-plaque ui-chrome">
+    <div class="plaque-seal">青绿<br />行游</div>
+    <div class="plaque-text">
+      <h1>千里江山图</h1>
+      <p>实时 3D 青绿山水 · 长桥漫步与扁舟飞游</p>
+    </div>
+  </div>
+
+  <div class="top-actions ui-chrome">
+    <button id="btn-demo" class="pill-btn" title="在 3D 场景中实时播放五遍设色全过程">设色演示</button>
+    <button id="btn-mood" class="pill-btn" title="切换四时天光氛围">青绿正午</button>
+    <button id="btn-audio" class="pill-btn" title="开启古琴泛音与山涧微风环境音">古韵音景</button>
+    <button id="btn-shot" class="pill-btn" title="保存当前游览画面 PNG">截图留念</button>
+    <a class="pill-btn" href="scroll.html" title="切换至 2D 长卷与博物细观镜">2D 古卷</a>
+    <button id="btn-hide-ui" class="pill-btn" title="隐藏界面纯享赏景 (H)">纯享赏景</button>
+  </div>
+
+  <button id="show-ui-btn" class="pill-btn" title="恢复工具栏 (H)">显示工具栏</button>
+
+  <div id="caption-card" class="caption-card ui-chrome">
+    全卷俯瞰 — 东望渔村沙汀，中横长桥水亭，北倚叠嶂远岫，主峰飞瀑雄峙云端。
+  </div>
+
+  <div class="bottom-dock ui-chrome">
+    <div class="dock-row">
+      <div class="chip-group">
+        <span class="group-label">游览方式</span>
+        <button class="chip mode-chip active" data-mode="fly">自由飞游</button>
+        <button class="chip mode-chip" data-mode="walk">长桥漫步</button>
+        <button class="chip mode-chip" data-mode="boat">一叶扁舟</button>
+        <button class="chip mode-chip" data-mode="tour">自动巡游</button>
+      </div>
+      <div id="control-hint" class="control-hint">拖动环顾 · WASD 飞行 · Q/E 升降 · 滚轮推进</div>
+    </div>
+    <div class="dock-row">
+      <div class="chip-group" id="vista-group">
+        <span class="group-label">名胜传送</span>
+      </div>
+    </div>
+    <div class="dock-row">
+      <div class="chip-group" id="stage-group">
+        <span class="group-label">五遍设色</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="minimap-card ui-chrome" title="点击地图任意位置瞬移飞往该处">
+    <canvas id="minimap" width="220" height="128"></canvas>
+    <div class="minimap-label"><span>西 · 远岫</span><span>点击定位</span><span>东 · 渔村</span></div>
+  </div>
+
+  <script>
+/* ===== math.js ===== */
+// Lightweight 3D math, deterministic PRNG, value/ridged fBm noise & Catmull-Rom splines
+(function (global) {
+  'use strict';
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function createRNG(seed) {
+    const next = mulberry32(seed);
+    return {
+      next,
+      range(min, max) {
+        return min + (max - min) * next();
+      },
+      int(min, max) {
+        return Math.floor(min + (max - min + 1) * next());
+      },
+      chance(p) {
+        return next() < p;
+      },
+      pick(arr) {
+        return arr[Math.floor(next() * arr.length)];
+      },
+    };
+  }
+
+  function createNoise(seed) {
+    const rng = mulberry32(seed ^ 0x85ebca6b);
+    const p = new Uint8Array(256);
+    const perm = new Uint8Array(512);
+    const vals = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      p[i] = i;
+      vals[i] = rng() * 2 - 1;
+    }
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = p[i];
+      p[i] = p[j];
+      p[j] = tmp;
+    }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+
+    const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function noise2(x, y) {
+      const xi = Math.floor(x) & 255;
+      const yi = Math.floor(y) & 255;
+      const xf = x - Math.floor(x);
+      const yf = y - Math.floor(y);
+      const u = fade(xf);
+      const v = fade(yf);
+      const aa = perm[perm[xi] + yi];
+      const ab = perm[perm[xi] + yi + 1];
+      const ba = perm[perm[xi + 1] + yi];
+      const bb = perm[perm[xi + 1] + yi + 1];
+      return mix(mix(vals[aa], vals[ba], u), mix(vals[ab], vals[bb], u), v);
+    }
+
+    function fbm2(x, y, octaves = 4) {
+      let sum = 0;
+      let amp = 0.5;
+      let freq = 1;
+      let norm = 0;
+      for (let i = 0; i < octaves; i++) {
+        sum += noise2(x * freq, y * freq) * amp;
+        norm += amp;
+        freq *= 2.04;
+        amp *= 0.5;
+      }
+      return sum / norm;
+    }
+
+    function ridged2(x, y, octaves = 4) {
+      let sum = 0;
+      let amp = 0.55;
+      let freq = 1;
+      let norm = 0;
+      let weight = 1;
+      for (let i = 0; i < octaves; i++) {
+        let n = 1 - Math.abs(noise2(x * freq, y * freq));
+        n = n * n * weight;
+        weight = Math.max(0.18, Math.min(1, n * 1.55));
+        sum += n * amp;
+        norm += amp;
+        freq *= 2.08;
+        amp *= 0.5;
+      }
+      return sum / norm;
+    }
+
+    return { noise2, fbm2, ridged2 };
+  }
+
+  const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smoothstep = (e0, e1, x) => {
+    const t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+
+  // Vec3 helpers (plain [x,y,z] arrays)
+  const v3 = {
+    sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+    add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+    scale: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+    cross: (a, b) => [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0],
+    ],
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    len: (a) => Math.hypot(a[0], a[1], a[2]),
+    norm(a) {
+      const l = Math.hypot(a[0], a[1], a[2]) || 1;
+      return [a[0] / l, a[1] / l, a[2] / l];
+    },
+    lerp: (a, b, t) => [
+      a[0] + (b[0] - a[0]) * t,
+      a[1] + (b[1] - a[1]) * t,
+      a[2] + (b[2] - a[2]) * t,
+    ],
+  };
+
+  // Column-major Mat4 helpers (Float32Array)
+  const m4 = {
+    identity() {
+      const o = new Float32Array(16);
+      o[0] = o[5] = o[10] = o[15] = 1;
+      return o;
+    },
+    perspective(fovy, aspect, near, far) {
+      const f = 1 / Math.tan(fovy * 0.5);
+      const nf = 1 / (near - far);
+      const o = new Float32Array(16);
+      o[0] = f / aspect;
+      o[5] = f;
+      o[10] = (far + near) * nf;
+      o[11] = -1;
+      o[14] = 2 * far * near * nf;
+      return o;
+    },
+    lookAt(eye, target, up = [0, 1, 0]) {
+      const z = v3.norm(v3.sub(eye, target));
+      const x = v3.norm(v3.cross(up, z));
+      const y = v3.cross(z, x);
+      const o = new Float32Array(16);
+      o[0] = x[0]; o[4] = x[1]; o[8] = x[2]; o[12] = -v3.dot(x, eye);
+      o[1] = y[0]; o[5] = y[1]; o[9] = y[2]; o[13] = -v3.dot(y, eye);
+      o[2] = z[0]; o[6] = z[1]; o[10] = z[2]; o[14] = -v3.dot(z, eye);
+      o[3] = 0;    o[7] = 0;    o[11] = 0;    o[15] = 1;
+      return o;
+    },
+    multiply(a, b) {
+      const o = new Float32Array(16);
+      for (let i = 0; i < 4; i++) {
+        const bi0 = b[i * 4];
+        const bi1 = b[i * 4 + 1];
+        const bi2 = b[i * 4 + 2];
+        const bi3 = b[i * 4 + 3];
+        o[i * 4] = a[0] * bi0 + a[4] * bi1 + a[8] * bi2 + a[12] * bi3;
+        o[i * 4 + 1] = a[1] * bi0 + a[5] * bi1 + a[9] * bi2 + a[13] * bi3;
+        o[i * 4 + 2] = a[2] * bi0 + a[6] * bi1 + a[10] * bi2 + a[14] * bi3;
+        o[i * 4 + 3] = a[3] * bi0 + a[7] * bi1 + a[11] * bi2 + a[15] * bi3;
+      }
+      return o;
+    },
+    invert(m) {
+      const out = new Float32Array(16);
+      const a00 = m[0], a01 = m[1], a02 = m[2], a03 = m[3];
+      const a10 = m[4], a11 = m[5], a12 = m[6], a13 = m[7];
+      const a20 = m[8], a21 = m[9], a22 = m[10], a23 = m[11];
+      const a30 = m[12], a31 = m[13], a32 = m[14], a33 = m[15];
+
+      const b00 = a00 * a11 - a01 * a10;
+      const b01 = a00 * a12 - a02 * a10;
+      const b02 = a00 * a13 - a03 * a10;
+      const b03 = a01 * a12 - a02 * a11;
+      const b04 = a01 * a13 - a03 * a11;
+      const b05 = a02 * a13 - a03 * a12;
+      const b06 = a20 * a31 - a21 * a30;
+      const b07 = a20 * a32 - a22 * a30;
+      const b08 = a20 * a33 - a23 * a30;
+      const b09 = a21 * a32 - a22 * a31;
+      const b10 = a21 * a33 - a23 * a31;
+      const b11 = a22 * a33 - a23 * a32;
+
+      let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+      if (!det) return m4.identity();
+      det = 1 / det;
+
+      out[0] = (a11 * b11 - a12 * b10 + a13 * b09) * det;
+      out[1] = (a02 * b10 - a01 * b11 - a03 * b09) * det;
+      out[2] = (a31 * b05 - a32 * b04 + a33 * b03) * det;
+      out[3] = (a22 * b04 - a21 * b05 - a23 * b03) * det;
+      out[4] = (a12 * b08 - a10 * b11 - a13 * b07) * det;
+      out[5] = (a00 * b11 - a02 * b08 + a03 * b07) * det;
+      out[6] = (a32 * b02 - a30 * b05 - a33 * b01) * det;
+      out[7] = (a20 * b05 - a22 * b02 + a23 * b01) * det;
+      out[8] = (a10 * b10 - a11 * b08 + a13 * b06) * det;
+      out[9] = (a01 * b08 - a00 * b10 - a03 * b06) * det;
+      out[10] = (a30 * b04 - a31 * b02 + a33 * b00) * det;
+      out[11] = (a21 * b02 - a20 * b04 - a23 * b00) * det;
+      out[12] = (a11 * b07 - a10 * b09 - a12 * b06) * det;
+      out[13] = (a00 * b09 - a01 * b07 + a02 * b06) * det;
+      out[14] = (a31 * b01 - a30 * b03 - a32 * b00) * det;
+      out[15] = (a20 * b03 - a21 * b01 + a22 * b00) * det;
+      return out;
+    },
+  };
+
+  // Closed or open Catmull-Rom 3D spline evaluation
+  function sampleSpline(pts, tNorm, closed = false) {
+    const n = pts.length;
+    if (n === 0) return [0, 0, 0];
+    if (n === 1) return pts[0].slice();
+    const t = closed ? ((tNorm % 1) + 1) % 1 : clamp(tNorm, 0, 0.999999);
+    const f = t * (closed ? n : n - 1);
+    const i1 = Math.floor(f);
+    const u = f - i1;
+    const get = (idx) => {
+      if (closed) return pts[((idx % n) + n) % n];
+      return pts[clamp(idx, 0, n - 1)];
+    };
+    const p0 = get(i1 - 1);
+    const p1 = get(i1);
+    const p2 = get(i1 + 1);
+    const p3 = get(i1 + 2);
+    const u2 = u * u;
+    const u3 = u2 * u;
+    const out = [0, 0, 0];
+    for (let k = 0; k < 3; k++) {
+      out[k] =
+        0.5 *
+        (2 * p1[k] +
+          (-p0[k] + p2[k]) * u +
+          (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * u2 +
+          (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * u3);
+    }
+    return out;
+  }
+
+  // Hex color -> normalized [r,g,b]
+  function hexRGB(hex) {
+    const h = hex.replace('#', '');
+    return [
+      parseInt(h.slice(0, 2), 16) / 255,
+      parseInt(h.slice(2, 4), 16) / 255,
+      parseInt(h.slice(4, 6), 16) / 255,
+    ];
+  }
+
+  global.QLJS3D = global.QLJS3D || {};
+  global.QLJS3D.math = {
+    createRNG,
+    createNoise,
+    clamp,
+    lerp,
+    smoothstep,
+    v3,
+    m4,
+    sampleSpline,
+    hexRGB,
+  };
+})(window);
+
+
+/* ===== gl.js ===== */
+// Lightweight WebGL2 helper & dynamic indexed geometry batcher (zero dependencies)
+(function (global) {
+  'use strict';
+
+  function compileShader(gl, type, source, label) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, source);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(sh) || 'unknown';
+      throw new Error(`Shader compile failed (${label}): ${log}\n${source}`);
+    }
+    return sh;
+  }
+
+  function createProgram(gl, vsSource, fsSource, label) {
+    const vs = compileShader(gl, gl.VERTEX_SHADER, vsSource, `${label}.vs`);
+    const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource, `${label}.fs`);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(prog) || 'unknown';
+      throw new Error(`Program link failed (${label}): ${log}`);
+    }
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+
+    const uniforms = {};
+    const count = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < count; i++) {
+      const info = gl.getActiveUniform(prog, i);
+      uniforms[info.name] = gl.getUniformLocation(prog, info.name);
+    }
+    return { program: prog, uniforms };
+  }
+
+  // Geometry builder supporting position, normal, color (RGB), and auxiliary vec2 (u/v or sway/flags)
+  function createMeshBuilder() {
+    const pos = [];
+    const norm = [];
+    const col = [];
+    const aux = [];
+    const idx = [];
+    let vertCount = 0;
+
+    function addVertex(p, n, c, a = [0, 0]) {
+      pos.push(p[0], p[1], p[2]);
+      norm.push(n[0], n[1], n[2]);
+      col.push(c[0], c[1], c[2]);
+      aux.push(a[0], a[1]);
+      return vertCount++;
+    }
+
+    function addTri(a, b, c) {
+      idx.push(a, b, c);
+    }
+
+    function addQuad(a, b, c, d) {
+      idx.push(a, b, c, a, c, d);
+    }
+
+    // Flat-shaded quad from 4 corner points (CCW facing viewer)
+    function addFlatQuad(p0, p1, p2, p3, color, sway = 0, uvFlag = 0) {
+      const { v3 } = global.QLJS3D.math;
+      const e1 = v3.sub(p1, p0);
+      const e2 = v3.sub(p2, p0);
+      const n = v3.norm(v3.cross(e1, e2));
+      const a = addVertex(p0, n, color, [sway, uvFlag]);
+      const b = addVertex(p1, n, color, [sway, uvFlag]);
+      const c = addVertex(p2, n, color, [sway, uvFlag]);
+      const d = addVertex(p3, n, color, [sway, uvFlag]);
+      addQuad(a, b, c, d);
+    }
+
+    function addFlatTri(p0, p1, p2, color, sway = 0, uvFlag = 0) {
+      const { v3 } = global.QLJS3D.math;
+      const n = v3.norm(v3.cross(v3.sub(p1, p0), v3.sub(p2, p0)));
+      const a = addVertex(p0, n, color, [sway, uvFlag]);
+      const b = addVertex(p1, n, color, [sway, uvFlag]);
+      const c = addVertex(p2, n, color, [sway, uvFlag]);
+      addTri(a, b, c);
+    }
+
+    // Oriented box centered at (cx, cy, cz), rotated around Y by rotY
+    function addBox(cx, cy, cz, sx, sy, sz, color, rotY = 0, sway = 0, uvFlag = 0) {
+      const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+      const cos = Math.cos(rotY), sin = Math.sin(rotY);
+      const xf = (lx, ly, lz) => [
+        cx + lx * cos + lz * sin,
+        cy + ly,
+        cz - lx * sin + lz * cos,
+      ];
+      const p000 = xf(-hx, -hy, -hz);
+      const p100 = xf(hx, -hy, -hz);
+      const p110 = xf(hx, hy, -hz);
+      const p010 = xf(-hx, hy, -hz);
+      const p001 = xf(-hx, -hy, hz);
+      const p101 = xf(hx, -hy, hz);
+      const p111 = xf(hx, hy, hz);
+      const p011 = xf(-hx, hy, hz);
+
+      addFlatQuad(p001, p101, p111, p011, color, sway, uvFlag); // +Z
+      addFlatQuad(p100, p000, p010, p110, color, sway, uvFlag); // -Z
+      addFlatQuad(p101, p100, p110, p111, color, sway, uvFlag); // +X
+      addFlatQuad(p000, p001, p011, p010, color, sway, uvFlag); // -X
+      addFlatQuad(p011, p111, p110, p010, color, sway, uvFlag); // +Y
+      addFlatQuad(p000, p100, p101, p001, color, sway, uvFlag); // -Y
+    }
+
+    // Beam between two 3D points with rectangular thickness
+    function addBeam(p0, p1, r, color, sides = 5, sway0 = 0, sway1 = 0, uvFlag = 0) {
+      const { v3 } = global.QLJS3D.math;
+      const axis = v3.sub(p1, p0);
+      const len = v3.len(axis);
+      if (len < 1e-4) return;
+      const dir = v3.scale(axis, 1 / len);
+      const ref = Math.abs(dir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+      const right = v3.norm(v3.cross(dir, ref));
+      const up = v3.cross(right, dir);
+
+      const base = [];
+      const top = [];
+      for (let i = 0; i < sides; i++) {
+        const a = (i / sides) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const n = v3.add(v3.scale(right, ca), v3.scale(up, sa));
+        const off = v3.scale(n, r);
+        base.push(addVertex(v3.add(p0, off), n, color, [sway0, uvFlag]));
+        top.push(addVertex(v3.add(p1, off), n, color, [sway1, uvFlag]));
+      }
+      for (let i = 0; i < sides; i++) {
+        const j = (i + 1) % sides;
+        addQuad(base[i], base[j], top[j], top[i]);
+      }
+    }
+
+    // Tapered cylinder / tree trunk segment
+    function addTaperedCyl(p0, p1, r0, r1, color, sides = 6, sway0 = 0, sway1 = 0, uvFlag = 0) {
+      const { v3 } = global.QLJS3D.math;
+      const axis = v3.sub(p1, p0);
+      const len = v3.len(axis);
+      if (len < 1e-4) return;
+      const dir = v3.scale(axis, 1 / len);
+      const ref = Math.abs(dir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+      const right = v3.norm(v3.cross(dir, ref));
+      const up = v3.cross(right, dir);
+
+      const base = [];
+      const top = [];
+      for (let i = 0; i < sides; i++) {
+        const a = (i / sides) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const rad = v3.add(v3.scale(right, ca), v3.scale(up, sa));
+        base.push(addVertex(v3.add(p0, v3.scale(rad, r0)), rad, color, [sway0, uvFlag]));
+        top.push(addVertex(v3.add(p1, v3.scale(rad, r1)), rad, color, [sway1, uvFlag]));
+      }
+      for (let i = 0; i < sides; i++) {
+        const j = (i + 1) % sides;
+        addQuad(base[i], base[j], top[j], top[i]);
+      }
+    }
+
+    // Smooth dome / flattened Song canopy pad (ellipsoid cap)
+    function addEllipsoid(cx, cy, cz, rx, ry, rz, color, segs = 10, rings = 5, sway = 0, uvFlag = 0, flattenBot = false) {
+      const grid = [];
+      for (let r = 0; r <= rings; r++) {
+        const phi = (r / rings) * Math.PI;
+        const sp = Math.sin(phi);
+        const cp = Math.cos(phi);
+        const row = [];
+        for (let s = 0; s <= segs; s++) {
+          const theta = (s / segs) * Math.PI * 2;
+          const ct = Math.cos(theta);
+          const st = Math.sin(theta);
+          let ly = cp * ry;
+          if (flattenBot && ly < 0) ly *= 0.32;
+          const p = [cx + sp * ct * rx, cy + ly, cz + sp * st * rz];
+          const nx = (sp * ct) / Math.max(0.1, rx);
+          const ny = cp / Math.max(0.1, ry);
+          const nz = (sp * st) / Math.max(0.1, rz);
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          row.push(addVertex(p, [nx / nl, ny / nl, nz / nl], color, [sway, uvFlag]));
+        }
+        grid.push(row);
+      }
+      for (let r = 0; r < rings; r++) {
+        for (let s = 0; s < segs; s++) {
+          const a = grid[r][s];
+          const b = grid[r + 1][s];
+          const c = grid[r + 1][s + 1];
+          const d = grid[r][s + 1];
+          addQuad(a, b, c, d);
+        }
+      }
+    }
+
+    function upload(gl, useUint32 = true) {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+
+      const bindAttr = (loc, data, size) => {
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+        return buf;
+      };
+
+      const vPos = bindAttr(0, pos, 3);
+      const vNorm = bindAttr(1, norm, 3);
+      const vCol = bindAttr(2, col, 3);
+      const vAux = bindAttr(3, aux, 2);
+
+      const ebo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+      const idxType = useUint32 || vertCount > 65535 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+      gl.bufferData(
+        gl.ELEMENT_ARRAY_BUFFER,
+        idxType === gl.UNSIGNED_INT ? new Uint32Array(idx) : new Uint16Array(idx),
+        gl.STATIC_DRAW
+      );
+
+      gl.bindVertexArray(null);
+      return {
+        vao,
+        count: idx.length,
+        idxType,
+        buffers: [vPos, vNorm, vCol, vAux, ebo],
+      };
+    }
+
+    return {
+      addVertex,
+      addTri,
+      addQuad,
+      addFlatQuad,
+      addFlatTri,
+      addBox,
+      addBeam,
+      addTaperedCyl,
+      addEllipsoid,
+      upload,
+      get vertexCount() { return vertCount; },
+    };
+  }
+
+  function drawMesh(gl, mesh) {
+    gl.bindVertexArray(mesh.vao);
+    gl.drawElements(gl.TRIANGLES, mesh.count, mesh.idxType, 0);
+  }
+
+  global.QLJS3D = global.QLJS3D || {};
+  global.QLJS3D.gl = {
+    createProgram,
+    createMeshBuilder,
+    drawMesh,
+  };
+})(window);
+
+
+/* ===== terrain.js ===== */
+// Shared analytical terrain heightfield, bridge deck height, shore distance map & terrain meshes
+(function (global) {
+  'use strict';
+
+  const { createNoise, clamp, smoothstep } = global.QLJS3D.math;
+  const noise = createNoise(1113);
+
+  // Sculpted Northern Song peaks (rounded majestic domes + broad rocky skirts, never needle spikes!)
+  // [cx, cz, height, rx, rz, flatPow]
+  const MAIN_PEAKS = [
+    // === 1. Supreme Main Peak Massif (主峰雄峙 · 右中) ===
+    [79, -64, 96, 34, 29, 1.85],   // Main Sovereign Peak
+    [50, -50, 62, 23, 21, 1.75],   // West Crag flanking waterfall gorge
+    [107, -68, 72, 27, 25, 1.8],   // East Buttress
+    [66, -34, 34, 20, 17, 1.9],    // Gorge shoulder east
+    [40, -24, 24, 18, 16, 1.95],   // Gorge shoulder west / bridgehead foot
+    [94, -34, 32, 21, 18, 1.9],    // Temple spur
+    [122, -40, 44, 24, 22, 1.85],  // East flank ridge
+
+    // === 2. Left Layered Massif (叠嶂飞阁 · 左中) ===
+    [-77, -58, 79, 31, 27, 1.85],  // Hero Left Peak
+    [-106, -50, 56, 25, 22, 1.8],  // Outer West Peak
+    [-51, -44, 52, 22, 20, 1.85],  // Inner East Flanking Crag
+    [-68, -26, 29, 19, 16, 1.9],   // Hillside Pavilion spur
+    [-124, -26, 28, 22, 18, 1.9],  // West tail spur
+    [-39, -18, 20, 16, 15, 1.95],  // Left bridgehead slope
+
+    // === 3. Opening Fishing Village Hills (渔村沙汀 · 卷首东岸) ===
+    [144, -28, 46, 28, 22, 1.9],
+    [168, -14, 32, 25, 20, 1.95],
+    [128, -4, 15, 18, 14, 2.0],
+
+    // === 4. Distant Bay Azurite Peaks behind the Long Bridge (烟波远岫 · 正北远景) ===
+    [0, -138, 86, 46, 30, 1.9],
+    [-34, -132, 68, 36, 26, 1.9],
+    [34, -134, 72, 38, 26, 1.9],
+    [-82, -138, 62, 38, 28, 1.9],
+    [98, -136, 66, 42, 28, 1.9],
+    [154, -124, 56, 38, 28, 1.9],
+    [-148, -126, 54, 40, 28, 1.9],
+
+    // === 5. West Framing Headland (远岫左岸岬角) ===
+    [-176, 18, 38, 28, 24, 1.85],
+    [-154, 30, 20, 20, 18, 1.9],
+  ];
+
+  // Low elongated sandy spits / peninsulas (坡脚沙汀 · 长汀曲岸)
+  // [cx, cz, height, rx, rz, angle]
+  const SANDBARS = [
+    // Right bridgehead village peninsula
+    [48, 9, 4.3, 21, 13, -0.1],
+    [66, 14, 3.2, 17, 10, 0.12],
+    // Left bridgehead village peninsula
+    [-48, 10, 4.2, 21, 13, 0.08],
+    [-64, 21, 3.0, 14, 10, -0.18],
+    // Opening fishing village sandy shore
+    [136, 12, 3.9, 28, 13, -0.05],
+    [164, 14, 2.8, 21, 10, 0.08],
+    // West headland sandy spit
+    [-142, 42, 3.0, 22, 10, -0.25],
+    // Foreground framing low islands (bottom margin depth windowing)
+    [-76, 60, 3.6, 26, 11, 0.14],
+    [82, 58, 3.8, 28, 12, -0.12],
+  ];
+
+  // Flat village/temple building pads: gently level terrain so architecture sits cleanly!
+  // [cx, cz, targetY, innerR, outerR]
+  const PADS = [
+    [47, 8, 3.2, 9.0, 15.5],      // Right bridgehead village
+    [-47, 10, 3.2, 9.0, 15.5],    // Left bridgehead village
+    [132, 11, 2.9, 12.0, 19.0],   // Opening fishing village West
+    [154, 12, 2.6, 8.5, 14.5],    // Opening fishing village East
+    [94, -36, 27.5, 7.5, 14.0],   // Hillside Temple & 5-Story Pagoda terrace
+    [-68, -28, 25.0, 6.0, 12.0],  // Left Hillside Pavilion terrace
+    [-156, 26, 14.5, 5.5, 11.0],  // Far-west headland pavilion terrace
+  ];
+
+  // Iconic Long Wooden Trestle Bridge deck coordinates
+  const BRIDGE = {
+    xLeft: -36,
+    xRight: 36,
+    z: 10,
+    width: 4.3,
+    deckEndY: 3.25,
+    archH: 1.65,
+    pavHalfW: 5.5,
+  };
+
+  function getBridgeDeckY(x) {
+    const t = clamp((x - BRIDGE.xLeft) / (BRIDGE.xRight - BRIDGE.xLeft), 0, 1);
+    const arch = Math.sin(t * Math.PI) * BRIDGE.archH;
+    const kink = Math.exp(-Math.pow(x / 16, 2)) * 0.45;
+    return BRIDGE.deckEndY + arch + kink;
+  }
+
+  function isOnBridge(x, z) {
+    if (x < BRIDGE.xLeft - 1 || x > BRIDGE.xRight + 1) return false;
+    const halfW = Math.abs(x) < BRIDGE.pavHalfW + 0.5 ? BRIDGE.pavHalfW + 0.6 : BRIDGE.width * 0.55;
+    return Math.abs(z - BRIDGE.z) <= halfW;
+  }
+
+  function getTerrainHeight(x, z) {
+    // 1. Riverbed base below water
+    let h = -3.4;
+
+    // 2. Smooth-max combination of sculpted Song mountain lobes
+    let maxPeak = 0;
+    let sumExp = 0;
+    let wSum = 0;
+    const kSmooth = 8.5;
+
+    for (let i = 0; i < MAIN_PEAKS.length; i++) {
+      const [cx, cz, ph, rx, rz, flatPow] = MAIN_PEAKS[i];
+      const dx = (x - cx) / rx;
+      const dz = (z - cz) / rz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < 3.6) {
+        const d = Math.sqrt(d2);
+        const dome = Math.exp(-Math.pow(d * 1.15, flatPow));
+        const skirt = 0.24 * Math.exp(-Math.pow(d * 0.68, 2.0));
+        const val = ph * Math.min(1.0, dome + skirt * (1.0 - dome * 0.65));
+        if (val > maxPeak) maxPeak = val;
+        const w = Math.exp(val / kSmooth);
+        sumExp += w;
+        wSum += val * w;
+      }
+    }
+
+    let mountainH = maxPeak > 0.01 ? Math.max(maxPeak, (wSum / Math.max(1e-6, sumExp)) * 0.92 + maxPeak * 0.14) : 0;
+    mountainH = Math.min(mountainH, maxPeak * 1.07);
+
+    // 3. Carve natural vertical waterfall gorge channel between west crag (50,-50) & main peak (79,-64)
+    const gorgeMask = Math.exp(-Math.pow((x - 60.5) / 6.8, 2)) * smoothstep(-60, -40, z) * (1 - smoothstep(-18, -8, z));
+    mountainH *= 1 - gorgeMask * 0.42;
+
+    // 4. Carve serene mountain brook bed emerging from waterfall plunge pool into bay
+    const brookX = 59 + Math.sin((z + 18) * 0.14) * 3.2;
+    const brookMask = Math.exp(-Math.pow((x - brookX) / 3.4, 2)) * smoothstep(-20, -13, z) * (1 - smoothstep(4, 10, z));
+
+    // 5. Sandbar / peninsula mounds
+    let sandH = 0;
+    for (let i = 0; i < SANDBARS.length; i++) {
+      const [cx, cz, sh, rx, rz, ang] = SANDBARS[i];
+      const dx0 = x - cx;
+      const dz0 = z - cz;
+      const c = Math.cos(ang), s = Math.sin(ang);
+      const lx = (dx0 * c + dz0 * s) / rx;
+      const lz = (-dx0 * s + dz0 * c) / rz;
+      const d2 = lx * lx + lz * lz;
+      if (d2 < 2.2) {
+        const val = sh * Math.exp(-Math.pow(Math.sqrt(d2), 2.15));
+        if (val > sandH) sandH = val;
+      }
+    }
+
+    // 6. Sculpted organic Northern Song rock crags & undulating ridges
+    const landMask = smoothstep(0.6, 10.0, mountainH);
+    const nBroad = noise.fbm2(x * 0.022, z * 0.022, 4) * 7.2;
+    const nRidge = (noise.ridged2(x * 0.036 + 11, z * 0.036 - 7, 3) - 0.36) * 5.8;
+    const nMicro = noise.noise2(x * 0.09, z * 0.09) * 1.1;
+
+    const rawLand = Math.max(mountainH + (nBroad + nRidge + nMicro) * landMask, sandH + noise.noise2(x * 0.07, z * 0.07) * 0.45 * smoothstep(0.4, 2.0, sandH));
+
+    // 7. Keep central bridge channel cleanly open as calm river water!
+    const channelMask = Math.exp(-Math.pow(x / 29, 4)) * Math.exp(-Math.pow((z - 10) / 17, 2));
+    const finalLand = rawLand * (1 - channelMask * 0.96) * (1 - brookMask * 0.85);
+
+    if (finalLand > 0.02) {
+      h = -1.2 + finalLand * (1.0 + 1.2 / (finalLand + 3.0));
+      h = finalLand - 0.55;
+      // Lift shoreline cleanly so sandbars break smoothly above water
+      h = Math.max(h, sandH * 0.95 - 0.35);
+      // Re-enforce brook carving
+      h = h * (1 - brookMask * 0.88) - brookMask * 0.65;
+      // Re-enforce open bridge strait
+      h = h * (1 - channelMask * 0.95) - channelMask * 2.2;
+    }
+
+    // 8. Gently level architectural terrace pads
+    for (let i = 0; i < PADS.length; i++) {
+      const [px, pz, py, rIn, rOut] = PADS[i];
+      const d = Math.hypot(x - px, z - pz);
+      if (d < rOut) {
+        const w = 1 - smoothstep(rIn, rOut, d);
+        h = h * (1 - w) + py * w;
+      }
+    }
+
+    return h;
+  }
+
+  function getTerrainNormal(x, z, eps = 0.75) {
+    const hL = getTerrainHeight(x - eps, z);
+    const hR = getTerrainHeight(x + eps, z);
+    const hD = getTerrainHeight(x, z - eps);
+    const hU = getTerrainHeight(x, z + eps);
+    const nx = hL - hR;
+    const ny = 2 * eps;
+    const nz = hD - hU;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    return [nx / len, ny / len, nz / len];
+  }
+
+  // Build crisp high-detail main terrain mesh covering X:[-230,230], Z:[-185,120]
+  function buildTerrainMesh(gl) {
+    const xMin = -230, xMax = 230, zMin = -185, zMax = 120;
+    const nx = 188, nz = 128;
+
+    const verts = (nx + 1) * (nz + 1);
+    const pos = new Float32Array(verts * 3);
+    const norm = new Float32Array(verts * 3);
+    const meta = new Float32Array(verts * 2); // [ridgeFactor, mistBias]
+
+    let ptr = 0;
+    let mptr = 0;
+    for (let j = 0; j <= nz; j++) {
+      const vz = j / nz;
+      const z = zMin + (zMax - zMin) * vz;
+      for (let i = 0; i <= nx; i++) {
+        const vx = i / nx;
+        const x = xMin + (xMax - xMin) * vx;
+        const h = getTerrainHeight(x, z);
+        const n = getTerrainNormal(x, z, 0.9);
+        // Positive ridge curvature highlights sharp rocky crests with deep azurite & moss dots
+        const hAvg = (
+          getTerrainHeight(x - 2.6, z) +
+          getTerrainHeight(x + 2.6, z) +
+          getTerrainHeight(x, z - 2.6) +
+          getTerrainHeight(x, z + 2.6)
+        ) * 0.25;
+        const ridge = clamp((h - hAvg) * 0.26, -0.5, 1.0);
+        // Far north peaks get softer atmospheric aerial-perspective mist bias
+        const farBias = smoothstep(-78, -145, z);
+
+        pos[ptr] = x;
+        pos[ptr + 1] = h;
+        pos[ptr + 2] = z;
+        norm[ptr] = n[0];
+        norm[ptr + 1] = n[1];
+        norm[ptr + 2] = n[2];
+        meta[mptr] = ridge;
+        meta[mptr + 1] = farBias;
+        ptr += 3;
+        mptr += 2;
+      }
+    }
+
+    const idx = new Uint32Array(nx * nz * 6);
+    let ip = 0;
+    const row = nx + 1;
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const a = j * row + i;
+        const b = a + 1;
+        const c = a + row;
+        const d = c + 1;
+        // CCW outward upward normal
+        idx[ip++] = a; idx[ip++] = c; idx[ip++] = b;
+        idx[ip++] = b; idx[ip++] = c; idx[ip++] = d;
+      }
+    }
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+
+    const bind = (loc, data, size) => {
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+      return buf;
+    };
+
+    const bPos = bind(0, pos, 3);
+    const bNorm = bind(1, norm, 3);
+    const bMeta = bind(2, meta, 2);
+
+    const ebo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+
+    gl.bindVertexArray(null);
+    return { vao, count: idx.length, idxType: gl.UNSIGNED_INT, buffers: [bPos, bNorm, bMeta, ebo] };
+  }
+
+  // 360° Distant rolling azurite horizon mountains encircling the world so you never see an edge
+  function buildHorizonRing(gl) {
+    const segs = 160;
+    const rings = 14;
+    const rIn = 205;
+    const rOut = 390;
+
+    const verts = (segs + 1) * (rings + 1);
+    const pos = new Float32Array(verts * 3);
+    const norm = new Float32Array(verts * 3);
+    const meta = new Float32Array(verts * 2);
+
+    let ptr = 0, mptr = 0;
+    for (let j = 0; j <= rings; j++) {
+      const v = j / rings;
+      const rad = rIn + (rOut - rIn) * v;
+      const bell = Math.sin(v * Math.PI);
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const ang = u * Math.PI * 2;
+        const x = Math.cos(ang) * rad;
+        const z = Math.sin(ang) * rad;
+        // Taller misty mountains to the north (-Z), gentler distant islets to the south (+Z)
+        const northBoost = 0.42 + 0.58 * (0.5 - 0.5 * Math.sin(ang));
+        const n1 = noise.fbm2(Math.cos(ang) * 3.4 + 2.1, Math.sin(ang) * 3.4 - 1.3, 4);
+        const n2 = noise.ridged2(Math.cos(ang) * 6.2 - 3.0, Math.sin(ang) * 6.2 + 4.1, 3);
+        const peakH = (26 + Math.max(0, n1 + 0.35) * 44 + n2 * 22) * northBoost;
+        const h = -2.2 + peakH * Math.pow(bell, 0.72);
+
+        pos[ptr] = x;
+        pos[ptr + 1] = h;
+        pos[ptr + 2] = z;
+        norm[ptr] = -Math.cos(ang) * 0.35;
+        norm[ptr + 1] = 0.88;
+        norm[ptr + 2] = -Math.sin(ang) * 0.35;
+        meta[mptr] = n2 * 0.5;
+        meta[mptr + 1] = 0.92; // Strong atmospheric distance haze
+        ptr += 3;
+        mptr += 2;
+      }
+    }
+
+    const idx = new Uint32Array(segs * rings * 6);
+    let ip = 0;
+    const row = segs + 1;
+    for (let j = 0; j < rings; j++) {
+      for (let i = 0; i < segs; i++) {
+        const a = j * row + i;
+        const b = a + 1;
+        const c = a + row;
+        const d = c + 1;
+        idx[ip++] = a; idx[ip++] = b; idx[ip++] = c;
+        idx[ip++] = b; idx[ip++] = d; idx[ip++] = c;
+      }
+    }
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const bind = (loc, data, size) => {
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+      return buf;
+    };
+    const bPos = bind(0, pos, 3);
+    const bNorm = bind(1, norm, 3);
+    const bMeta = bind(2, meta, 2);
+    const ebo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, count: idx.length, idxType: gl.UNSIGNED_INT, buffers: [bPos, bNorm, bMeta, ebo] };
+  }
+
+  // Bake a compact 256×256 height texture for crisp real-time shoreline foam & shallow jade tinting in water shader
+  function buildShoreHeightTexture(gl) {
+    const size = 256;
+    const xMin = -230, xMax = 230, zMin = -185, zMax = 120;
+    const data = new Uint8Array(size * size * 4);
+    for (let j = 0; j < size; j++) {
+      const z = zMin + (zMax - zMin) * (j / (size - 1));
+      for (let i = 0; i < size; i++) {
+        const x = xMin + (xMax - xMin) * (i / (size - 1));
+        const h = getTerrainHeight(x, z);
+        // Map [-4 .. +8] meters into [0 .. 255]
+        const enc = clamp((h + 4) / 12, 0, 1);
+        const k = (j * size + i) * 4;
+        const b = Math.round(enc * 255);
+        data[k] = b;
+        data[k + 1] = b;
+        data[k + 2] = b;
+        data[k + 3] = 255;
+      }
+    }
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return { tex, xMin, xMax, zMin, zMax };
+  }
+
+  // Wide calm river surface plane reaching horizon
+  function buildWaterMesh(gl) {
+    const s = 420;
+    const nx = 64, nz = 64;
+    const verts = (nx + 1) * (nz + 1);
+    const pos = new Float32Array(verts * 3);
+    let ptr = 0;
+    for (let j = 0; j <= nz; j++) {
+      const z = -s + (2 * s * j) / nz;
+      for (let i = 0; i <= nx; i++) {
+        const x = -s + (2 * s * i) / nx;
+        pos[ptr++] = x;
+        pos[ptr++] = 0;
+        pos[ptr++] = z;
+      }
+    }
+    const idx = new Uint32Array(nx * nz * 6);
+    let ip = 0;
+    const row = nx + 1;
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const a = j * row + i;
+        const b = a + 1;
+        const c = a + row;
+        const d = c + 1;
+        idx[ip++] = a; idx[ip++] = c; idx[ip++] = b;
+        idx[ip++] = b; idx[ip++] = c; idx[ip++] = d;
+      }
+    }
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const ebo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, count: idx.length, idxType: gl.UNSIGNED_INT, buffers: [buf, ebo] };
+  }
+
+  global.QLJS3D = global.QLJS3D || {};
+  global.QLJS3D.terrain = {
+    BRIDGE,
+    PADS,
+    SANDBARS,
+    getBridgeDeckY,
+    isOnBridge,
+    getTerrainHeight,
+    getTerrainNormal,
+    buildTerrainMesh,
+    buildHorizonRing,
+    buildShoreHeightTexture,
+    buildWaterMesh,
+  };
+})(window);
+
+
+/* ===== shaders.js ===== */
+// Custom WebGL2 GLSL shaders for authentic Northern Song blue-green mineral painting (青绿山水 NPR)
+(function (global) {
+  'use strict';
+
+  const NOISE_GLSL = /* glsl */ `
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+    float fbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+      for (int i = 0; i < 4; i++) {
+        v += a * vnoise(p);
+        p = rot * p * 2.05;
+        a *= 0.5;
+      }
+      return v;
+    }
+    // Subtle orthogonal Song silk warp & weft texture overlay
+    float silkWeave(vec2 sc) {
+      float wx = sin(sc.x * 1.45) * 0.5 + 0.5;
+      float wy = sin(sc.y * 1.45) * 0.5 + 0.5;
+      float pat = mix(wx, wy, mod(floor(sc.x * 0.45) + floor(sc.y * 0.45), 2.0));
+      return (pat - 0.5) * 0.032;
+    }
+  `;
+
+  // 1. Aged Silk Handscroll Sky Dome Shader
+  const SKY_VS = /* glsl */ `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec2 aPos;
+    out vec2 vNdc;
+    void main() {
+      vNdc = aPos;
+      gl_Position = vec4(aPos, 0.9999, 1.0);
+    }
+  `;
+
+  const SKY_FS = /* glsl */ `#version 300 es
+    precision highp float;
+    in vec2 vNdc;
+    out vec4 fragColor;
+
+    uniform mat4 uInvVP;
+    uniform vec3 uCamPos;
+    uniform vec3 uSunDir;
+    uniform vec3 uSkyTop;
+    uniform vec3 uSkyMid;
+    uniform vec3 uSkyHorizon;
+    uniform vec3 uSunColor;
+    uniform float uTime;
+
+    ${NOISE_GLSL}
+
+    void main() {
+      vec4 wp = uInvVP * vec4(vNdc, 1.0, 1.0);
+      vec3 dir = normalize(wp.xyz / wp.w - uCamPos);
+
+      float h = clamp(dir.y, -0.1, 1.0);
+      vec3 col = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.28, h));
+      col = mix(col, uSkyTop, smoothstep(0.24, 0.78, h));
+
+      // Gentle antique tea-patina clouds mottling the upper silk
+      float cloud = fbm(dir.xz * 2.2 / max(0.22, h + 0.28) + vec2(uTime * 0.004, 0.0));
+      col = mix(col, uSkyHorizon * 1.04, smoothstep(0.45, 0.85, cloud) * smoothstep(0.02, 0.22, h) * 0.24);
+
+      // Soft sun / moon silk halo
+      float sd = max(0.0, dot(dir, normalize(uSunDir)));
+      col += uSunColor * pow(sd, 12.0) * 0.22;
+      col += uSunColor * smoothstep(0.997, 0.9993, sd) * 0.55;
+
+      // Authentic subtle silk weave grain across sky
+      col += silkWeave(gl_FragCoord.xy);
+      fragColor = vec4(col, 1.0);
+    }
+  `;
+
+  // 2. Master Northern Song Blue-Green Mountain & Terrain Shader (Live 5-Stage Pigment Uniform!)
+  const TERRAIN_VS = /* glsl */ `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec3 aPos;
+    layout(location = 1) in vec3 aNorm;
+    layout(location = 2) in vec2 aMeta; // x = ridgeFactor, y = farBias
+
+    uniform mat4 uVP;
+
+    out vec3 vWorldPos;
+    out vec3 vNorm;
+    out vec2 vMeta;
+
+    void main() {
+      vWorldPos = aPos;
+      vNorm = normalize(aNorm);
+      vMeta = aMeta;
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }
+  `;
+
+  const TERRAIN_FS = /* glsl */ `#version 300 es
+    precision highp float;
+    in vec3 vWorldPos;
+    in vec3 vNorm;
+    in vec2 vMeta;
+    out vec4 fragColor;
+
+    uniform vec3 uCamPos;
+    uniform vec3 uSunDir;
+    uniform vec3 uSilkBase;
+    uniform vec3 uMistColor;
+    uniform vec3 uSkyHorizon;
+    uniform vec3 uLightTint;
+    uniform vec3 uShadowTint;
+    uniform float uStage;     // 1.0 .. 5.0 smoothly animated!
+    uniform float uTime;
+    uniform float uMistDensity;
+    uniform float uNightMode;
+
+    ${NOISE_GLSL}
+
+    void main() {
+      vec3 N = normalize(vNorm);
+      vec3 V = normalize(uCamPos - vWorldPos);
+      vec3 L = normalize(uSunDir);
+
+      float elev = vWorldPos.y;
+      float slope = 1.0 - clamp(N.y, 0.0, 1.0);
+      float dist = length(uCamPos - vWorldPos);
+      float farBias = clamp(vMeta.y, 0.0, 1.0);
+      float ridge = clamp(vMeta.x, -0.3, 1.0);
+
+      float ndl = dot(N, L);
+      float ndv = clamp(dot(N, V), 0.0, 1.0);
+      float softLight = smoothstep(-0.35, 0.72, ndl);
+
+      // Multi-scale domain-warped mineral fBm for smooth velvety transitions (zero blocky grid noise!)
+      float nMacro = fbm(vWorldPos.xz * 0.030 + vec2(3.1, 1.7));
+      float nMid   = fbm(vWorldPos.xz * 0.095 + vec2(-5.4, 2.3));
+      float nFine  = vnoise(vWorldPos.xz * 0.85 + vec2(elev * 0.25, -elev * 0.18));
+      float nCrystal = vnoise(vWorldPos.xz * 2.15 + vec2(-elev * 0.4, elev * 0.3));
+      float nGrain = nFine * 0.55 + nCrystal * 0.45;
+      float warp   = (nMacro - 0.5) * 18.0 + (nMid - 0.5) * 7.5;
+
+      // === Authentic Northern Song Jewel Mineral Pigment Palette ===
+      vec3 silkInkPaper = uSilkBase;
+      vec3 inkDeep  = vec3(0.10, 0.08, 0.05);
+      vec3 inkMid   = vec3(0.24, 0.20, 0.14);
+
+      vec3 ochreLight = vec3(0.82, 0.64, 0.39);
+      vec3 ochreMid   = vec3(0.70, 0.50, 0.26);
+      vec3 ochreRich  = vec3(0.56, 0.36, 0.18);
+
+      vec3 greenPale  = vec3(0.50, 0.69, 0.52); // 四绿
+      vec3 greenMid   = vec3(0.20, 0.50, 0.38); // 二绿 / 三绿
+      vec3 greenDeep  = vec3(0.11, 0.36, 0.28); // 头绿
+
+      vec3 bluePale   = vec3(0.32, 0.54, 0.58); // 远山青黛
+      vec3 blueMid    = vec3(0.10, 0.34, 0.46); // 二青
+      vec3 blueDeep   = vec3(0.05, 0.20, 0.32); // 头青
+
+      // Stage progression weights (smooth live painting wipe!)
+      float wOchre  = clamp(uStage - 1.0, 0.0, 1.0);
+      float wGreen  = clamp(uStage - 2.0, 0.0, 1.0);
+      float wBlue   = clamp(uStage - 3.0, 0.0, 1.0);
+      float wFinish = clamp(uStage - 4.0, 0.0, 1.0);
+
+      // Directional hemp-fiber & axe-cut cunfa brush texture (披麻皴与斧劈皴 — smooth flowing strokes)
+      vec2 horiz = normalize(vec2(N.x, N.z) + vec2(0.001, 0.0));
+      float alongContour = dot(vWorldPos.xz, vec2(-horiz.y, horiz.x));
+      float cunfaNoise = vnoise(vec2(alongContour * 0.44 + nMacro * 3.8, elev * 0.11 + nMid * 1.1));
+      float cunfaFine  = vnoise(vec2(alongContour * 0.96 + 7.2, elev * 0.22));
+      float cunfaMask  = smoothstep(0.58, 0.84, cunfaNoise * 0.66 + cunfaFine * 0.34);
+      float cunfaStrength = cunfaMask * smoothstep(0.14, 0.44, slope) * (1.0 - farBias * 0.72);
+
+      // Crispy silhouette ink outline (外轮廓勾勒) & ridge crest crease accent
+      float silEdge = (1.0 - smoothstep(0.11, 0.36, ndv)) * smoothstep(0.08, 0.35, slope);
+      float ridgeLine = smoothstep(0.28, 0.72, ridge) * (0.45 + 0.55 * nMid);
+
+      // Stage 1: Raw Aged Silk + Ink Outlines & Cunfa Brushwork (素绢墨稿)
+      float shadowWash = (1.0 - softLight) * 0.22 * smoothstep(0.05, 0.35, slope);
+      vec3 col = silkInkPaper;
+      col = mix(col, inkMid, shadowWash + cunfaStrength * 0.46);
+      col = mix(col, inkDeep, silEdge * 0.78 + ridgeLine * 0.18 * (1.0 - farBias * 0.5));
+
+      // Stage 2: Warm Golden-Ochre Base & Sandy Spits (赭石打底)
+      vec3 ochreCol = mix(ochreRich, ochreLight, clamp(softLight * 0.75 + nMid * 0.35, 0.0, 1.0));
+      // Sunlit rock cheeks stay warmly ochre even higher up!
+      float ochreHeight = 1.0 - smoothstep(14.0, 52.0, elev + warp);
+      float sunlitCheek = smoothstep(0.32, 0.78, ndl) * smoothstep(0.22, 0.55, slope) * smoothstep(6.0, 42.0, elev) * 0.58;
+      float shoreMask   = smoothstep(-0.3, 0.9, elev);
+      float ochreAlpha  = clamp(max(ochreHeight * 0.92, sunlitCheek) + (1.0 - smoothstep(0.5, 6.0, elev)) * 0.95, 0.0, 1.0);
+      vec3 afterOchre = mix(col, mix(ochreCol, ochreMid, cunfaStrength * 0.35), wOchre * ochreAlpha * shoreMask);
+      col = mix(afterOchre, inkDeep, silEdge * 0.22 * wOchre);
+
+      // Stage 3: Velvety Mineral Malachite Wash (石绿赋彩)
+      // Covers mid-elevation rolling slopes & tops of foothills while leaving warm ochre shores visible!
+      float greenLow = smoothstep(3.2, 13.5, elev + warp * 0.55);
+      // Reduce malachite slightly on bright exposed ochre cheeks
+      float greenMask = greenLow * (1.0 - sunlitCheek * 0.62) * (0.72 + 0.28 * nMacro);
+      vec3 malachite = mix(greenDeep, greenPale, clamp(softLight * 0.65 + nMid * 0.42, 0.0, 1.0));
+      // Subtle crystalline mineral grain sparkle
+      malachite += (nGrain - 0.5) * 0.075 * (1.0 - farBias * 0.6);
+      vec3 afterGreen = mix(col, malachite, wGreen * clamp(greenMask, 0.0, 0.92));
+      col = mix(afterGreen, inkDeep, cunfaStrength * 0.34 * wGreen * greenLow);
+
+      // Stage 4: Signature Intense Azurite Peak Crowns & Moss Dots (石青点染与苔点)
+      // Tallest peaks, sharp ridge spines, and distant ranges take jewel-like azurite!
+      float blueElev = smoothstep(20.0, 56.0, elev + warp * 0.65 + ridge * 16.0);
+      float blueSlope = smoothstep(0.28, 0.62, slope) * smoothstep(10.0, 26.0, elev) * 0.48;
+      float farAzurite = farBias * smoothstep(4.0, 28.0, elev) * 0.85;
+      float blueMask = clamp(max(max(blueElev, blueSlope), farAzurite), 0.0, 0.95);
+      vec3 azurite = mix(blueDeep, mix(blueMid, bluePale, farBias * 0.72), clamp(softLight * 0.58 + nMid * 0.3, 0.0, 1.0));
+      azurite += (nGrain - 0.5) * 0.065;
+      vec3 afterBlue = mix(col, azurite, wBlue * blueMask);
+
+      // Northern Song moss dots (攒三聚五墨青苔点) scattered organically along upper ridges & rocky seams
+      float mossCluster = vnoise(vWorldPos.xz * 0.28 + vec2(12.3, -4.7));
+      float mossSpeck   = vnoise(vWorldPos.xz * 1.45 + vec2(2.7, 9.1));
+      float mossMask    = smoothstep(0.62, 0.78, mossCluster) * smoothstep(0.66, 0.82, mossSpeck) * smoothstep(0.18, 0.62, ridge + slope * 0.4) * smoothstep(5.0, 24.0, elev) * (1.0 - farBias * 0.7);
+      afterBlue = mix(afterBlue, vec3(0.06, 0.12, 0.10), mossMask * 0.75 * wBlue);
+      col = afterBlue;
+
+      // Wet dark-ochre shoreline edge right at y ∈ [-0.2, 0.75]
+      float wetShore = (1.0 - smoothstep(0.0, 0.85, elev)) * smoothstep(-1.5, 0.0, elev);
+      col = mix(col, vec3(0.32, 0.25, 0.17), wetShore * 0.48 * wOchre);
+
+      // Reinforce crisp Song contour ink outline over final mineral layers (复勾提神)
+      col = mix(col, inkDeep, silEdge * 0.58 * (0.4 + 0.6 * wFinish));
+
+      // Gentle Song directional tint & atmospheric warmth (no harsh 3D plastic lighting!)
+      vec3 lighting = mix(uShadowTint, uLightTint, softLight * 0.85 + 0.15);
+      col *= mix(vec3(1.0), lighting, 0.35 + 0.65 * wFinish);
+
+      // Cool moonlight shift when in Moonlit Indigo mode
+      if (uNightMode > 0.01) {
+        vec3 moonCol = col * vec3(0.42, 0.56, 0.78);
+        float moonRim = smoothstep(0.35, 0.9, ndl) * 0.22;
+        col = mix(col, moonCol + vec3(0.08, 0.14, 0.22) * moonRim, uNightMode);
+      }
+
+      // Authentic layered valley mist & aerial perspective (烟岚云气与三远法)
+      float mistHeight = exp(-max(0.0, elev - 2.0) / (15.5 + farBias * 14.0));
+      float mistBand = mistHeight * (0.42 + 0.58 * fbm(vWorldPos.xz * 0.014 + vec2(uTime * 0.012, 0.0)));
+      float distFog = 1.0 - exp(-pow(dist / 255.0, 1.55));
+      float farSoften = farBias * 0.52 * (1.0 - smoothstep(18.0, 72.0, elev) * 0.48);
+      float totalMist = clamp(max(max(distFog * 0.82, farSoften), mistBand * 0.56) * uMistDensity * (0.28 + 0.72 * wGreen), 0.0, 0.92);
+      vec3 mistTarget = mix(uMistColor, uSkyHorizon, clamp(distFog * 0.65, 0.0, 0.85));
+      col = mix(col, mistTarget, totalMist);
+
+      // Subtle silk weave across close & mid painting
+      col += silkWeave(gl_FragCoord.xy) * (0.85 - distFog * 0.35);
+
+      fragColor = vec4(col, 1.0);
+    }
+  `;
+
+  // 3. Calm Northern Song River Water Shader (Shoreline foam, reflections, gongbi ripples!)
+  const WATER_VS = /* glsl */ `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec3 aPos;
+    uniform mat4 uVP;
+    uniform float uTime;
+    out vec3 vWorldPos;
+    void main() {
+      vec3 p = aPos;
+      p.y += sin(p.x * 0.16 + uTime * 0.9) * 0.045 + cos(p.z * 0.21 + uTime * 0.75) * 0.04;
+      vWorldPos = p;
+      gl_Position = uVP * vec4(p, 1.0);
+    }
+  `;
+
+  const WATER_FS = /* glsl */ `#version 300 es
+    precision highp float;
+    in vec3 vWorldPos;
+    out vec4 fragColor;
+
+    uniform vec3 uCamPos;
+    uniform vec3 uSunDir;
+    uniform vec3 uSkyHorizon;
+    uniform vec3 uSkyMid;
+    uniform vec3 uMistColor;
+    uniform vec3 uSunColor;
+    uniform vec3 uSilkBase;
+    uniform sampler2D uHeightMap;
+    uniform vec4 uHeightBounds; // [xMin, xMax, zMin, zMax]
+    uniform float uTime;
+    uniform float uStage;
+    uniform float uMistDensity;
+    uniform float uNightMode;
+
+    ${NOISE_GLSL}
+
+    void main() {
+      vec2 xz = vWorldPos.xz;
+      vec3 V = normalize(uCamPos - vWorldPos);
+      vec3 L = normalize(uSunDir);
+      float dist = length(uCamPos - vWorldPos);
+
+      // Sample analytical shore height texture for shallow jade water & crisp shoreline ripples
+      vec2 uv = (xz - vec2(uHeightBounds.x, uHeightBounds.z)) / vec2(uHeightBounds.y - uHeightBounds.x, uHeightBounds.w - uHeightBounds.z);
+      float rawH = 0.0;
+      if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+        rawH = texture(uHeightMap, uv).r * 12.0 - 4.0;
+      } else {
+        rawH = -3.4;
+      }
+      float depth = max(0.0, -rawH);
+      float shoreMask = 1.0 - smoothstep(0.0, 2.2, depth);
+
+      // Delicate animated Song horizontal water ripples (工笔细波纹)
+      float r1 = sin(xz.y * 0.72 + vnoise(xz * 0.14 + vec2(uTime * 0.16, 0.0)) * 5.0 - uTime * 0.45);
+      float r2 = sin(xz.x * 0.24 - xz.y * 0.48 + uTime * 0.28);
+      float rippleLine = smoothstep(0.76, 0.94, r1 * 0.65 + r2 * 0.35);
+
+      // Gentle mineral jade-silk river base tone
+      float wColor = clamp(uStage - 1.0, 0.0, 1.0);
+      vec3 shallowCol = mix(vec3(0.46, 0.56, 0.48), vec3(0.56, 0.54, 0.40), 0.38);
+      vec3 deepCol    = vec3(0.32, 0.46, 0.46);
+      vec3 waterCol   = mix(shallowCol, deepCol, smoothstep(0.2, 2.8, depth));
+
+      // Fresnel sky reflection (mirror-calm Song river!)
+      float fresnel = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.8);
+      vec3 reflSky = mix(uSkyHorizon, uSkyMid, clamp(0.18 + (1.0 - V.y) * 0.25, 0.0, 1.0));
+      waterCol = mix(waterCol, reflSky, clamp(fresnel * 0.62 + 0.18, 0.0, 0.78));
+
+      // Stage 1: pure antique silk water expanse with fine ink ripple ticks
+      vec3 silkWater = uSilkBase * 0.985;
+      silkWater = mix(silkWater, vec3(0.28, 0.24, 0.18), rippleLine * 0.14);
+
+      vec3 col = mix(silkWater, waterCol, wColor * 0.9);
+
+      // Crisp pale silk ripple shimmer lines catching soft sun/moon light (subtle, never harsh spotlight!)
+      float sunGlint = pow(max(0.0, dot(reflect(-L, normalize(vec3(r2 * 0.04, 1.0, r1 * 0.05))), V)), 72.0);
+      col += uSunColor * (rippleLine * 0.072 + sunGlint * 0.24) * (0.3 + 0.7 * wColor);
+
+      // Delicate lapping white shoreline foam & ripple rings right against sandbars & pilings
+      float lapWave = sin(depth * 9.0 - uTime * 1.4 + vnoise(xz * 0.6) * 2.0) * 0.5 + 0.5;
+      float foam = shoreMask * smoothstep(0.3, 0.85, lapWave) * (1.0 - smoothstep(0.95, 1.6, depth));
+      col = mix(col, uMistColor * 1.05, foam * 0.42 * wColor);
+
+      // Subtle teal mountain shadow reflection near north shore
+      float mountainShadow = smoothstep(-28.0, 18.0, -xz.y) * (1.0 - smoothstep(22.0, 95.0, abs(xz.x)));
+      col = mix(col, vec3(0.18, 0.34, 0.36), mountainShadow * 0.14 * wColor);
+
+      if (uNightMode > 0.01) {
+        col = mix(col, col * vec3(0.38, 0.52, 0.76) + uSunColor * sunGlint * 0.22, uNightMode);
+      }
+
+      // Distance haze dissolving river seamlessly into silk horizon
+      float distFog = 1.0 - exp(-pow(dist / 245.0, 1.55));
+      col = mix(col, mix(uMistColor, uSkyHorizon, 0.65), clamp(distFog * 0.92 * uMistDensity, 0.0, 0.95));
+
+      col += silkWeave(gl_FragCoord.xy) * 0.75;
+      fragColor = vec4(col, 1.0);
+    }
+  `;
+
+  // 4. Painterly Northern Song Architecture, Bridge, Flora & Boats Shader
+  const PROP_VS = /* glsl */ `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec3 aPos;
+    layout(location = 1) in vec3 aNorm;
+    layout(location = 2) in vec3 aCol;
+    layout(location = 3) in vec2 aAux; // x = swayWeight, y = flag
+
+    uniform mat4 uVP;
+    uniform float uTime;
+
+    out vec3 vWorldPos;
+    out vec3 vNorm;
+    out vec3 vCol;
+    out float vFlag;
+
+    void main() {
+      vec3 p = aPos;
+      if (aAux.x > 0.001) {
+        float ph = p.x * 0.35 + p.z * 0.27;
+        p.x += sin(uTime * 1.45 + ph) * 0.22 * aAux.x;
+        p.z += cos(uTime * 1.15 + ph * 0.8) * 0.16 * aAux.x;
+      }
+      vWorldPos = p;
+      vNorm = normalize(aNorm);
+      vCol = aCol;
+      vFlag = aAux.y;
+      gl_Position = uVP * vec4(p, 1.0);
+    }
+  `;
+
+  const PROP_FS = /* glsl */ `#version 300 es
+    precision highp float;
+    in vec3 vWorldPos;
+    in vec3 vNorm;
+    in vec3 vCol;
+    in float vFlag;
+    out vec4 fragColor;
+
+    uniform vec3 uCamPos;
+    uniform vec3 uSunDir;
+    uniform vec3 uMistColor;
+    uniform vec3 uSkyHorizon;
+    uniform vec3 uLightTint;
+    uniform vec3 uShadowTint;
+    uniform float uStage;
+    uniform float uMistDensity;
+    uniform float uNightMode;
+
+    ${NOISE_GLSL}
+
+    void main() {
+      // Smoothly emerge from delicate ink ghosts during stage 4 -> stage 5 (工笔点景成画)
+      float vis = smoothstep(3.2, 4.75, uStage);
+      if (vis < 0.03) discard;
+
+      vec3 N = normalize(vNorm);
+      vec3 V = normalize(uCamPos - vWorldPos);
+      vec3 L = normalize(uSunDir);
+      float ndl = dot(N, L);
+      float ndv = clamp(dot(N, V), 0.0, 1.0);
+      float dist = length(uCamPos - vWorldPos);
+
+      // Soft gongbi two-tone painterly shade (zero plastic specular!)
+      float shade = smoothstep(-0.25, 0.55, ndl);
+      vec3 lit = vCol * mix(uShadowTint * 0.92, uLightTint * 1.08, shade * 0.72 + 0.28);
+
+      // Delicate Chinese ink outline around timber beams, eaves, sails & foliage crowns
+      float inkRim = (1.0 - smoothstep(0.08, 0.28, ndv)) * 0.34;
+      vec3 col = mix(lit, vec3(0.10, 0.08, 0.05), inkRim);
+
+      // Warm glowing paper lanterns / temple windows at dusk & moonlight!
+      if (vFlag > 0.5 && uNightMode > 0.2) {
+        col = mix(col, vec3(1.0, 0.76, 0.38) * 1.35, uNightMode * 0.9);
+      } else if (uNightMode > 0.01) {
+        col = mix(col, col * vec3(0.46, 0.58, 0.78), uNightMode);
+      }
+
+      // Soft height-mist blending
+      float mistH = exp(-max(0.0, vWorldPos.y - 2.0) / 16.0);
+      float distFog = 1.0 - exp(-pow(dist / 255.0, 1.55));
+      float totalFog = clamp(max(distFog * 0.85, mistH * 0.26) * uMistDensity, 0.0, 0.92);
+      col = mix(col, mix(uMistColor, uSkyHorizon, clamp(distFog * 0.7, 0.0, 0.88)), totalFog);
+
+      // Fade smoothly to pale ink wash before fully appearing in stage 5
+      col = mix(uMistColor * 0.92, col, vis);
+      fragColor = vec4(col, vis);
+    }
+  `;
+
+  // 5. Animated Waterfall & Mountain Brook Silk Threads Shader
+  const WATERFALL_VS = /* glsl */ `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec3 aPos;
+    layout(location = 1) in vec2 aUv;
+    uniform mat4 uVP;
+    out vec2 vUv;
+    out vec3 vWorldPos;
+    void main() {
+      vUv = aUv;
+      vWorldPos = aPos;
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }
+  `;
+
+  const WATERFALL_FS = /* glsl */ `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    in vec3 vWorldPos;
+    out vec4 fragColor;
+
+    uniform float uTime;
+    uniform float uStage;
+    uniform vec3 uMistColor;
+    uniform vec3 uCamPos;
+    uniform float uNightMode;
+
+    ${NOISE_GLSL}
+
+    void main() {
+      float vis = smoothstep(3.6, 4.9, uStage);
+      if (vis < 0.02) discard;
+
+      // Flowing parallel gongbi mineral-white water threads
+      float s1 = vnoise(vec2(vUv.x * 16.0, vUv.y * 5.0 - uTime * 2.4));
+      float s2 = vnoise(vec2(vUv.x * 28.0 + 3.7, vUv.y * 9.0 - uTime * 3.8));
+      float strands = smoothstep(0.28, 0.78, s1 * 0.62 + s2 * 0.38);
+
+      float edgeFade = sin(vUv.x * 3.14159265);
+      float topBot = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.85, vUv.y);
+      float alpha = (0.34 + 0.56 * strands) * smoothstep(0.05, 0.35, edgeFade) * topBot * vis;
+
+      vec3 foamCol = mix(vec3(0.95, 0.92, 0.84), vec3(0.76, 0.86, 0.94), uNightMode * 0.7);
+      vec3 col = mix(uMistColor * 0.95, foamCol, 0.55 + 0.45 * strands);
+      fragColor = vec4(col, alpha);
+    }
+  `;
+
+  // 6. Layered Drifting Silk Valley Mist Ribbons Shader
+  const MIST_VS = /* glsl */ `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec3 aPos;
+    layout(location = 1) in vec2 aUv;
+    layout(location = 2) in float aAlpha;
+    uniform mat4 uVP;
+    uniform float uTime;
+    out vec2 vUv;
+    out float vAlpha;
+    out vec3 vWorldPos;
+    void main() {
+      vec3 p = aPos;
+      p.x += sin(uTime * 0.08 + aPos.z * 0.05) * 4.5;
+      vUv = aUv;
+      vAlpha = aAlpha;
+      vWorldPos = p;
+      gl_Position = uVP * vec4(p, 1.0);
+    }
+  `;
+
+  const MIST_FS = /* glsl */ `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    in float vAlpha;
+    in vec3 vWorldPos;
+    out vec4 fragColor;
+
+    uniform float uTime;
+    uniform float uStage;
+    uniform vec3 uMistColor;
+    uniform vec3 uCamPos;
+    uniform float uMistDensity;
+
+    ${NOISE_GLSL}
+
+    void main() {
+      float vis = smoothstep(1.8, 3.6, uStage);
+      if (vis < 0.02) discard;
+
+      float dist = length(uCamPos - vWorldPos);
+      // Softly fade mist right around the camera so flying through clouds feels dreamy, never jarring
+      float camFade = smoothstep(8.0, 28.0, dist);
+
+      vec2 centered = vUv * 2.0 - 1.0;
+      float radial = clamp(1.0 - dot(centered, centered), 0.0, 1.0);
+      radial = radial * radial;
+
+      float wisp = fbm(vec2(vUv.x * 3.8 + uTime * 0.035, vUv.y * 2.4 - uTime * 0.012));
+      float a = radial * smoothstep(0.26, 0.78, wisp) * vAlpha * uMistDensity * vis * camFade;
+      if (a < 0.005) discard;
+      fragColor = vec4(uMistColor * 1.03, a);
+    }
+  `;
+
+  global.QLJS3D = global.QLJS3D || {};
+  global.QLJS3D.shaders = {
+    SKY_VS,
+    SKY_FS,
+    TERRAIN_VS,
+    TERRAIN_FS,
+    WATER_VS,
+    WATER_FS,
+    PROP_VS,
+    PROP_FS,
+    WATERFALL_VS,
+    WATERFALL_FS,
+    MIST_VS,
+    MIST_FS,
+  };
+})(window);
+
+
+/* ===== architecture3d.js ===== */
+// 3D Northern Song gongbi architecture builders:
+// Long Bridge & Cross-Pavilion, archways, villages, waterwheel, stilt gallery, docks,
+// bamboo dip-net, 5-story pagoda & temple, arched footbridges, boats & tiny figures
+(function (global) {
+  'use strict';
+
+  const { hexRGB, createRNG } = global.QLJS3D.math;
+  const { BRIDGE, getBridgeDeckY, getTerrainHeight } = global.QLJS3D.terrain;
+  const { createMeshBuilder } = global.QLJS3D.gl;
+
+  const C = {
+    deck: hexRGB('#d4b882'),
+    timber: hexRGB('#6c4b2b'),
+    timberDark: hexRGB('#422c19'),
+    pillarRed: hexRGB('#9e3c2b'),
+    wall: hexRGB('#e7dcc0'),
+    wallShadow: hexRGB('#cbbba0'),
+    stone: hexRGB('#8f7854'),
+    stoneLight: hexRGB('#baa278'),
+    roof: hexRGB('#4d4b44'),
+    roofDark: hexRGB('#312f2a'),
+    roofBlue: hexRGB('#334c54'),
+    thatch: hexRGB('#9d814f'),
+    gold: hexRGB('#c89c52'),
+    lantern: hexRGB('#f4d28b'),
+    white: hexRGB('#efe6cf'),
+    robeJade: hexRGB('#5f877f'),
+    robeOchre: hexRGB('#b57548'),
+    robeInk: hexRGB('#2a241b'),
+    sail: hexRGB('#ebe2cb'),
+    bamboo: hexRGB('#8a7248'),
+  };
+
+  // Authentic curved upturned Song hip-and-gable roof (宋式飞檐歇山顶)
+  function addSongRoof(b, cx, yBase, cz, sx, sz, height, color, opts = {}) {
+    const {
+      eaveLift = 0.24,
+      ridgeRatio = 0.56,
+      rotY = 0,
+      doubleEave = false,
+      finial = false,
+    } = opts;
+    const cos = Math.cos(rotY), sin = Math.sin(rotY);
+    const xf = (lx, ly, lz) => [
+      cx + lx * cos + lz * sin,
+      yBase + ly,
+      cz - lx * sin + lz * cos,
+    ];
+
+    const hx = sx * 0.5;
+    const hz = sz * 0.5;
+    const rx = hx * ridgeRatio;
+    const rz = hz * 0.08;
+    const lift = height * eaveLift;
+
+    const segX = 6;
+    const segZ = 4;
+
+    // 4 curved roof slopes built from parametric concave curve
+    function buildSlope(signZ) {
+      const grid = [];
+      for (let j = 0; j <= segZ; j++) {
+        const v = j / segZ; // 0 = ridge, 1 = eave
+        const row = [];
+        for (let i = 0; i <= segX; i++) {
+          const u = (i / segX) * 2 - 1; // -1..1
+          const xAtRidge = u * rx;
+          const xAtEave = u * hx;
+          const lx = xAtRidge + (xAtEave - xAtRidge) * Math.pow(v, 0.92);
+          const lz = signZ * (rz + (hz - rz) * v);
+          // Concave sweeping Song curve + corner eave upturn (反宇飞檐)
+          const curve = Math.pow(1 - v, 1.55) * height;
+          const cornerLift = Math.pow(Math.abs(u), 2.3) * Math.pow(v, 1.8) * lift * 1.45;
+          const midLift = Math.pow(v, 2.0) * lift * 0.22;
+          row.push(xf(lx, curve + cornerLift + midLift, lz));
+        }
+        grid.push(row);
+      }
+      for (let j = 0; j < segZ; j++) {
+        for (let i = 0; i < segX; i++) {
+          const p0 = grid[j][i];
+          const p1 = grid[j][i + 1];
+          const p2 = grid[j + 1][i + 1];
+          const p3 = grid[j + 1][i];
+          if (signZ > 0) b.addFlatQuad(p3, p2, p1, p0, color);
+          else b.addFlatQuad(p0, p1, p2, p3, color);
+        }
+      }
+      // Subtle underside eave rim shadow
+      for (let i = 0; i < segX; i++) {
+        const e0 = grid[segZ][i];
+        const e1 = grid[segZ][i + 1];
+        const u0 = [e0[0], e0[1] - 0.14, e0[2]];
+        const u1 = [e1[0], e1[1] - 0.14, e1[2]];
+        if (signZ > 0) b.addFlatQuad(u0, u1, e1, e0, C.roofDark);
+        else b.addFlatQuad(e1, u1, u0, e0, C.roofDark);
+      }
+    }
+
+    buildSlope(1);
+    buildSlope(-1);
+
+    // End hip triangles closing left & right gables
+    for (const signX of [-1, 1]) {
+      const topP = xf(signX * rx, height, 0);
+      const eF = xf(signX * hx, lift * 1.65, hz);
+      const eB = xf(signX * hx, lift * 1.65, -hz);
+      const eM = xf(signX * hx, lift * 0.45, 0);
+      if (signX > 0) {
+        b.addFlatTri(topP, eM, eF, color);
+        b.addFlatTri(topP, eB, eM, color);
+      } else {
+        b.addFlatTri(topP, eF, eM, color);
+        b.addFlatTri(topP, eM, eB, color);
+      }
+    }
+
+    // Crisp main ridge beam (正脊)
+    b.addBeam(xf(-rx - 0.18, height + 0.12, 0), xf(rx + 0.18, height + 0.12, 0), 0.14, C.roofDark, 4);
+    // Upturned Chiwen ridge horns (鸱吻)
+    b.addBox(xf(-rx - 0.18, height + 0.34, 0)[0], yBase + height + 0.34, xf(-rx - 0.18, height + 0.34, 0)[2], 0.22, 0.42, 0.18, C.gold, rotY);
+    b.addBox(xf(rx + 0.18, height + 0.34, 0)[0], yBase + height + 0.34, xf(rx + 0.18, height + 0.34, 0)[2], 0.22, 0.42, 0.18, C.gold, rotY);
+
+    if (doubleEave) {
+      addSongRoof(b, cx, yBase + height * 0.85, cz, sx * 0.66, sz * 0.66, height * 0.78, C.roof, {
+        eaveLift: eaveLift * 1.15,
+        ridgeRatio: 0.46,
+        rotY,
+        finial,
+      });
+    } else if (finial) {
+      b.addTaperedCyl([cx, yBase + height + 0.1, cz], [cx, yBase + height + 1.45, cz], 0.26, 0.05, C.gold, 6);
+      b.addEllipsoid(cx, yBase + height + 0.75, cz, 0.26, 0.22, 0.26, C.gold, 6, 4);
+    }
+  }
+
+  // Tiny robed Song scholar / traveller (点景人物)
+  function addFigure(b, x, y, z, scale = 1, robeCol = C.white, prop = null, rotY = 0) {
+    const h = 1.65 * scale;
+    b.addTaperedCyl([x, y, z], [x, y + h * 0.78, z], 0.26 * scale, 0.16 * scale, robeCol, 6);
+    b.addEllipsoid(x, y + h * 0.9, z, 0.16 * scale, 0.18 * scale, 0.16 * scale, C.robeInk, 6, 4);
+    // Tiny scholar hat brim
+    b.addBox(x, y + h * 1.02, z, 0.42 * scale, 0.05 * scale, 0.42 * scale, C.robeInk, rotY);
+
+    if (prop === 'parasol') {
+      const cos = Math.cos(rotY), sin = Math.sin(rotY);
+      const px = x + 0.25 * scale * cos;
+      const pz = z - 0.25 * scale * sin;
+      b.addBeam([px, y + h * 0.45, pz], [px, y + h * 1.38, pz], 0.03 * scale, C.timberDark, 4);
+      b.addEllipsoid(px, y + h * 1.36, pz, 0.65 * scale, 0.2 * scale, 0.65 * scale, C.gold, 8, 4, 0, 0, true);
+    } else if (prop === 'staff') {
+      b.addBeam([x + 0.28 * scale, y, z], [x + 0.22 * scale, y + h * 0.92, z], 0.03 * scale, C.timberDark, 4);
+    } else if (prop === 'pole') {
+      b.addBeam([x - 0.72 * scale, y + h * 0.62, z], [x + 0.72 * scale, y + h * 0.62, z], 0.04 * scale, C.timberDark, 4);
+      b.addBox(x - 0.72 * scale, y + h * 0.36, z, 0.26 * scale, 0.26 * scale, 0.26 * scale, C.bamboo, rotY);
+      b.addBox(x + 0.72 * scale, y + h * 0.36, z, 0.26 * scale, 0.26 * scale, 0.26 * scale, C.bamboo, rotY);
+    }
+  }
+
+  // Ceremonial vermilion wooden bridgehead archway (桥头木坊)
+  function addBridgeheadGate(b, x, yDeck, z) {
+    const halfSpan = BRIDGE.width * 0.52;
+    for (const sz of [-halfSpan, halfSpan]) {
+      b.addTaperedCyl([x, yDeck - 0.2, z + sz], [x, yDeck + 4.4, z + sz], 0.22, 0.18, C.pillarRed, 6);
+    }
+    b.addBox(x, yDeck + 3.65, z, 0.34, 0.42, halfSpan * 2 + 1.0, C.timberDark, 0);
+    b.addBox(x, yDeck + 4.1, z, 0.26, 0.24, halfSpan * 2 + 0.6, C.gold, 0);
+    addSongRoof(b, x, yDeck + 4.3, z, 2.3, halfSpan * 2 + 2.4, 1.45, C.roofBlue, {
+      eaveLift: 0.28,
+      ridgeRatio: 0.25,
+      rotY: Math.PI * 0.5,
+    });
+  }
+
+  // THE CENTERPIECE: Iconic 72m Long Wooden Trestle Bridge & Cross-Roofed Double-Eave Pavilion
+  function buildLongBridge(b) {
+    const { xLeft, xRight, z, width, pavHalfW } = BRIDGE;
+    const segs = 36;
+    const dx = (xRight - xLeft) / segs;
+
+    // 1. Gently arched wooden deck planks & timber side beams
+    for (let i = 0; i < segs; i++) {
+      const x0 = xLeft + i * dx;
+      const x1 = x0 + dx;
+      const y0 = getBridgeDeckY(x0);
+      const y1 = getBridgeDeckY(x1);
+      const hw = width * 0.5;
+
+      // Top walkway deck
+      b.addFlatQuad([x0, y0, z + hw], [x1, y1, z + hw], [x1, y1, z - hw], [x0, y0, z - hw], C.deck);
+      // Deck underside beam
+      b.addFlatQuad([x0, y0 - 0.48, z - hw], [x1, y1 - 0.48, z - hw], [x1, y1 - 0.48, z + hw], [x0, y0 - 0.48, z + hw], C.timberDark);
+      // Side stringer fascia beams
+      b.addFlatQuad([x0, y0 - 0.48, z + hw], [x1, y1 - 0.48, z + hw], [x1, y1, z + hw], [x0, y0, z + hw], C.timber);
+      b.addFlatQuad([x1, y1 - 0.48, z - hw], [x0, y0 - 0.48, z - hw], [x0, y0, z - hw], [x1, y1, z - hw], C.timber);
+
+      // Balustrade railings outside the central pavilion
+      const mx = (x0 + x1) * 0.5;
+      if (Math.abs(mx) > pavHalfW - 0.2) {
+        for (const sz of [-hw + 0.14, hw - 0.14]) {
+          b.addBeam([x0, y0 + 0.95, z + sz], [x1, y1 + 0.95, z + sz], 0.08, C.pillarRed, 4);
+          b.addBeam([x0, y0 + 0.48, z + sz], [x1, y1 + 0.48, z + sz], 0.055, C.timberDark, 4);
+          b.addBox(x0, y0 + 0.56, z + sz, 0.15, 1.15, 0.15, C.timberDark, 0);
+        }
+      }
+    }
+
+    // 2. Dense rows of paired wooden trestle pilings anchored into riverbed (y = -3.4m)
+    for (let x = xLeft + 2; x <= xRight - 2; x += 3.2) {
+      const yDeck = getBridgeDeckY(x);
+      const nearPav = Math.abs(x) < pavHalfW + 0.8;
+      const hw = nearPav ? pavHalfW * 0.86 : width * 0.44;
+      const r = nearPav ? 0.24 : 0.18;
+      for (const sz of [-hw, hw]) {
+        b.addTaperedCyl([x, -3.4, z + sz], [x, yDeck - 0.2, z + sz], r * 1.12, r, C.timberDark, 6);
+      }
+      // Horizontal crossbeam tying piers
+      b.addBeam([x, yDeck - 0.8, z - hw - 0.3], [x, yDeck - 0.8, z + hw + 0.3], 0.14, C.timber, 4);
+      // Lower waterline bracing beam & X-bracing under central pavilion
+      if (yDeck > 2.2) {
+        b.addBeam([x, 0.9, z - hw], [x, 0.9, z + hw], 0.11, C.timberDark, 4);
+        if (nearPav) {
+          b.addBeam([x, 0.9, z - hw], [x, yDeck - 0.8, z + hw], 0.09, C.timber, 4);
+          b.addBeam([x, 0.9, z + hw], [x, yDeck - 0.8, z - hw], 0.09, C.timber, 4);
+        }
+      }
+    }
+
+    // 3. Bridgehead wooden ceremonial archways
+    addBridgeheadGate(b, xLeft + 1.2, getBridgeDeckY(xLeft + 1.2), z);
+    addBridgeheadGate(b, xRight - 1.2, getBridgeDeckY(xRight - 1.2), z);
+
+    // 4. Central Cross-Roofed Double-Eave Water Pavilion (桥心十字重檐水亭)
+    const py = getBridgeDeckY(0);
+    // Wide cantilevered pavilion deck
+    b.addBox(0, py - 0.25, z, pavHalfW * 2, 0.56, pavHalfW * 2, C.deck, 0);
+    b.addBox(0, py - 0.56, z, pavHalfW * 2 + 0.3, 0.26, pavHalfW * 2 + 0.3, C.timberDark, 0);
+
+    // Vermilion outer railings leaving wide walkways along X bridge axis
+    for (const sz of [-pavHalfW + 0.25, pavHalfW - 0.25]) {
+      b.addBeam([-pavHalfW + 0.25, py + 0.95, z + sz], [pavHalfW - 0.25, py + 0.95, z + sz], 0.09, C.pillarRed, 4);
+      b.addBeam([-pavHalfW + 0.25, py + 0.48, z + sz], [pavHalfW - 0.25, py + 0.48, z + sz], 0.06, C.timberDark, 4);
+    }
+
+    // 8 Vermilion columns supporting the grand cross roof
+    const colH = 5.4;
+    const cols = [-pavHalfW + 1.0, -1.9, 1.9, pavHalfW - 1.0];
+    for (const cx of cols) {
+      for (const sz of [-pavHalfW + 1.0, pavHalfW - 1.0]) {
+        b.addTaperedCyl([cx, py, z + sz], [cx, py + colH, z + sz], 0.24, 0.21, C.pillarRed, 6);
+        b.addBox(cx, py + 0.14, z + sz, 0.58, 0.28, 0.58, C.stoneLight, 0);
+      }
+    }
+    // Architrave ring beams & glowing subtle warm hanging paper lanterns inside pavilion!
+    for (const sz of [-pavHalfW + 1.0, pavHalfW - 1.0]) {
+      b.addBeam([-pavHalfW + 0.6, py + colH - 0.35, z + sz], [pavHalfW - 0.6, py + colH - 0.35, z + sz], 0.18, C.timberDark, 4);
+    }
+    for (const sx of [-pavHalfW + 1.0, pavHalfW - 1.0]) {
+      b.addBeam([sx, py + colH - 0.35, z - pavHalfW + 0.6], [sx, py + colH - 0.35, z + pavHalfW - 0.6], 0.18, C.timberDark, 4);
+    }
+    for (const lx of [-2.4, 2.4]) {
+      for (const lz of [-2.2, 2.2]) {
+        b.addBeam([lx, py + colH - 0.3, z + lz], [lx, py + colH - 1.2, z + lz], 0.03, C.timberDark, 4);
+        b.addEllipsoid(lx, py + colH - 1.45, z + lz, 0.32, 0.38, 0.32, C.lantern, 8, 5, 0, 1.0);
+      }
+    }
+
+    // Cross-shaped Song double-eave roof with solid timber clerestory drum (重檐暗层斗拱墙体)
+    addSongRoof(b, 0, py + colH - 0.2, z, pavHalfW * 2 + 3.8, pavHalfW * 2 + 3.0, 2.85, C.roofBlue, {
+      eaveLift: 0.26,
+      ridgeRatio: 0.56,
+      doubleEave: false,
+    });
+    // Solid Song wooden clerestory box between lower and upper eaves (prevents sky gap!)
+    b.addBox(0, py + colH + 1.55, z, pavHalfW * 1.08, 1.6, pavHalfW * 1.08, C.timberDark, 0);
+    b.addBox(0, py + colH + 1.62, z + pavHalfW * 0.55, 2.6, 0.72, 0.1, C.gold, 0);
+    b.addBox(0, py + colH + 1.62, z - pavHalfW * 0.55, 2.6, 0.72, 0.1, C.gold, 0);
+    // Upper cross gable raised cleanly above lower wing ridge
+    addSongRoof(b, 0, py + colH + 2.0, z, pavHalfW * 1.38, pavHalfW * 1.72, 3.05, C.roof, {
+      eaveLift: 0.28,
+      ridgeRatio: 0.44,
+      rotY: Math.PI * 0.5,
+      finial: true,
+    });
+
+    // 5. Storytelling Song bridge travellers & scholars
+    addFigure(b, -2.1, py, z + 2.4, 1.0, C.white, 'staff', 0.3);
+    addFigure(b, 1.6, py, z - 2.3, 0.98, C.robeOchre, null, -1.2);
+    addFigure(b, 3.2, py, z + 1.9, 0.95, C.robeJade, null, 2.1);
+
+    const bridgeWalkers = [
+      [-26, C.white, 'staff'],
+      [-18, C.robeOchre, 'pole'],
+      [-10.5, C.white, 'parasol'],
+      [11.5, C.robeJade, null],
+      [19, C.robeOchre, 'pole'],
+      [27, C.white, 'parasol'],
+    ];
+    for (const [wx, col, prop] of bridgeWalkers) {
+      addFigure(b, wx, getBridgeDeckY(wx), z + (wx > 0 ? 0.65 : -0.65), 0.96, col, prop, 0);
+    }
+  }
+
+  // Single whitewashed Song cottage with upturned slate or thatched roof
+  function addCottage(b, x, z, sx, sz, h, rotY, roofStyle) {
+    const gy = getTerrainHeight(x, z);
+    // Stone foundation plinth
+    b.addBox(x, gy - 0.35, z, sx + 1.0, 1.8, sz + 1.0, C.stone, rotY);
+    // Whitewashed plaster walls
+    b.addBox(x, gy + h * 0.5 + 0.45, z, sx, h, sz, C.wall, rotY);
+    // Glowing warm paper windows on front/back faces (flag = 1 -> warm amber glow at dusk/night!)
+    const cos = Math.cos(rotY), sin = Math.sin(rotY);
+    for (const s of [-1, 1]) {
+      const wx = x + s * (sz * 0.51) * sin;
+      const wz = z + s * (sz * 0.51) * cos;
+      b.addBox(wx, gy + h * 0.55 + 0.3, wz, sx * 0.24, h * 0.36, 0.14, C.lantern, rotY, 0, 1.0);
+    }
+    // Dark timber corner posts
+    for (const cx of [-sx * 0.5, sx * 0.5]) {
+      for (const cz of [-sz * 0.5, sz * 0.5]) {
+        const px = x + cx * cos + cz * sin;
+        const pz = z - cx * sin + cz * cos;
+        b.addBox(px, gy + h * 0.5 + 0.45, pz, 0.22, h + 0.1, 0.22, C.timberDark, rotY);
+      }
+    }
+    const roofCol = roofStyle === 'thatch' ? C.thatch : roofStyle === 'blue' ? C.roofBlue : C.roof;
+    addSongRoof(b, x, gy + h + 0.35, z, sx + 1.9, sz + 1.9, roofStyle === 'thatch' ? 2.1 : 2.25, roofCol, {
+      eaveLift: roofStyle === 'thatch' ? 0.08 : 0.24,
+      rotY,
+    });
+  }
+
+  // Waterside courtyard village cluster
+  function buildVillages(b) {
+    // 1. Right bridgehead village (x≈47, z≈8)
+    addCottage(b, 44, 6.2, 5.4, 3.8, 2.8, 0.15, 'tile');
+    addCottage(b, 51, 5.8, 4.6, 3.4, 2.5, -0.2, 'blue');
+    addCottage(b, 48.5, 11.4, 4.8, 3.5, 2.4, 0.05, 'thatch');
+    // Courtyard low plaster wall
+    const rgy = getTerrainHeight(47, 13.5);
+    b.addBox(47, rgy + 0.65, 13.5, 11.5, 1.4, 0.42, C.wall, 0.04);
+    b.addBox(47, rgy + 1.45, 13.5, 11.8, 0.24, 0.65, C.roofDark, 0.04);
+    addFigure(b, 42.5, getTerrainHeight(42.5, 10.5), 10.5, 1.0, C.white, 'staff', 0.4);
+    addFigure(b, 50.2, getTerrainHeight(50.2, 12.0), 12.0, 0.96, C.robeOchre, 'pole', 1.2);
+
+    // 2. Left bridgehead watermill village (x≈-47, z≈10)
+    addCottage(b, -44, 6.4, 5.5, 3.8, 2.8, -0.14, 'blue');
+    addCottage(b, -51.5, 7.6, 4.8, 3.4, 2.5, 0.22, 'thatch');
+    addCottage(b, -47, 13.2, 4.6, 3.2, 2.4, -0.05, 'tile');
+    const lgy = getTerrainHeight(-47, 15.2);
+    b.addBox(-47, lgy + 0.65, 15.2, 10.8, 1.35, 0.42, C.wall, -0.06);
+    b.addBox(-47, lgy + 1.42, 15.2, 11.1, 0.24, 0.65, C.roofDark, -0.06);
+    addFigure(b, -41.5, getTerrainHeight(-41.5, 10.2), 10.2, 1.0, C.robeJade, null, 0.2);
+
+    // 3. Opening eastern fishing village (渔村沙汀 · x≈132..158)
+    addCottage(b, 128, 9.2, 5.4, 3.7, 2.7, 0.12, 'thatch');
+    addCottage(b, 136, 8.2, 4.8, 3.4, 2.5, -0.16, 'thatch');
+    addCottage(b, 133, 14.5, 4.6, 3.2, 2.4, 0.08, 'tile');
+    addCottage(b, 151, 9.8, 5.0, 3.5, 2.6, -0.1, 'thatch');
+    addCottage(b, 158, 12.2, 4.4, 3.2, 2.4, 0.24, 'blue');
+    // Rustic bamboo picket fence (柴扉竹篱)
+    for (let fx = 123; fx <= 141; fx += 1.4) {
+      const fz = 16.4 + Math.sin(fx * 0.2) * 0.8;
+      const fy = getTerrainHeight(fx, fz);
+      b.addBox(fx, fy + 0.55, fz, 0.14, 1.25, 0.14, C.bamboo, 0);
+    }
+    b.addBeam([123, getTerrainHeight(123, 16.4) + 0.8, 16.4], [141, getTerrainHeight(141, 16.4) + 0.8, 16.4], 0.07, C.bamboo, 4);
+    addFigure(b, 140, Math.max(0.5, getTerrainHeight(140, 17.5)), 17.5, 0.98, C.white, 'staff', 0);
+  }
+
+  // Spinning wooden waterwheel built in local origin so renderer rotates it continuously!
+  function buildWaterwheelMesh(gl) {
+    const b = createMeshBuilder();
+    const r = 2.6;
+    const w = 0.65;
+    // Twin circular timber rims
+    const segs = 16;
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      for (const sz of [-w * 0.5, w * 0.5]) {
+        b.addBeam([Math.cos(a0) * r, Math.sin(a0) * r, sz], [Math.cos(a1) * r, Math.sin(a1) * r, sz], 0.11, C.timberDark, 4);
+      }
+      // Paddle bucket between rims
+      b.addBox(Math.cos(a0) * (r + 0.18), Math.sin(a0) * (r + 0.18), 0, 0.45, 0.12, w + 0.18, C.deck, 0);
+    }
+    // 8 spokes + axle
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      b.addBeam([0, 0, 0], [Math.cos(a) * r, Math.sin(a) * r, 0], 0.08, C.timber, 4);
+    }
+    b.addBeam([0, 0, -w], [0, 0, w], 0.16, C.timberDark, 6);
+    return b.upload(gl);
+  }
+
+  // Overhanging Waterside Stilt Gallery extending into the calm bay (临水长廊水榭)
+  function buildWatersideGallery(b) {
+    const x0 = 56, z0 = 18;
+    const deckY = 2.6;
+    // Pilings in water
+    for (const dx of [-5, -2.5, 0, 2.5, 5, 8]) {
+      for (const dz of [-1.8, 1.8]) {
+        b.addTaperedCyl([x0 + dx, -3.0, z0 + dz], [x0 + dx, deckY, z0 + dz], 0.18, 0.15, C.timberDark, 6);
+      }
+    }
+    b.addBox(x0 + 1.5, deckY - 0.18, z0, 15.2, 0.38, 4.8, C.deck, 0);
+    // Covered walkway gallery wing
+    for (const dx of [-4.8, -2.0, 0.8]) {
+      for (const dz of [-1.7, 1.7]) {
+        b.addTaperedCyl([x0 + dx, deckY, z0 + dz], [x0 + dx, deckY + 3.4, z0 + dz], 0.14, 0.12, C.pillarRed, 6);
+      }
+    }
+    addSongRoof(b, x0 - 2.0, deckY + 3.3, z0, 8.2, 5.2, 1.85, C.roof, { eaveLift: 0.22 });
+    // Overhanging 2-story gazebo tip
+    b.addBox(x0 + 6.2, deckY + 1.9, z0, 4.4, 3.8, 4.4, C.wall, 0);
+    for (const dx of [4.1, 8.3]) {
+      for (const dz of [-2.1, 2.1]) {
+        b.addTaperedCyl([x0 + dx, deckY, z0 + dz], [x0 + dx, deckY + 4.3, z0 + dz], 0.16, 0.14, C.pillarRed, 6);
+      }
+    }
+    b.addBox(x0 + 6.2, deckY + 2.6, z0 + 2.25, 1.6, 1.2, 0.12, C.lantern, 0, 0, 1.0);
+    addSongRoof(b, x0 + 6.2, deckY + 4.2, z0, 6.8, 6.8, 2.55, C.roofBlue, { eaveLift: 0.28, doubleEave: true, finial: true });
+    addFigure(b, x0 - 1.2, deckY, z0 + 0.8, 0.96, C.white, null, 0);
+  }
+
+  // Wooden boat docks (木栈码头 extending cleanly out into river water!)
+  function buildDock(b, x, z, len, dirX, dirZ = 0) {
+    const y = 1.1;
+    const norm = Math.hypot(dirX, dirZ) || 1;
+    const ux = dirX / norm, uz = dirZ / norm;
+    const rotY = Math.atan2(-uz, ux);
+    for (let i = 0; i <= 5; i++) {
+      const f = len * (i / 5);
+      const px = x + ux * f;
+      const pz = z + uz * f;
+      for (const side of [-1.2, 1.2]) {
+        const sx = px - uz * side;
+        const sz = pz + ux * side;
+        b.addTaperedCyl([sx, -2.5, sz], [sx, y, sz], 0.14, 0.12, C.timberDark, 5);
+      }
+    }
+    b.addBox(x + ux * len * 0.5, y - 0.1, z + uz * len * 0.5, len, 0.24, 2.9, C.deck, rotY);
+    addFigure(b, x + ux * len * 0.82, y + 0.02, z + uz * len * 0.82, 0.94, C.robeOchre, 'pole', rotY);
+  }
+
+  // Classic Northern Song Bamboo Lever Fishing Dip-Net (临水渔罾)
+  function buildDipNet(b, x, z) {
+    const gy = Math.max(0.6, getTerrainHeight(x, z));
+    // Tiny thatched shelter
+    for (const dx of [-1.8, 0.2]) {
+      for (const dz of [-1.0, 1.0]) {
+        b.addTaperedCyl([x + dx, gy, z + dz], [x + dx, gy + 2.4, z + dz], 0.1, 0.09, C.timberDark, 5);
+      }
+    }
+    addSongRoof(b, x - 0.8, gy + 2.35, z, 3.2, 3.0, 1.25, C.thatch, { eaveLift: 0.08 });
+    addFigure(b, x - 0.8, gy, z, 0.95, C.white, null, 0.4);
+    // Fulcrum A-frame & bamboo lever reaching out over water (+Z)
+    b.addBeam([x - 0.9, gy + 0.8, z + 0.5], [x + 0.2, gy + 4.4, z + 6.8], 0.11, C.bamboo, 5);
+    b.addBeam([x - 1.2, gy, z + 2.4], [x - 0.2, gy + 2.6, z + 2.8], 0.1, C.timberDark, 5);
+    b.addBeam([x + 0.8, gy, z + 2.4], [x - 0.2, gy + 2.6, z + 2.8], 0.1, C.timberDark, 5);
+    // Drop rope & bowed square net dipping gently to waterline
+    const topP = [x + 0.2, gy + 4.4, z + 6.8];
+    const hubP = [x + 0.2, 2.0, z + 6.8];
+    b.addBeam(topP, hubP, 0.04, C.ink || C.timberDark, 4);
+    for (const [cx, cz] of [[-2.4, -2.4], [2.4, -2.4], [2.4, 2.4], [-2.4, 2.4]]) {
+      b.addBeam(hubP, [x + 0.2 + cx, 0.25, z + 6.8 + cz], 0.06, C.bamboo, 4);
+    }
+    b.addFlatQuad(
+      [x - 2.1, 0.35, z + 4.5],
+      [x + 2.5, 0.35, z + 4.5],
+      [x + 2.5, 0.35, z + 9.1],
+      [x - 2.1, 0.35, z + 9.1],
+      hexRGB('#4e5950'),
+      0.12
+    );
+  }
+
+  // Tiered 5-Story Song Timber Pagoda (半山五层古塔)
+  function addPagoda(b, x, y, z, stories = 5, scale = 1.0) {
+    // Stone octagonal pedestal
+    b.addBox(x, y + 0.8 * scale, z, 5.8 * scale, 2.4 * scale, 5.8 * scale, C.stone, 0);
+    let cy = y + 2.0 * scale;
+    for (let s = 0; s < stories; s++) {
+      const f = 1 - s * 0.12;
+      const bw = 4.2 * f * scale;
+      const bh = (2.6 - s * 0.15) * scale;
+      b.addBox(x, cy + bh * 0.5, z, bw, bh, bw, C.wall, 0);
+      // 4 vermilion corner columns
+      for (const sx of [-bw * 0.5, bw * 0.5]) {
+        for (const sz of [-bw * 0.5, bw * 0.5]) {
+          b.addBox(x + sx, cy + bh * 0.5, z + sz, 0.25 * scale, bh + 0.1, 0.25 * scale, C.pillarRed, 0);
+        }
+      }
+      // Glowing arched window on front
+      b.addBox(x, cy + bh * 0.45, z + bw * 0.51, bw * 0.26, bh * 0.52, 0.12, C.lantern, 0, 0, 1.0);
+      addSongRoof(b, x, cy + bh - 0.1, z, bw * 1.72, bw * 1.72, 1.45 * f * scale, C.roofBlue, {
+        eaveLift: 0.32,
+        ridgeRatio: 0.3,
+      });
+      cy += bh + 0.95 * f * scale;
+    }
+    // Tall bronze spire finial (塔刹)
+    b.addTaperedCyl([x, cy, z], [x, cy + 3.4 * scale, z], 0.22 * scale, 0.04 * scale, C.gold, 6);
+    b.addEllipsoid(x, cy + 1.5 * scale, z, 0.28 * scale, 0.24 * scale, 0.28 * scale, C.gold, 6, 4);
+  }
+
+  // Hillside Monastery & Cliffside Viewing Pavilions
+  function buildTemplesAndPavilions(b) {
+    // 1. Main Peak Hillside Temple + 5-Story Pagoda (x=94, z=-36, y=27.5)
+    const ty = getTerrainHeight(94, -36);
+    b.addBox(94, ty - 1.5, -36, 17, 5.0, 10, C.stone, -0.15);
+    // Flanking monastery wings
+    for (const dx of [-5.8, 5.8]) {
+      b.addBox(94 + dx, ty + 2.2, -36, 4.2, 2.8, 3.8, C.wall, -0.15);
+      addSongRoof(b, 94 + dx, ty + 3.55, -36, 6.2, 5.6, 2.1, C.roofBlue, { eaveLift: 0.26, rotY: -0.15 });
+    }
+    // Main sanctuary hall
+    b.addBox(94, ty + 2.8, -36, 6.4, 3.8, 4.8, C.wall, -0.15);
+    for (const dx of [-3.1, -1.0, 1.0, 3.1]) {
+      b.addTaperedCyl([94 + dx, ty + 0.9, -33.5], [94 + dx, ty + 4.7, -33.5], 0.18, 0.16, C.pillarRed, 6);
+    }
+    b.addBox(94, ty + 2.5, -33.55, 2.2, 1.6, 0.15, C.lantern, -0.15, 0, 1.0);
+    addSongRoof(b, 94, ty + 4.6, -36, 10.6, 8.2, 3.1, C.roofBlue, { eaveLift: 0.28, doubleEave: true, finial: true, rotY: -0.15 });
+    // Majestic 5-story pagoda beside the monastery
+    addPagoda(b, 101.5, ty + 0.6, -37.5, 5, 0.95);
+
+    // 2. Left Layered Massif Hillside Pavilion (半山飞阁 · x=-68, z=-28)
+    const ly = getTerrainHeight(-68, -28);
+    b.addBox(-68, ly - 1.4, -28, 7.6, 4.6, 7.6, C.stone, 0.2);
+    for (const dx of [-2.6, 2.6]) {
+      for (const dz of [-2.6, 2.6]) {
+        b.addTaperedCyl([-68 + dx, ly + 0.9, -28 + dz], [-68 + dx, ly + 4.6, -28 + dz], 0.2, 0.18, C.pillarRed, 6);
+      }
+    }
+    b.addBox(-68, ly + 3.0, -28, 1.8, 1.5, 1.8, C.lantern, 0.2, 0, 1.0);
+    addSongRoof(b, -68, ly + 4.5, -28, 8.8, 8.8, 3.2, C.roofBlue, { eaveLift: 0.3, doubleEave: true, finial: true, rotY: 0.2 });
+
+    // 3. Far-West Headland Pavilion (x=-156, z=26)
+    const wy = getTerrainHeight(-156, 26);
+    b.addBox(-156, wy - 1.0, 26, 6.8, 3.8, 6.8, C.stone, 0.35);
+    for (const dx of [-2.2, 2.2]) {
+      for (const dz of [-2.2, 2.2]) {
+        b.addTaperedCyl([-156 + dx, wy + 0.8, 26 + dz], [-156 + dx, wy + 4.2, 26 + dz], 0.18, 0.16, C.pillarRed, 6);
+      }
+    }
+    addSongRoof(b, -156, wy + 4.1, 26, 7.6, 7.6, 2.7, C.roofBlue, { eaveLift: 0.28, finial: true, rotY: 0.35 });
+  }
+
+  // Arched wooden footbridge spanning mountain stream / cove
+  function addArchedFootbridge(b, p0, p1, archH = 2.6, width = 2.0) {
+    const segs = 12;
+    const hw = width * 0.5;
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs, t1 = (i + 1) / segs;
+      const x0 = p0[0] + (p1[0] - p0[0]) * t0;
+      const z0 = p0[2] + (p1[2] - p0[2]) * t0;
+      const y0 = p0[1] + (p1[1] - p0[1]) * t0 + Math.sin(t0 * Math.PI) * archH;
+      const x1 = p0[0] + (p1[0] - p0[0]) * t1;
+      const z1 = p0[2] + (p1[2] - p0[2]) * t1;
+      const y1 = p0[1] + (p1[1] - p0[1]) * t1 + Math.sin(t1 * Math.PI) * archH;
+      b.addFlatQuad([x0, y0, z0 + hw], [x1, y1, z1 + hw], [x1, y1, z1 - hw], [x0, y0, z0 - hw], C.deck);
+      b.addBeam([x0, y0 - 0.18, z0 + hw], [x1, y1 - 0.18, z1 + hw], 0.12, C.timberDark, 4);
+      b.addBeam([x0, y0 - 0.18, z0 - hw], [x1, y1 - 0.18, z1 - hw], 0.12, C.timberDark, 4);
+      b.addBeam([x0, y0 + 0.72, z0 + hw], [x1, y1 + 0.72, z1 + hw], 0.06, C.pillarRed, 4);
+      b.addBeam([x0, y0 + 0.72, z0 - hw], [x1, y1 + 0.72, z1 - hw], 0.06, C.pillarRed, 4);
+    }
+  }
+
+  // Reusable local-space wooden boat mesh (bow pointing +X!)
+  function buildBoatMesh(gl, type = 'awning') {
+    const b = createMeshBuilder();
+    // Slender upturned Northern Song wooden hull
+    b.addBox(0, 0.25, 0, 5.2, 0.55, 1.55, C.timber, 0);
+    // Upturned prow & stern tips
+    b.addBeam([2.4, 0.35, 0], [3.55, 1.0, 0], 0.35, C.timberDark, 5);
+    b.addBeam([-2.4, 0.35, 0], [-3.4, 0.92, 0], 0.35, C.timberDark, 5);
+
+    if (type === 'awning') {
+      // Woven bamboo curved awning cabin (乌篷船)
+      b.addEllipsoid(0.15, 0.7, 0, 1.45, 1.05, 0.88, C.bamboo, 8, 5, 0, 0, true);
+      // Warm interior paper lantern glow for Dusk / Night mode!
+      b.addEllipsoid(0.15, 0.85, 0, 0.28, 0.28, 0.28, C.lantern, 6, 4, 0, 1.0);
+      // Standing boatman at stern
+      addFigure(b, -1.9, 0.48, 0, 0.95, C.white, 'staff', 0);
+    } else if (type === 'sail') {
+      // Tall mast & gently billowing ribbed Song junk sail (风帆)
+      b.addTaperedCyl([0.2, 0.4, 0], [0.2, 6.8, 0], 0.11, 0.06, C.timberDark, 5);
+      // Slightly curved billowing sail quad
+      for (let i = 0; i < 4; i++) {
+        const y0 = 1.6 + i * 1.15;
+        const y1 = y0 + 1.15;
+        const bow0 = Math.sin((i / 4) * Math.PI) * 0.45;
+        const bow1 = Math.sin(((i + 1) / 4) * Math.PI) * 0.45;
+        b.addFlatQuad([0.25, y0, -1.7], [0.25 + bow0, y0, 1.7], [0.25 + bow1, y1, 1.55], [0.25, y1, -1.55], C.sail, 0.35);
+        b.addFlatQuad([0.25 + bow0, y0, 1.7], [0.25, y0, -1.7], [0.25, y1, -1.55], [0.25 + bow1, y1, 1.55], C.sail, 0.35);
+        // Horizontal bamboo batten
+        b.addBeam([0.25, y0, -1.72], [0.25 + bow0, y0, 1.72], 0.04, C.timberDark, 4);
+      }
+      addFigure(b, -1.8, 0.48, 0, 0.9, C.robeJade, null, 0);
+    } else {
+      // Open fishing skiff with seated fisherman
+      addFigure(b, 0.1, 0.4, 0, 0.92, C.white, null, 0);
+      b.addBeam([0.25, 1.0, 0.2], [2.8, 1.9, 1.2], 0.03, C.bamboo, 4);
+    }
+
+    return b.upload(gl);
+  }
+
+  function buildAllArchitecture(gl) {
+    const b = createMeshBuilder();
+    buildLongBridge(b);
+    buildVillages(b);
+    buildWatersideGallery(b);
+    buildDock(b, -38.5, 19.5, 8.5, -0.7, 0.7);
+    buildDock(b, 141, 22.8, 8.5, 0.15, 0.98);
+    buildDipNet(b, 162, 20.8);
+    buildTemplesAndPavilions(b);
+    // Arched footbridges over west cove and waterfall mountain brook
+    addArchedFootbridge(b, [-60, 2.2, 22], [-53, 2.7, 13], 2.5, 2.0);
+    addArchedFootbridge(b, [54.5, 2.0, 4.5], [64, 2.0, 5.2], 2.1, 1.9);
+
+    return {
+      staticMesh: b.upload(gl),
+      waterwheelMesh: buildWaterwheelMesh(gl),
+      waterwheelPos: [-40.6, 1.85, 8.4],
+      boatMeshes: {
+        awning: buildBoatMesh(gl, 'awning'),
+        sail: buildBoatMesh(gl, 'sail'),
+        fishing: buildBoatMesh(gl, 'fishing'),
+      },
+    };
+  }
+
+  global.QLJS3D = global.QLJS3D || {};
+  global.QLJS3D.arch3d = { buildAllArchitecture };
+})(window);
+
+
+/* ===== nature3d.js ===== */
+// 3D Northern Song flora (gnarled pines, dotted broadleaf, cinnabar/blossom jiaye, weeping willows),
+// shore boulders, swaying reeds, 3-tier animated waterfall + brook ribbons, mist ribbons & wild geese
+(function (global) {
+  'use strict';
+
+  const { createRNG, hexRGB } = global.QLJS3D.math;
+  const { getTerrainHeight } = global.QLJS3D.terrain;
+  const { createMeshBuilder } = global.QLJS3D.gl;
+
+  const F = {
+    bark: hexRGB('#3c2d20'),
+    pineDeep: hexRGB('#1b4539'),
+    pineMid: hexRGB('#2d624d'),
+    pineLight: hexRGB('#4e8467'),
+    malachite: hexRGB('#3c785c'),
+    paleGreen: hexRGB('#7ba580'),
+    azuriteLeaf: hexRGB('#24556b'),
+    autumn: hexRGB('#b56235'),
+    autumnLight: hexRGB('#cc8448'),
+    blossom: hexRGB('#e8dec4'),
+    willow: hexRGB('#6c9d74'),
+    willowTip: hexRGB('#8cb888'),
+    rockTop: hexRGB('#396954'),
+    rockSide: hexRGB('#8e6b43'),
+    reed: hexRGB('#4b6248'),
+    bird: hexRGB('#231d16'),
+  };
+
+  // Gnarled Northern Song pine (古松 — curving trunk + reaching boughs + layered needle pads)
+  function addPine(b, x, z, scale, rng) {
+    const gy = getTerrainHeight(x, z);
+    if (gy < 0.25) return;
+    const h = rng.range(6.0, 9.2) * scale;
+    const leanX = rng.range(-1.6, 1.6) * scale;
+    const leanZ = rng.range(-1.6, 1.6) * scale;
+
+    const p0 = [x, gy - 0.5, z];
+    const p1 = [x + leanX * 0.45, gy + h * 0.48, z + leanZ * 0.45];
+    const p2 = [x + leanX, gy + h * 0.92, z + leanZ];
+    b.addTaperedCyl(p0, p1, 0.38 * scale, 0.26 * scale, F.bark, 5);
+    b.addTaperedCyl(p1, p2, 0.26 * scale, 0.16 * scale, F.bark, 5);
+
+    const tiers = rng.int(3, 4);
+    for (let t = 0; t < tiers; t++) {
+      const f = 0.48 + (t / (tiers - 1)) * 0.5;
+      const ax = x + leanX * f;
+      const ay = gy + h * f;
+      const az = z + leanZ * f;
+      const count = t === tiers - 1 ? 1 : 2;
+      for (let k = 0; k < count; k++) {
+        const ang = rng.range(0, Math.PI * 2);
+        const reach = (t === tiers - 1 ? 0.2 : rng.range(1.6, 2.9)) * scale;
+        const bx = ax + Math.cos(ang) * reach;
+        const bz = az + Math.sin(ang) * reach;
+        const by = ay + rng.range(-0.2, 0.5) * scale;
+        b.addBeam([ax, ay, az], [bx, by, bz], 0.1 * scale, F.bark, 4);
+        const padR = (2.1 - t * 0.22) * scale * rng.range(0.85, 1.18);
+        const padH = 0.72 * scale;
+        b.addEllipsoid(bx, by + 0.15 * scale, bz, padR, padH, padR * 0.92, t === 0 ? F.pineDeep : F.pineMid, 8, 4, 0.25, 0, true);
+        if (t === tiers - 1 || rng.chance(0.5)) {
+          b.addEllipsoid(bx, by + 0.42 * scale, bz, padR * 0.62, padH * 0.55, padR * 0.58, F.pineLight, 6, 3, 0.28, 0, true);
+        }
+      }
+    }
+  }
+
+  // Broadleaf / Jiaye / Autumn accent tree (点叶树与双勾夹叶丹枫)
+  function addBroadleaf(b, x, z, scale, style, rng) {
+    const gy = getTerrainHeight(x, z);
+    if (gy < 0.25) return;
+    const h = rng.range(5.2, 8.0) * scale;
+    const leanX = rng.range(-1.1, 1.1) * scale;
+    const leanZ = rng.range(-1.1, 1.1) * scale;
+
+    const p0 = [x, gy - 0.5, z];
+    const p1 = [x + leanX * 0.5, gy + h * 0.48, z + leanZ * 0.5];
+    const p2 = [x + leanX, gy + h * 0.82, z + leanZ];
+    b.addTaperedCyl(p0, p1, 0.32 * scale, 0.21 * scale, F.bark, 5);
+    b.addTaperedCyl(p1, p2, 0.21 * scale, 0.13 * scale, F.bark, 5);
+
+    let mainC, hiC;
+    if (style === 'autumn') { mainC = F.autumn; hiC = F.autumnLight; }
+    else if (style === 'blossom') { mainC = F.blossom; hiC = F.paleGreen; }
+    else if (style === 'azurite') { mainC = F.azuriteLeaf; hiC = F.malachite; }
+    else if (style === 'pale') { mainC = F.paleGreen; hiC = F.pineLight; }
+    else { mainC = F.malachite; hiC = F.paleGreen; }
+
+    // 3 overlapping airy foliage tufts
+    for (let k = 0; k < 3; k++) {
+      const ang = (k / 3) * Math.PI * 2 + rng.range(-0.4, 0.4);
+      const off = (k === 0 ? 0.2 : 1.15) * scale;
+      const cx = p2[0] + Math.cos(ang) * off;
+      const cz = p2[2] + Math.sin(ang) * off;
+      const cy = p2[1] + (k === 0 ? 0.9 : 0.2) * scale;
+      const r = (k === 0 ? 1.9 : 1.45) * scale;
+      b.addEllipsoid(cx, cy, cz, r, r * 0.68, r, k === 0 ? mainC : hiC, 7, 4, 0.38, 0, true);
+    }
+  }
+
+  // Waterside weeping willow (临水垂柳) gently swaying in breeze
+  function addWillow(b, x, z, scale, rng) {
+    const gy = getTerrainHeight(x, z);
+    if (gy < 0.15) return;
+    const h = 6.8 * scale;
+    const ang = rng.range(0, Math.PI * 2);
+    const lx = Math.cos(ang) * 1.4 * scale;
+    const lz = Math.sin(ang) * 1.4 * scale;
+    b.addTaperedCyl([x, gy - 0.3, z], [x + lx, gy + h * 0.8, z + lz], 0.32 * scale, 0.16 * scale, F.bark, 5);
+    const cx = x + lx;
+    const cy = gy + h * 0.82;
+    const cz = z + lz;
+    b.addEllipsoid(cx, cy + 0.5 * scale, cz, 2.5 * scale, 1.35 * scale, 2.5 * scale, F.willow, 8, 4, 0.45, 0, true);
+    // Hanging curtain strands swaying dynamically in vertex shader!
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const rad = rng.range(1.1, 2.2) * scale;
+      const sx = cx + Math.cos(a) * rad;
+      const sz = cz + Math.sin(a) * rad;
+      const len = rng.range(3.2, 5.2) * scale;
+      b.addBeam([sx, cy, sz], [sx, cy - len, sz], 0.08 * scale, F.willowTip, 3, 0.15, 1.0);
+    }
+  }
+
+  // Angular shoreline boulders (矶石)
+  function addRock(b, x, z, scale, rng) {
+    const gy = getTerrainHeight(x, z);
+    const r = rng.range(1.2, 2.8) * scale;
+    b.addEllipsoid(x, gy + r * 0.25, z, r * 1.3, r * 0.72, r * 1.05, F.rockSide, 6, 3, 0, 0, true);
+    b.addEllipsoid(x, gy + r * 0.55, z, r * 0.95, r * 0.45, r * 0.8, F.rockTop, 6, 3, 0, 0, true);
+  }
+
+  // Swaying shoreline reed cluster (芦苇)
+  function addReeds(b, x, z, count, rng) {
+    for (let i = 0; i < count; i++) {
+      const rx = x + rng.range(-3.2, 3.2);
+      const rz = z + rng.range(-2.2, 2.2);
+      const gy = getTerrainHeight(rx, rz);
+      if (gy < -0.55 || gy > 0.85) continue;
+      const h = rng.range(1.6, 2.9);
+      b.addBeam([rx, gy - 0.1, rz], [rx + rng.range(-0.4, 0.4), gy + h, rz + rng.range(-0.4, 0.4)], 0.045, F.reed, 3, 0, 0.9);
+    }
+  }
+
+  function buildFloraAndRocks(gl) {
+    const rng = createRNG(1113);
+    const b = createMeshBuilder();
+
+    // Curated scenic tree groves matching our 5 chapters
+    const groves = [
+      // Right bridgehead village & gallery
+      [40, 12, 7, 1.05, 0.45],
+      [54, 11, 8, 1.0, 0.4],
+      [68, 13, 7, 0.98, 0.45],
+      // Left bridgehead village
+      [-40, 12, 7, 1.05, 0.45],
+      [-56, 13, 8, 1.02, 0.45],
+      [-68, 22, 6, 0.96, 0.5],
+      // Opening fishing village (东岸渔村)
+      [123, 12, 8, 1.08, 0.42],
+      [144, 12, 8, 1.04, 0.4],
+      [164, 13, 6, 0.96, 0.45],
+      // Hillside monastery & 5-story pagoda frame
+      [85, -33, 6, 0.85, 0.6],
+      [105, -34, 6, 0.82, 0.55],
+      // Left hillside pavilion frame
+      [-74, -26, 6, 0.86, 0.6],
+      [-60, -25, 5, 0.82, 0.5],
+      // Upper mountain ridge miniature pines (山巅远树!)
+      [62, -46, 5, 0.72, 0.8],
+      [86, -54, 5, 0.7, 0.8],
+      [-82, -52, 5, 0.72, 0.8],
+      [-152, 27, 6, 0.95, 0.6],
+      // Foreground framing low spits
+      [-76, 59, 9, 1.25, 0.55],
+      [82, 57, 10, 1.28, 0.52],
+    ];
+
+    // Clean exclusion check so NO tree ever blocks the Long Bridge, archways, monastery front door, or cottages!
+    function isTreeClear(tx, tz) {
+      if (Math.abs(tx) < 40.5 && Math.abs(tz - 10) < 7.2) return false;       // Long Bridge corridor + archways
+      if (tx > 86 && tx < 105 && tz > -42 && tz < -29.5) return false;        // Main Peak temple & pagoda courtyard
+      if (tx > -74 && tx < -62 && tz > -34 && tz < -22) return false;         // Left hillside pavilion terrace
+      if (tx > 41 && tx < 55 && tz > 3 && tz < 14) return false;              // Right bridgehead village
+      if (tx > -55 && tx < -41 && tz > 3.5 && tz < 14) return false;          // Left bridgehead village
+      if (tx > 125 && tx < 140 && tz > 5.5 && tz < 16.5) return false;        // Opening village west cottages
+      if (tx > 147 && tx < 161 && tz > 7.5 && tz < 15.5) return false;        // Opening village east cottages
+      if (tx > 158 && tx < 166 && tz > 16 && tz < 25) return false;           // Bamboo dip-net shelter
+      if (Math.abs(tx - 59) < 4.5 && tz > -20 && tz < 14) return false;       // Waterfall brook channel
+      return true;
+    }
+
+    for (const [gx, gz, cnt, sc, pineRatio] of groves) {
+      for (let i = 0; i < cnt; i++) {
+        const tx = gx + rng.range(-8.5, 8.5);
+        const tz = gz + rng.range(-5.5, 5.5);
+        if (!isTreeClear(tx, tz)) continue;
+        const gy = getTerrainHeight(tx, tz);
+        if (gy < 0.65) continue;
+        const roll = rng.next();
+        if (roll < pineRatio) addPine(b, tx, tz, sc * rng.range(0.82, 1.22), rng);
+        else {
+          const st = rng.chance(0.26) ? 'autumn' : rng.chance(0.22) ? 'blossom' : rng.chance(0.22) ? 'azurite' : rng.chance(0.25) ? 'pale' : 'green';
+          addBroadleaf(b, tx, tz, sc * rng.range(0.8, 1.2), st, rng);
+        }
+      }
+    }
+
+    // Graceful waterside weeping willows framing bays
+    const willows = [
+      [-39.5, 16.5], [-56.5, 18.2], [41.5, 15.8], [124.5, 16.8], [148.5, 18.0],
+    ];
+    for (const [wx, wz] of willows) addWillow(b, wx, wz, rng.range(0.92, 1.15), rng);
+
+    // Shoreline angular mossy boulders
+    const rockSpots = [
+      [-36, 17], [-66, 26], [37, 16], [56, 12], [63, 10], [59, -12], [118, 18], [169, 17], [-88, 63], [-64, 62], [70, 62], [94, 61],
+    ];
+    for (const [rx, rz] of rockSpots) {
+      for (let k = 0; k < 3; k++) {
+        addRock(b, rx + rng.range(-3.5, 3.5), rz + rng.range(-2.5, 2.5), rng.range(0.75, 1.35), rng);
+      }
+    }
+
+    // Reed marshes along tranquil coves
+    for (const [rx, rz] of [[-52, 22], [-72, 26], [70, 22], [116, 21], [156, 22], [174, 18], [-128, 45]]) {
+      addReeds(b, rx, rz, 14, rng);
+    }
+
+    return b.upload(gl);
+  }
+
+  // Build 3-tier animated waterfall + winding mountain brook ribbon mesh
+  function buildWaterfallMesh(gl) {
+    const pos = [];
+    const uv = [];
+    const idx = [];
+    let vc = 0;
+
+    function addRibbon(pts, wStart, wEnd) {
+      const start = vc;
+      for (let i = 0; i < pts.length; i++) {
+        const f = i / (pts.length - 1);
+        const w = (wStart + (wEnd - wStart) * f) * 0.5;
+        const p = pts[i];
+        pos.push(p[0] - w, p[1], p[2]);
+        uv.push(0, f);
+        pos.push(p[0] + w, p[1], p[2]);
+        uv.push(1, f);
+        vc += 2;
+      }
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = start + i * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+
+    // Tiered cascade curving cleanly down the gorge at x≈60, z=-45 -> -14
+    const cascadePts = [];
+    for (let i = 0; i <= 18; i++) {
+      const f = i / 18;
+      const z = -45 + f * 31;
+      const x = 60.2 + Math.sin(f * Math.PI * 2.2) * 1.4;
+      const y = Math.max(0.25, getTerrainHeight(x, z) + 0.55);
+      cascadePts.push([x, y, z]);
+    }
+    addRibbon(cascadePts, 3.2, 6.2);
+
+    // Winding mountain brook from plunge pool (z=-14) flowing under arched footbridge to river bay (z=+14)
+    const brookPts = [];
+    for (let i = 0; i <= 14; i++) {
+      const f = i / 14;
+      const z = -14 + f * 26;
+      const x = 59 + Math.sin((z + 18) * 0.14) * 3.2;
+      brookPts.push([x, 0.2, z]);
+    }
+    addRibbon(brookPts, 4.2, 6.4);
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const bp = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, bp);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+    const bu = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, bu);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uv), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+
+    const be = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, be);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, count: idx.length, idxType: gl.UNSIGNED_SHORT, buffers: [bp, bu, be] };
+  }
+
+  // Soft curved horizontal layered silk valley mist ribbons (烟岚云气)
+  function buildMistRibbons(gl) {
+    const pos = [];
+    const uv = [];
+    const alpha = [];
+    const idx = [];
+    let vc = 0;
+
+    // [cx, y, cz, width, height, opacity]
+    const bands = [
+      [0, 15, -96, 185, 26, 0.42],
+      [-20, 24, -120, 230, 32, 0.44],
+      [78, 18, -28, 128, 20, 0.34],
+      [-74, 16, -24, 122, 20, 0.34],
+      [142, 12, -18, 112, 17, 0.28],
+      [58, 3.6, -12, 28, 9.5, 0.48], // Waterfall plunge pool mist cushion!
+      [-132, 15, -64, 148, 22, 0.34],
+      [125, 21, -96, 165, 26, 0.36],
+    ];
+
+    for (const [cx, y, cz, w, h, a] of bands) {
+      const start = vc;
+      const hw = w * 0.5, hh = h * 0.5;
+      // Vertical softly arched silk veil facing south bay
+      pos.push(cx - hw, y - hh, cz + 2); uv.push(0, 0); alpha.push(a);
+      pos.push(cx + hw, y - hh, cz - 2); uv.push(1, 0); alpha.push(a);
+      pos.push(cx + hw, y + hh, cz - 2); uv.push(1, 1); alpha.push(a);
+      pos.push(cx - hw, y + hh, cz + 2); uv.push(0, 1); alpha.push(a);
+      idx.push(start, start + 1, start + 2, start, start + 2, start + 3);
+      vc += 4;
+    }
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const bp = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, bp);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+    const bu = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, bu);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uv), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+
+    const ba = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, ba);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(alpha), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0);
+
+    const be = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, be);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, count: idx.length, idxType: gl.UNSIGNED_SHORT, buffers: [bp, bu, ba, be] };
+  }
+
+  // Soaring ink wild goose mesh (长空归雁) — wings flap gently via vertex shader sway weight!
+  function buildBirdMesh(gl) {
+    const b = createMeshBuilder();
+    // Body
+    b.addEllipsoid(0, 0, 0, 0.28, 0.14, 0.72, F.bird, 6, 3);
+    // Swept wings with high sway weight on wingtips for natural flapping
+    b.addFlatTri([0, 0.05, 0.3], [-2.1, 0.25, -0.35], [0, 0.02, -0.3], F.bird, 0.9);
+    b.addFlatTri([0, 0.05, 0.3], [0, 0.02, -0.3], [2.1, 0.25, -0.35], F.bird, 0.9);
+    return b.upload(gl);
+  }
+
+  global.QLJS3D = global.QLJS3D || {};
+  global.QLJS3D.nature3d = {
+    buildFloraAndRocks,
+    buildWaterfallMesh,
+    buildMistRibbons,
+    buildBirdMesh,
+  };
+})(window);
+
+
+/* ===== audio.js ===== */
+// Procedural Web Audio API soundscape: soft mountain breeze, distant river/waterfall murmur
+// & sparse Northern Song pentatonic guqin-inspired plucks (user-toggled, muted by default)
+(function (global) {
+  'use strict';
+
+  function createSoundscape() {
+    let ctx = null;
+    let master = null;
+    let noteTimer = null;
+    let enabled = false;
+
+    // Traditional Chinese pentatonic scale (宫商角徵羽 — D major pentatonic)
+    const FREQS = [146.83, 164.81, 185.0, 220.0, 246.94, 293.66, 329.63, 369.99, 440.0];
+
+    function pluckGuqin() {
+      if (!ctx || !enabled) return;
+      const now = ctx.currentTime;
+      const freq = FREQS[Math.floor(Math.random() * FREQS.length)];
+      const osc = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      // Subtle silk-string pitch slide (吟揉余韵)
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.003, now + 0.14);
+      osc.frequency.exponentialRampToValueAtTime(freq, now + 0.95);
+
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 2, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(freq * 3.8, now);
+      filter.frequency.exponentialRampToValueAtTime(freq * 1.2, now + 2.8);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.055, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
+
+      osc.connect(filter);
+      osc2.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
+
+      osc.start(now);
+      osc2.start(now);
+      osc.stop(now + 3.6);
+      osc2.stop(now + 3.6);
+
+      // Schedule next sparse poetic note
+      noteTimer = setTimeout(pluckGuqin, 2600 + Math.random() * 4400);
+    }
+
+    function initAudio() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = 0.0001;
+      master.connect(ctx.destination);
+
+      // Filtered pink-ish breeze & distant waterfall bed
+      const bufLen = ctx.sampleRate * 3;
+      const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < bufLen; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.950 * b2 + w * 0.048;
+        data[i] = (b0 + b1 + b2 + w * 0.02) * 0.55;
+      }
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      noise.loop = true;
+
+      const lpf = ctx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.value = 460;
+
+      const nGain = ctx.createGain();
+      nGain.gain.value = 0.24;
+
+      noise.connect(lpf);
+      lpf.connect(nGain);
+      nGain.connect(master);
+      noise.start();
+      return true;
+    }
+
+    function toggle() {
+      if (!ctx && !initAudio()) return false;
+      if (ctx.state === 'suspended') ctx.resume();
+      enabled = !enabled;
+      const now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setTargetAtTime(enabled ? 0.65 : 0.0001, now, 0.35);
+      if (enabled) {
+        if (!noteTimer) noteTimer = setTimeout(pluckGuqin, 700);
+      } else if (noteTimer) {
+        clearTimeout(noteTimer);
+        noteTimer = null;
+      }
+      return enabled;
+    }
+
+    return {
+      toggle,
+      isEnabled: () => enabled,
+    };
+  }
+
+  global.QLJS3D = global.QLJS3D || {};
+  global.QLJS3D.audio = { createSoundscape };
+})(window);
+
+
+/* ===== app3d.js ===== */
+// Real-Time 3D Interactive Tour Engine for 《千里江山图》 (Pure WebGL2, Zero Dependencies)
+(function (global) {
+  'use strict';
+
+  const { clamp, lerp, v3, m4, sampleSpline, hexRGB } = global.QLJS3D.math;
+  const { BRIDGE, getBridgeDeckY, isOnBridge, getTerrainHeight, buildTerrainMesh, buildHorizonRing, buildShoreHeightTexture, buildWaterMesh } = global.QLJS3D.terrain;
+  const { createProgram, drawMesh } = global.QLJS3D.gl;
+  const shaders = global.QLJS3D.shaders;
+  const { buildAllArchitecture } = global.QLJS3D.arch3d;
+  const { buildFloraAndRocks, buildWaterfallMesh, buildMistRibbons, buildBirdMesh } = global.QLJS3D.nature3d;
+  const { createSoundscape } = global.QLJS3D.audio;
+
+  // 4 Authentic Lighting / Time-of-Day Moods
+  const MOODS = [
+    {
+      id: 'classic',
+      name: '青绿正午',
+      skyTop: hexRGB('#b89b66'),
+      skyMid: hexRGB('#cfb580'),
+      skyHorizon: hexRGB('#e6dab8'),
+      silkBase: hexRGB('#ccb17c'),
+      mistColor: hexRGB('#e4d7b6'),
+      sunColor: hexRGB('#fff0c8'),
+      sunDir: [-0.48, 0.56, 0.67],
+      lightTint: [1.06, 1.01, 0.92],
+      shadowTint: [0.76, 0.80, 0.82],
+      mistDensity: 0.92,
+      nightMode: 0.0,
+    },
+    {
+      id: 'dawn',
+      name: '晨岚微熹',
+      skyTop: hexRGB('#8ca0a6'),
+      skyMid: hexRGB('#c8ccc0'),
+      skyHorizon: hexRGB('#eee3cb'),
+      silkBase: hexRGB('#d4ccb4'),
+      mistColor: hexRGB('#ece4d2'),
+      sunColor: hexRGB('#ffdfa8'),
+      sunDir: [0.72, 0.28, -0.62],
+      lightTint: [1.08, 0.98, 0.88],
+      shadowTint: [0.70, 0.78, 0.86],
+      mistDensity: 1.18,
+      nightMode: 0.0,
+    },
+    {
+      id: 'dusk',
+      name: '暮霭金辉',
+      skyTop: hexRGB('#6c645e'),
+      skyMid: hexRGB('#b8895e'),
+      skyHorizon: hexRGB('#e6b67d'),
+      silkBase: hexRGB('#c49c68'),
+      mistColor: hexRGB('#dfb484'),
+      sunColor: hexRGB('#ffd084'),
+      sunDir: [-0.82, 0.22, -0.45],
+      lightTint: [1.22, 0.92, 0.66],
+      shadowTint: [0.58, 0.56, 0.68],
+      mistDensity: 0.98,
+      nightMode: 0.34,
+    },
+    {
+      id: 'moon',
+      name: '月夜寒江',
+      skyTop: hexRGB('#101d2e'),
+      skyMid: hexRGB('#1c334a'),
+      skyHorizon: hexRGB('#3a556e'),
+      silkBase: hexRGB('#54697a'),
+      mistColor: hexRGB('#395066'),
+      sunColor: hexRGB('#cfe2f6'),
+      sunDir: [0.35, 0.48, -0.78],
+      lightTint: [0.82, 0.94, 1.12],
+      shadowTint: [0.42, 0.52, 0.68],
+      mistDensity: 0.86,
+      nightMode: 0.92,
+    },
+  ];
+
+  const STAGES = [
+    { id: 1, name: '一 · 素绢墨稿', note: '第一遍 · 素绢墨稿 — 古绢之上仅留峰峦轮廓与披麻皴法，可自由旋转细观墨韵骨架。' },
+    { id: 2, name: '二 · 赭石打底', note: '第二遍 · 赭石打底 — 暖赭铺陈坡脚沙汀与向阳峭壁亮面，江山初具骨肉温润。' },
+    { id: 3, name: '三 · 石绿赋彩', note: '第三遍 · 石绿赋彩 — 三绿二绿层叠罩染山腰丘壑，烟岚雾气渐次浮生。' },
+    { id: 4, name: '四 · 石青点染', note: '第四遍 · 石青点染 — 头青二青重染峰巅，攒三聚五苔点缀于苍翠山脊。' },
+    { id: 5, name: '五 · 全卷成画', note: '五遍设色齐备 — 长桥水亭、五层古塔、飞瀑渔罾、扁舟归雁尽数入画！' },
+  ];
+
+  // Curated 3D scenic viewpoints (right-to-left traditional Song handscroll sequence)
+  const VISTAS = [
+    {
+      id: 'overview',
+      name: '全览',
+      pos: [0, 34, 134],
+      target: [2, 24, -24],
+      caption: '全卷俯瞰 — 东望渔村沙汀，中横长桥水亭，北倚叠嶂远岫，主峰飞瀑雄峙云端。',
+    },
+    {
+      id: 'opening',
+      name: '一·渔村沙汀',
+      pos: [154, 18, 56],
+      target: [144, 7, 11],
+      caption: '卷首平坡缓起，赭石沙汀探入澄江，竹篱茅舍、木栈码头与经典竹架渔罾相映成趣。',
+    },
+    {
+      id: 'main-peak',
+      name: '二·主峰飞瀑',
+      pos: [64, 30, 74],
+      target: [79, 44, -48],
+      caption: '主峰雄峙九十余米，三叠飞瀑自岩峡垂落汇作山涧清溪，半山招提与五层古塔隐现苍松之间。',
+    },
+    {
+      id: 'long-bridge',
+      name: '三·长桥水亭',
+      pos: [-16, 13.5, 44],
+      target: [2, 7.5, 6],
+      caption: '全卷最具代表性的长桥跨水名场面：桥头木坊接村径，桥心十字重檐水亭凌波而起。',
+    },
+    {
+      id: 'layered-peaks',
+      name: '四·叠嶂飞阁',
+      pos: [-46, 21, 44],
+      target: [-74, 24, -38],
+      caption: '层峦叠嶂斜向深远推进，溪畔水磨坊旋转不息，山腰飞阁俯瞰万顷碧波。',
+    },
+    {
+      id: 'distant-water',
+      name: '五·烟波远岫',
+      pos: [-138, 17, 72],
+      target: [-102, 18, -32],
+      caption: '平远收束西岸：江面豁然开阔，石青远岫浮于云气，风帆点点驶向烟波深处。',
+    },
+  ];
+
+  // Sweeping riverboat loop for Boat Ride mode (一叶扁舟)
+  const BOAT_LOOP = [
+    [-112, 2.6, 44],
+    [-68, 2.6, 38],
+    [-18, 2.6, 34],
+    [24, 2.6, 32],
+    [68, 2.6, 34],
+    [118, 2.6, 36],
+    [154, 2.6, 34],
+    [168, 2.6, 52],
+    [122, 2.6, 62],
+    [42, 2.6, 56],
+    [-38, 2.6, 58],
+    [-108, 2.6, 66],
+  ];
+
+  // Cinematic drone tour loop soaring through all 5 chapters
+  const TOUR_POS = [
+    [158, 17, 46],
+    [112, 24, 34],
+    [72, 34, 26],
+    [44, 15, 36],
+    [-6, 12.5, 42],
+    [-52, 18, 40],
+    [-98, 26, 32],
+    [-142, 20, 62],
+    [-22, 36, 98],
+    [88, 30, 74],
+  ];
+  const TOUR_LOOK = [
+    [138, 6, 10],
+    [94, 24, -36],
+    [74, 32, -52],
+    [10, 7, 10],
+    [0, 10, -24],
+    [-70, 18, -32],
+    [-82, 24, -50],
+    [-60, 14, -18],
+    [2, 16, -28],
+    [78, 20, -18],
+  ];
+
+  function buildModelMatrix(x, y, z, rotY = 0, scale = 1, rotZ = 0) {
+    const cy = Math.cos(rotY), sy = Math.sin(rotY);
+    const cz = Math.cos(rotZ), sz = Math.sin(rotZ);
+    const o = new Float32Array(16);
+    o[0] = cy * cz * scale;
+    o[1] = sz * scale;
+    o[2] = -sy * cz * scale;
+    o[3] = 0;
+    o[4] = -cy * sz * scale;
+    o[5] = cz * scale;
+    o[6] = sy * sz * scale;
+    o[7] = 0;
+    o[8] = sy * scale;
+    o[9] = 0;
+    o[10] = cy * scale;
+    o[11] = 0;
+    o[12] = x;
+    o[13] = y;
+    o[14] = z;
+    o[15] = 1;
+    return o;
+  }
+
+  function showWebGLError(msg) {
+    const el = document.getElementById('loader');
+    if (el) {
+      el.classList.remove('hidden');
+      el.innerHTML = `<div class="loader-seal">提示</div><div class="loader-title" style="font-size:20px;letter-spacing:0.12em">当前浏览器未启用 WebGL2</div><div class="loader-sub">${msg}</div><a class="pill-btn" href="scroll.html" style="margin-top:12px;text-decoration:none">切换至 2D 古卷赏析</a>`;
+    }
+  }
+
+  async function init() {
+    const canvas = document.getElementById('stage');
+    const loader = document.getElementById('loader');
+    const loaderFill = document.getElementById('loader-fill');
+    const loaderSub = document.getElementById('loader-sub');
+    const captionEl = document.getElementById('caption-card');
+    const hintEl = document.getElementById('control-hint');
+    const miniCanvas = document.getElementById('minimap');
+    const miniCtx = miniCanvas.getContext('2d');
+
+    const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true });
+    if (!gl) {
+      showWebGLError('请使用新版 Chrome / Edge / Safari 浏览器打开，或直接体验 2D 古卷。');
+      return;
+    }
+
+    const setProgress = (pct, txt) => {
+      loaderFill.style.width = `${pct}%`;
+      loaderSub.textContent = txt;
+    };
+    const tick = () => new Promise((r) => setTimeout(r, 16));
+
+    // Compile all custom Northern Song shaders
+    setProgress(15, '研墨调色 · 编译青绿着色器…');
+    await tick();
+    const pSky = createProgram(gl, shaders.SKY_VS, shaders.SKY_FS, 'sky');
+    const pTerrain = createProgram(gl, shaders.TERRAIN_VS, shaders.TERRAIN_FS, 'terrain');
+    const pWater = createProgram(gl, shaders.WATER_VS, shaders.WATER_FS, 'water');
+    const pProp = createProgram(gl, shaders.PROP_VS, shaders.PROP_FS, 'prop');
+    const pWaterfall = createProgram(gl, shaders.WATERFALL_VS, shaders.WATERFALL_FS, 'waterfall');
+    const pMist = createProgram(gl, shaders.MIST_VS, shaders.MIST_FS, 'mist');
+
+    // Fullscreen triangle for silk sky dome
+    const skyVao = gl.createVertexArray();
+    gl.bindVertexArray(skyVao);
+    const skyBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+    // Build terrain & 360° horizon
+    setProgress(38, '起笔塑山 · 生成层峦叠嶂地形…');
+    await tick();
+    const terrainMesh = buildTerrainMesh(gl);
+    const horizonMesh = buildHorizonRing(gl);
+    const shoreTex = buildShoreHeightTexture(gl);
+    const waterMesh = buildWaterMesh(gl);
+
+    // Build 3D Song architecture
+    setProgress(66, '工笔界画 · 营造长桥水亭与古塔村落…');
+    await tick();
+    const arch = buildAllArchitecture(gl);
+
+    // Build 3D Song flora, waterfall, mist ribbons & birds
+    setProgress(86, '点缀松柳 · 烟岚飞瀑与扁舟归雁…');
+    await tick();
+    const floraMesh = buildFloraAndRocks(gl);
+    const waterfallMesh = buildWaterfallMesh(gl);
+    const mistMesh = buildMistRibbons(gl);
+    const birdMesh = buildBirdMesh(gl);
+
+    // Render static minimap height background once
+    const miniBg = document.createElement('canvas');
+    miniBg.width = 220;
+    miniBg.height = 128;
+    drawMinimapBackground(miniBg);
+
+    function drawMinimapBackground(c) {
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(c.width, c.height);
+      const d = img.data;
+      for (let j = 0; j < c.height; j++) {
+        const z = -165 + (j / (c.height - 1)) * 255;
+        for (let i = 0; i < c.width; i++) {
+          const x = -210 + (i / (c.width - 1)) * 420;
+          const h = getTerrainHeight(x, z);
+          const k = (j * c.width + i) * 4;
+          if (h < 0) {
+            d[k] = 74; d[k + 1] = 94; d[k + 2] = 88;
+          } else if (h < 4.5) {
+            d[k] = 186; d[k + 1] = 148; d[k + 2] = 92;
+          } else if (h < 28) {
+            d[k] = 66; d[k + 1] = 126; d[k + 2] = 98;
+          } else {
+            d[k] = 32; d[k + 1] = 82; d[k + 2] = 108;
+          }
+          d[k + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      // Draw Long Bridge marker bar
+      const bx0 = ((-36 + 210) / 420) * c.width;
+      const bx1 = ((36 + 210) / 420) * c.width;
+      const bz = ((10 + 165) / 255) * c.height;
+      ctx.strokeStyle = '#f2deb2';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(bx0, bz);
+      ctx.lineTo(bx1, bz);
+      ctx.stroke();
+    }
+
+    // Dynamic gliding wooden boats
+    const boats = [
+      { path: [[-88, 0, 32], [-22, 0, 28], [28, 0, 30], [-18, 0, 42]], speed: 0.014, t: 0.05, type: 'awning', scale: 1.05 },
+      { path: [[-132, 0, 28], [-98, 0, 12], [-72, 0, 38], [-118, 0, 52]], speed: 0.012, t: 0.35, type: 'sail', scale: 1.15 },
+      { path: [[92, 0, 26], [134, 0, 30], [164, 0, 38], [108, 0, 44]], speed: 0.013, t: 0.62, type: 'sail', scale: 1.1 },
+      { path: [[24, 0, 42], [68, 0, 36], [56, 0, 26], [12, 0, 28]], speed: 0.015, t: 0.2, type: 'fishing', scale: 1.0 },
+      { path: [[-48, 0, 36], [-18, 0, 52], [32, 0, 48], [-10, 0, 24]], speed: 0.011, t: 0.78, type: 'awning', scale: 1.0 },
+    ];
+
+    // Soaring wild geese flocks
+    const birdFlocks = [
+      { cx: 18, y: 66, cz: -46, radius: 52, speed: 0.14, count: 7 },
+      { cx: -76, y: 58, cz: -38, radius: 44, speed: -0.11, count: 5 },
+    ];
+
+    // Read optional URL params
+    const params = new URLSearchParams(window.location.search);
+    let navMode = params.get('mode') || 'fly'; // 'fly' | 'walk' | 'boat' | 'tour'
+    let currentStage = clamp(parseInt(params.get('stage') || '5', 10) || 5, 1, 5);
+    let stageValue = currentStage;
+    let moodIdx = Math.max(0, MOODS.findIndex((m) => m.id === params.get('mood')));
+    if (moodIdx < 0) moodIdx = 0;
+
+    // Camera state
+    const cam = {
+      pos: [0, 31, 96],
+      yaw: 0,       // radians; 0 = facing -Z (toward mountains!)
+      pitch: -0.13,
+      flyTargetPos: null,
+      flyTargetYaw: null,
+      flyTargetPitch: null,
+    };
+
+    function lookToward(pos, target) {
+      const d = v3.sub(target, pos);
+      const horiz = Math.hypot(d[0], d[2]) || 1;
+      return {
+        yaw: Math.atan2(-d[0], -d[2]),
+        pitch: clamp(Math.atan2(d[1], horiz), -1.25, 1.25),
+      };
+    }
+
+    function applyVista(vista, instant = false) {
+      const ang = lookToward(vista.pos, vista.target);
+      if (instant) {
+        cam.pos = vista.pos.slice();
+        cam.yaw = ang.yaw;
+        cam.pitch = ang.pitch;
+        cam.flyTargetPos = null;
+      } else {
+        cam.flyTargetPos = vista.pos.slice();
+        cam.flyTargetYaw = ang.yaw;
+        cam.flyTargetPitch = ang.pitch;
+      }
+      captionEl.textContent = vista.caption;
+      document.querySelectorAll('.vista-chip').forEach((el) => {
+        el.classList.toggle('active', el.dataset.vista === vista.id);
+      });
+    }
+
+    let boatT = 0.25;
+    let tourT = 0.36;
+    let demoTimer = null;
+    const sound = createSoundscape();
+
+    function setNavMode(mode) {
+      navMode = mode;
+      cam.flyTargetPos = null;
+      document.querySelectorAll('.mode-chip').forEach((el) => el.classList.toggle('active', el.dataset.mode === mode));
+      if (mode === 'walk') {
+        cam.pos = [-31.0, getBridgeDeckY(-31.0) + 1.9, BRIDGE.z];
+        cam.yaw = -Math.PI * 0.5; // Inside west archway looking straight into the Cross-Roofed Pavilion!
+        cam.pitch = 0.06;
+        captionEl.textContent = '长桥漫步 — 正立于长桥西首木坊之内，WASD 沿桥行走可直入桥心十字水亭。';
+        hintEl.textContent = 'WASD 行走 · 拖动环顾 · Shift 疾行 · H 纯享';
+      } else if (mode === 'boat') {
+        captionEl.textContent = '一叶扁舟 — 泛舟澄江之中，随波缓行览尽两侧叠嶂飞瀑与临水村舍，拖动鼠标可 360° 环顾。';
+        hintEl.textContent = '拖动 360° 观景 · 空格切换巡游 · H 纯享';
+      } else if (mode === 'tour') {
+        captionEl.textContent = '自动巡游 — 凌虚御风穿行五境青绿山川，随时拖动鼠标或按 WASD 即可接管视角。';
+        hintEl.textContent = '拖动鼠标或按 WASD 接管自由游览 · H 纯享';
+      } else {
+        captionEl.textContent = '自由飞游 — 拖动环顾四周，WASD 前后左右，Q/E 或空格/Shift 升降，双击景物飞近细观。';
+        hintEl.textContent = '拖动环顾 · WASD 飞行 · Q/E 升降 · 滚轮推进';
+      }
+    }
+
+    function stopStageDemo() {
+      if (demoTimer !== null) {
+        clearInterval(demoTimer);
+        demoTimer = null;
+        document.getElementById('btn-demo').classList.remove('active');
+        document.getElementById('btn-demo').textContent = '设色演示';
+      }
+    }
+
+    function setStage(s) {
+      currentStage = clamp(s, 1, 5);
+      document.querySelectorAll('.stage-chip').forEach((el) => {
+        el.classList.toggle('active', parseInt(el.dataset.stage, 10) === currentStage);
+      });
+      captionEl.textContent = STAGES[currentStage - 1].note;
+    }
+
+    // Build dynamic UI chips
+    const vistaGroup = document.getElementById('vista-group');
+    for (const v of VISTAS) {
+      const btn = document.createElement('button');
+      btn.className = 'chip vista-chip';
+      btn.dataset.vista = v.id;
+      btn.textContent = v.name;
+      btn.addEventListener('click', () => {
+        setNavMode('fly');
+        applyVista(v, false);
+      });
+      vistaGroup.appendChild(btn);
+    }
+
+    const stageGroup = document.getElementById('stage-group');
+    for (const st of STAGES) {
+      const btn = document.createElement('button');
+      btn.className = 'chip stage-chip';
+      btn.dataset.stage = String(st.id);
+      btn.textContent = st.name;
+      btn.addEventListener('click', () => {
+        stopStageDemo();
+        setStage(st.id);
+      });
+      stageGroup.appendChild(btn);
+    }
+
+    document.querySelectorAll('.mode-chip').forEach((btn) => {
+      btn.addEventListener('click', () => setNavMode(btn.dataset.mode));
+    });
+
+    const btnDemo = document.getElementById('btn-demo');
+    btnDemo.addEventListener('click', () => {
+      if (demoTimer !== null) {
+        stopStageDemo();
+        return;
+      }
+      setStage(1);
+      btnDemo.classList.add('active');
+      btnDemo.textContent = '停止演示';
+      demoTimer = setInterval(() => {
+        if (currentStage >= 5) {
+          stopStageDemo();
+          return;
+        }
+        setStage(currentStage + 1);
+      }, 2800);
+    });
+
+    const btnMood = document.getElementById('btn-mood');
+    function updateMoodLabel() {
+      btnMood.textContent = MOODS[moodIdx].name;
+    }
+    btnMood.addEventListener('click', () => {
+      moodIdx = (moodIdx + 1) % MOODS.length;
+      updateMoodLabel();
+    });
+
+    const btnAudio = document.getElementById('btn-audio');
+    btnAudio.addEventListener('click', () => {
+      const on = sound.toggle();
+      btnAudio.classList.toggle('active', on);
+      btnAudio.textContent = on ? '古琴流泉 · 开' : '古韵音景';
+    });
+
+    document.getElementById('btn-shot').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.download = `千里江山图-3D漫游-${MOODS[moodIdx].name}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    });
+
+    document.getElementById('btn-hide-ui').addEventListener('click', () => document.body.classList.add('ui-hidden'));
+    document.getElementById('show-ui-btn').addEventListener('click', () => document.body.classList.remove('ui-hidden'));
+
+    // Minimap click-to-teleport!
+    miniCanvas.addEventListener('click', (e) => {
+      const rect = miniCanvas.getBoundingClientRect();
+      const u = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+      const v = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+      const tx = -210 + u * 420;
+      const tz = -165 + v * 255;
+      const groundY = Math.max(0, getTerrainHeight(tx, tz));
+      setNavMode('fly');
+      cam.flyTargetPos = [tx, Math.max(16, groundY + 18), tz];
+      cam.flyTargetYaw = cam.yaw;
+      cam.flyTargetPitch = -0.22;
+    });
+
+    // Input controls (Mouse drag look, scroll dolly, WASD/Arrows/QE)
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('ui-hidden');
+      else if (e.key === ' ') {
+        if (navMode === 'tour') {
+          setNavMode('fly');
+        }
+      } else if (e.key >= '1' && e.key <= '5') {
+        stopStageDemo();
+        setStage(parseInt(e.key, 10));
+      } else if (e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD') {
+        if (navMode === 'tour') setNavMode('fly');
+        cam.flyTargetPos = null;
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    let dragging = false;
+    let lastX = 0, lastY = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      canvas.classList.add('dragging');
+      canvas.setPointerCapture(e.pointerId);
+      cam.flyTargetPos = null;
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      cam.yaw -= dx * 0.0046;
+      cam.pitch = clamp(cam.pitch - dy * 0.0042, -1.2, 1.2);
+      if (navMode === 'tour') setNavMode('fly');
+    });
+    const endDrag = () => {
+      dragging = false;
+      canvas.classList.remove('dragging');
+    };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (navMode === 'tour') setNavMode('fly');
+      if (navMode === 'boat') return;
+      const forward = [
+        -Math.sin(cam.yaw) * Math.cos(cam.pitch),
+        Math.sin(cam.pitch),
+        -Math.cos(cam.yaw) * Math.cos(cam.pitch),
+      ];
+      const step = -e.deltaY * 0.045;
+      cam.pos = v3.add(cam.pos, v3.scale(forward, step));
+      cam.flyTargetPos = null;
+    }, { passive: false });
+
+    let dpr = 1, viewW = 1280, viewH = 720;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Initialize default stage first, then vista so poetic opening caption wins!
+    setStage(currentStage);
+    stageValue = currentStage;
+    const initVista = VISTAS.find((v) => v.id === params.get('vista')) || VISTAS[0];
+    applyVista(initVista, true);
+    if (params.get('mode')) setNavMode(params.get('mode'));
+    else {
+      document.querySelectorAll('.mode-chip').forEach((el) => el.classList.toggle('active', el.dataset.mode === 'fly'));
+    }
+    updateMoodLabel();
+    if (params.get('ui') === '0') document.body.classList.add('ui-hidden');
+
+    // Automation hook for headless Chrome visual verification
+    global.__QLJS3D__ = {
+      ready: true,
+      setCamera(pos, target) {
+        setNavMode('fly');
+        cam.pos = pos.slice();
+        const a = lookToward(pos, target);
+        cam.yaw = a.yaw;
+        cam.pitch = a.pitch;
+        cam.flyTargetPos = null;
+      },
+      setVista(id) {
+        const v = VISTAS.find((x) => x.id === id) || VISTAS[0];
+        setNavMode('fly');
+        applyVista(v, true);
+      },
+      setMode(m) {
+        setNavMode(m);
+        if (m === 'boat') {
+          boatT = 0.24;
+          const p = sampleSpline(BOAT_LOOP, boatT, true);
+          const pNext = sampleSpline(BOAT_LOOP, boatT + 0.02, true);
+          cam.pos = p;
+          const a = lookToward(p, [0, 12, -16]);
+          cam.yaw = a.yaw;
+          cam.pitch = a.pitch;
+        }
+      },
+      setMood(id) {
+        const i = MOODS.findIndex((m) => m.id === id);
+        if (i >= 0) { moodIdx = i; updateMoodLabel(); }
+      },
+      setStage(s) {
+        stopStageDemo();
+        setStage(s);
+        stageValue = currentStage;
+      },
+      setUiHidden(v, clean = false) {
+        document.body.classList.toggle('ui-hidden', !!v);
+        document.body.classList.toggle('ui-clean', !!clean);
+      },
+      getStats() {
+        return { navMode, mood: MOODS[moodIdx].id, stage: currentStage, pos: cam.pos };
+      },
+    };
+
+    setProgress(100, '青绿成境 · 即将入画');
+    loader.classList.add('hidden');
+
+    // Smooth interpolated mood colors
+    const curMood = {
+      skyTop: MOODS[moodIdx].skyTop.slice(),
+      skyMid: MOODS[moodIdx].skyMid.slice(),
+      skyHorizon: MOODS[moodIdx].skyHorizon.slice(),
+      silkBase: MOODS[moodIdx].silkBase.slice(),
+      mistColor: MOODS[moodIdx].mistColor.slice(),
+      sunColor: MOODS[moodIdx].sunColor.slice(),
+      sunDir: MOODS[moodIdx].sunDir.slice(),
+      lightTint: MOODS[moodIdx].lightTint.slice(),
+      shadowTint: MOODS[moodIdx].shadowTint.slice(),
+      mistDensity: MOODS[moodIdx].mistDensity,
+      nightMode: MOODS[moodIdx].nightMode,
+    };
+
+    let lastTime = performance.now();
+    const startTime = lastTime;
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const tSec = (now - startTime) / 1000;
+
+      // Smoothly transition lighting mood & 5-stage pigment uniform
+      const tgtM = MOODS[moodIdx];
+      const me = 1 - Math.exp(-3.5 * dt);
+      for (const k of ['skyTop', 'skyMid', 'skyHorizon', 'silkBase', 'mistColor', 'sunColor', 'sunDir', 'lightTint', 'shadowTint']) {
+        curMood[k][0] = lerp(curMood[k][0], tgtM[k][0], me);
+        curMood[k][1] = lerp(curMood[k][1], tgtM[k][1], me);
+        curMood[k][2] = lerp(curMood[k][2], tgtM[k][2], me);
+      }
+      curMood.mistDensity = lerp(curMood.mistDensity, tgtM.mistDensity, me);
+      curMood.nightMode = lerp(curMood.nightMode, tgtM.nightMode, me);
+      stageValue = lerp(stageValue, currentStage, 1 - Math.exp(-4.5 * dt));
+
+      // Update camera depending on active navigation mode
+      if (navMode === 'tour') {
+        tourT = (tourT + dt * 0.014) % 1;
+        cam.pos = sampleSpline(TOUR_POS, tourT, true);
+        const look = sampleSpline(TOUR_LOOK, tourT, true);
+        const a = lookToward(cam.pos, look);
+        cam.yaw = a.yaw;
+        cam.pitch = a.pitch;
+      } else if (navMode === 'boat') {
+        boatT = (boatT + dt * 0.012) % 1;
+        const p = sampleSpline(BOAT_LOOP, boatT, true);
+        cam.pos[0] = p[0];
+        cam.pos[1] = 2.6 + Math.sin(tSec * 1.35) * 0.14;
+        cam.pos[2] = p[2];
+        // Slight auto-drift gaze if user isn't dragging
+      } else if (cam.flyTargetPos) {
+        const e = 1 - Math.exp(-4.2 * dt);
+        cam.pos = v3.lerp(cam.pos, cam.flyTargetPos, e);
+        // Shortest-angle yaw lerp
+        let dy = cam.flyTargetYaw - cam.yaw;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        cam.yaw += dy * e;
+        cam.pitch = lerp(cam.pitch, cam.flyTargetPitch, e);
+        if (v3.len(v3.sub(cam.pos, cam.flyTargetPos)) < 0.25) cam.flyTargetPos = null;
+      } else {
+        // Free-fly or First-Person Walk movement
+        const fDir = [-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)];
+        const rDir = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)];
+        const speed = navMode === 'walk'
+          ? (keys.ShiftLeft || keys.ShiftRight ? 18 : 10)
+          : (keys.ShiftLeft || keys.ShiftRight ? 46 : 24);
+
+        let mx = 0, mz = 0, my = 0;
+        if (keys.KeyW || keys.ArrowUp) { mx += fDir[0]; mz += fDir[2]; }
+        if (keys.KeyS || keys.ArrowDown) { mx -= fDir[0]; mz -= fDir[2]; }
+        if (keys.KeyD || keys.ArrowRight) { mx += rDir[0]; mz += rDir[2]; }
+        if (keys.KeyA || keys.ArrowLeft) { mx -= rDir[0]; mz -= rDir[2]; }
+        if (navMode === 'fly') {
+          if (keys.KeyE || keys.Space) my += 1;
+          if (keys.KeyQ || keys.ControlLeft) my -= 1;
+        }
+        const mLen = Math.hypot(mx, mz);
+        if (mLen > 0) {
+          const nextX = clamp(cam.pos[0] + (mx / mLen) * speed * dt, -205, 205);
+          const nextZ = clamp(cam.pos[2] + (mz / mLen) * speed * dt, -162, 148);
+          if (navMode === 'walk') {
+            // Keep walker safely on the bridge deck or solid shore terrain!
+            const nextH = isOnBridge(nextX, nextZ) ? getBridgeDeckY(nextX) : getTerrainHeight(nextX, nextZ);
+            if (nextH > 0.15) {
+              cam.pos[0] = nextX;
+              cam.pos[2] = nextZ;
+            }
+          } else {
+            cam.pos[0] = nextX;
+            cam.pos[2] = nextZ;
+          }
+        }
+        if (navMode === 'walk') {
+          const ground = isOnBridge(cam.pos[0], cam.pos[2])
+            ? getBridgeDeckY(cam.pos[0])
+            : Math.max(0.2, getTerrainHeight(cam.pos[0], cam.pos[2]));
+          const bob = mLen > 0 ? Math.sin(tSec * 8.5) * 0.08 : 0;
+          cam.pos[1] = lerp(cam.pos[1], ground + 1.9 + bob, 1 - Math.exp(-10 * dt));
+        } else {
+          cam.pos[1] += my * speed * 0.72 * dt;
+          const floor = Math.max(1.8, getTerrainHeight(cam.pos[0], cam.pos[2]) + 2.6);
+          cam.pos[1] = clamp(cam.pos[1], floor, 128);
+        }
+      }
+
+      // Compute camera matrices
+      const lookDir = [
+        -Math.sin(cam.yaw) * Math.cos(cam.pitch),
+        Math.sin(cam.pitch),
+        -Math.cos(cam.yaw) * Math.cos(cam.pitch),
+      ];
+      const target = v3.add(cam.pos, lookDir);
+      const proj = m4.perspective(50 * Math.PI / 180, viewW / Math.max(1, viewH), 0.4, 860);
+      const view = m4.lookAt(cam.pos, target, [0, 1, 0]);
+      const vp = m4.multiply(proj, view);
+      const invVP = m4.invert(vp);
+
+      gl.clearColor(curMood.skyHorizon[0], curMood.skyHorizon[1], curMood.skyHorizon[2], 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      // 1. Aged Silk Sky Dome
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      gl.useProgram(pSky.program);
+      gl.uniformMatrix4fv(pSky.uniforms.uInvVP, false, invVP);
+      gl.uniform3fv(pSky.uniforms.uCamPos, cam.pos);
+      gl.uniform3fv(pSky.uniforms.uSunDir, curMood.sunDir);
+      gl.uniform3fv(pSky.uniforms.uSkyTop, curMood.skyTop);
+      gl.uniform3fv(pSky.uniforms.uSkyMid, curMood.skyMid);
+      gl.uniform3fv(pSky.uniforms.uSkyHorizon, curMood.skyHorizon);
+      gl.uniform3fv(pSky.uniforms.uSunColor, curMood.sunColor);
+      gl.uniform1f(pSky.uniforms.uTime, tSec);
+      gl.bindVertexArray(skyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // 2. Blue-Green Song Mountains & 360° Horizon Ring
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      gl.disable(gl.CULL_FACE);
+      gl.useProgram(pTerrain.program);
+      gl.uniformMatrix4fv(pTerrain.uniforms.uVP, false, vp);
+      gl.uniform3fv(pTerrain.uniforms.uCamPos, cam.pos);
+      gl.uniform3fv(pTerrain.uniforms.uSunDir, curMood.sunDir);
+      gl.uniform3fv(pTerrain.uniforms.uSilkBase, curMood.silkBase);
+      gl.uniform3fv(pTerrain.uniforms.uMistColor, curMood.mistColor);
+      gl.uniform3fv(pTerrain.uniforms.uSkyHorizon, curMood.skyHorizon);
+      gl.uniform3fv(pTerrain.uniforms.uLightTint, curMood.lightTint);
+      gl.uniform3fv(pTerrain.uniforms.uShadowTint, curMood.shadowTint);
+      gl.uniform1f(pTerrain.uniforms.uStage, stageValue);
+      gl.uniform1f(pTerrain.uniforms.uTime, tSec);
+      gl.uniform1f(pTerrain.uniforms.uMistDensity, curMood.mistDensity);
+      gl.uniform1f(pTerrain.uniforms.uNightMode, curMood.nightMode);
+      drawMesh(gl, terrainMesh);
+      drawMesh(gl, horizonMesh);
+
+      // 3. Calm Northern Song River Water Surface
+      gl.useProgram(pWater.program);
+      gl.uniformMatrix4fv(pWater.uniforms.uVP, false, vp);
+      gl.uniform3fv(pWater.uniforms.uCamPos, cam.pos);
+      gl.uniform3fv(pWater.uniforms.uSunDir, curMood.sunDir);
+      gl.uniform3fv(pWater.uniforms.uSkyHorizon, curMood.skyHorizon);
+      gl.uniform3fv(pWater.uniforms.uSkyMid, curMood.skyMid);
+      gl.uniform3fv(pWater.uniforms.uMistColor, curMood.mistColor);
+      gl.uniform3fv(pWater.uniforms.uSunColor, curMood.sunColor);
+      gl.uniform3fv(pWater.uniforms.uSilkBase, curMood.silkBase);
+      gl.uniform4f(pWater.uniforms.uHeightBounds, shoreTex.xMin, shoreTex.xMax, shoreTex.zMin, shoreTex.zMax);
+      gl.uniform1f(pWater.uniforms.uTime, tSec);
+      gl.uniform1f(pWater.uniforms.uStage, stageValue);
+      gl.uniform1f(pWater.uniforms.uMistDensity, curMood.mistDensity);
+      gl.uniform1f(pWater.uniforms.uNightMode, curMood.nightMode);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, shoreTex.tex);
+      gl.uniform1i(pWater.uniforms.uHeightMap, 0);
+      drawMesh(gl, waterMesh);
+
+      // 4. Architecture, Flora, Spinning Waterwheel, Gliding Boats & Wild Geese
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(pProp.program);
+      gl.uniform3fv(pProp.uniforms.uCamPos, cam.pos);
+      gl.uniform3fv(pProp.uniforms.uSunDir, curMood.sunDir);
+      gl.uniform3fv(pProp.uniforms.uMistColor, curMood.mistColor);
+      gl.uniform3fv(pProp.uniforms.uSkyHorizon, curMood.skyHorizon);
+      gl.uniform3fv(pProp.uniforms.uLightTint, curMood.lightTint);
+      gl.uniform3fv(pProp.uniforms.uShadowTint, curMood.shadowTint);
+      gl.uniform1f(pProp.uniforms.uStage, stageValue);
+      gl.uniform1f(pProp.uniforms.uMistDensity, curMood.mistDensity);
+      gl.uniform1f(pProp.uniforms.uNightMode, curMood.nightMode);
+      gl.uniform1f(pProp.uniforms.uTime, tSec);
+
+      // Static architecture & flora
+      gl.uniformMatrix4fv(pProp.uniforms.uVP, false, vp);
+      drawMesh(gl, arch.staticMesh);
+      drawMesh(gl, floraMesh);
+
+      // Spinning waterwheel at left bridgehead village
+      const wp = arch.waterwheelPos;
+      const wheelMat = m4.multiply(vp, buildModelMatrix(wp[0], wp[1], wp[2], 0, 1.0, -tSec * 0.72));
+      gl.uniformMatrix4fv(pProp.uniforms.uVP, false, wheelMat);
+      drawMesh(gl, arch.waterwheelMesh);
+
+      // Gliding boats smoothly following river spline paths
+      for (let i = 0; i < boats.length; i++) {
+        const bt = boats[i];
+        const u = (bt.t + tSec * bt.speed) % 1;
+        const p = sampleSpline(bt.path, u, true);
+        const p2 = sampleSpline(bt.path, u + 0.015, true);
+        const heading = Math.atan2(-(p2[2] - p[2]), p2[0] - p[0]);
+        const bob = Math.sin(tSec * 1.6 + i * 2.1) * 0.08;
+        const bm = m4.multiply(vp, buildModelMatrix(p[0], bob, p[2], heading, bt.scale));
+        gl.uniformMatrix4fv(pProp.uniforms.uVP, false, bm);
+        drawMesh(gl, arch.boatMeshes[bt.type]);
+      }
+
+      // Soaring ink wild geese flocks
+      for (let f = 0; f < birdFlocks.length; f++) {
+        const fl = birdFlocks[f];
+        const ang = tSec * fl.speed;
+        for (let i = 0; i < fl.count; i++) {
+          const offsetA = ang - i * 0.08;
+          const bx = fl.cx + Math.cos(offsetA) * fl.radius + (i % 3) * 2.5;
+          const bz = fl.cz + Math.sin(offsetA) * (fl.radius * 0.55);
+          const by = fl.y + Math.sin(tSec * 1.4 + i) * 1.2 + Math.abs(i - fl.count * 0.5) * 0.7;
+          const hAng = Math.atan2(-Math.cos(offsetA), Math.sin(offsetA) * (fl.speed >= 0 ? 1 : -1));
+          const bm = m4.multiply(vp, buildModelMatrix(bx, by, bz, hAng, 0.95));
+          gl.uniformMatrix4fv(pProp.uniforms.uVP, false, bm);
+          drawMesh(gl, birdMesh);
+        }
+      }
+
+      // 5. Animated Waterfall & Mountain Brook + Layered Valley Mist Ribbons
+      gl.depthMask(false);
+      gl.useProgram(pWaterfall.program);
+      gl.uniformMatrix4fv(pWaterfall.uniforms.uVP, false, vp);
+      gl.uniform1f(pWaterfall.uniforms.uTime, tSec);
+      gl.uniform1f(pWaterfall.uniforms.uStage, stageValue);
+      gl.uniform3fv(pWaterfall.uniforms.uMistColor, curMood.mistColor);
+      gl.uniform3fv(pWaterfall.uniforms.uCamPos, cam.pos);
+      gl.uniform1f(pWaterfall.uniforms.uNightMode, curMood.nightMode);
+      drawMesh(gl, waterfallMesh);
+
+      gl.useProgram(pMist.program);
+      gl.uniformMatrix4fv(pMist.uniforms.uVP, false, vp);
+      gl.uniform1f(pMist.uniforms.uTime, tSec);
+      gl.uniform1f(pMist.uniforms.uStage, stageValue);
+      gl.uniform3fv(pMist.uniforms.uMistColor, curMood.mistColor);
+      gl.uniform3fv(pMist.uniforms.uCamPos, cam.pos);
+      gl.uniform1f(pMist.uniforms.uMistDensity, curMood.mistDensity);
+      drawMesh(gl, mistMesh);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+
+      // Update live radar minimap
+      const mw = miniCanvas.width, mh = miniCanvas.height;
+      miniCtx.drawImage(miniBg, 0, 0, mw, mh);
+      const px = clamp(((cam.pos[0] + 210) / 420) * mw, 4, mw - 4);
+      const pz = clamp(((cam.pos[2] + 165) / 255) * mh, 4, mh - 4);
+      const fx = -Math.sin(cam.yaw);
+      const fz = -Math.cos(cam.yaw);
+      const coneLen = 22;
+      const baseAng = Math.atan2(fz, fx);
+      miniCtx.fillStyle = 'rgba(242, 222, 178, 0.28)';
+      miniCtx.beginPath();
+      miniCtx.moveTo(px, pz);
+      miniCtx.arc(px, pz, coneLen, baseAng - 0.48, baseAng + 0.48);
+      miniCtx.closePath();
+      miniCtx.fill();
+
+      miniCtx.fillStyle = '#fff0cb';
+      miniCtx.strokeStyle = '#9e3c2b';
+      miniCtx.lineWidth = 1.6;
+      miniCtx.beginPath();
+      miniCtx.arc(px, pz, 4, 0, Math.PI * 2);
+      miniCtx.fill();
+      miniCtx.stroke();
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('DOMContentLoaded', init);
+})(window);
+
+  </script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>千里江山图 · 3D 实时入画游览</title>
+  <!-- INJECT_CSS -->
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div id="loader">
+    <div class="loader-seal">入画<br />行游</div>
+    <div class="loader-title">千里江山图</div>
+    <div id="loader-sub" class="loader-sub">铺陈古绢 · 初始化 WebGL2 青绿引擎…</div>
+    <div class="loader-bar"><div id="loader-fill" class="loader-fill"></div></div>
+  </div>
+
+  <div class="title-plaque ui-chrome">
+    <div class="plaque-seal">青绿<br />行游</div>
+    <div class="plaque-text">
+      <h1>千里江山图</h1>
+      <p>实时 3D 青绿山水 · 长桥漫步与扁舟飞游</p>
+    </div>
+  </div>
+
+  <div class="top-actions ui-chrome">
+    <button id="btn-demo" class="pill-btn" title="在 3D 场景中实时播放五遍设色全过程">设色演示</button>
+    <button id="btn-mood" class="pill-btn" title="切换四时天光氛围">青绿正午</button>
+    <button id="btn-audio" class="pill-btn" title="开启古琴泛音与山涧微风环境音">古韵音景</button>
+    <button id="btn-shot" class="pill-btn" title="保存当前游览画面 PNG">截图留念</button>
+    <a class="pill-btn" href="scroll.html" title="切换至 2D 长卷与博物细观镜">2D 古卷</a>
+    <button id="btn-hide-ui" class="pill-btn" title="隐藏界面纯享赏景 (H)">纯享赏景</button>
+  </div>
+
+  <button id="show-ui-btn" class="pill-btn" title="恢复工具栏 (H)">显示工具栏</button>
+
+  <div id="caption-card" class="caption-card ui-chrome">
+    全卷俯瞰 — 东望渔村沙汀，中横长桥水亭，北倚叠嶂远岫，主峰飞瀑雄峙云端。
+  </div>
+
+  <div class="bottom-dock ui-chrome">
+    <div class="dock-row">
+      <div class="chip-group">
+        <span class="group-label">游览方式</span>
+        <button class="chip mode-chip active" data-mode="fly">自由飞游</button>
+        <button class="chip mode-chip" data-mode="walk">长桥漫步</button>
+        <button class="chip mode-chip" data-mode="boat">一叶扁舟</button>
+        <button class="chip mode-chip" data-mode="tour">自动巡游</button>
+      </div>
+      <div id="control-hint" class="control-hint">拖动环顾 · WASD 飞行 · Q/E 升降 · 滚轮推进</div>
+    </div>
+    <div class="dock-row">
+      <div class="chip-group" id="vista-group">
+        <span class="group-label">名胜传送</span>
+      </div>
+    </div>
+    <div class="dock-row">
+      <div class="chip-group" id="stage-group">
+        <span class="group-label">五遍设色</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="minimap-card ui-chrome" title="点击地图任意位置瞬移飞往该处">
+    <canvas id="minimap" width="220" height="128"></canvas>
+    <div class="minimap-label"><span>西 · 远岫</span><span>点击定位</span><span>东 · 渔村</span></div>
+  </div>
+
+  <!-- INJECT_JS -->
+</body>
+</html>

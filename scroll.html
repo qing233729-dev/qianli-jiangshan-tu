@@ -1,0 +1,5264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>千里江山图 · 青绿山水数字长卷</title>
+  <style>
+:root {
+  --bg-deep: #151310;
+  --panel-bg: rgba(24, 21, 17, 0.78);
+  --panel-border: rgba(206, 178, 125, 0.28);
+  --gold: #d8be89;
+  --gold-bright: #eedab0;
+  --text-main: #efe6d2;
+  --text-muted: rgba(239, 230, 210, 0.68);
+  --jade: #3c7c66;
+  --azurite: #235870;
+  --seal: #a83327;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #231e17 0%, #13110e 100%);
+  color: var(--text-main);
+  font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+#stage.dragging {
+  cursor: grabbing;
+}
+
+/* Loading Veil */
+#loader {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: radial-gradient(circle at 50% 48%, #2a2319 0%, #14110d 100%);
+  transition: opacity 0.65s ease, visibility 0.65s ease;
+}
+
+#loader.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loader-seal {
+  width: 58px;
+  height: 58px;
+  border: 2px solid var(--seal);
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  color: var(--seal);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  line-height: 1.1;
+  background: rgba(168, 51, 39, 0.08);
+  box-shadow: 0 0 28px rgba(168, 51, 39, 0.22);
+}
+
+.loader-title {
+  font-size: 28px;
+  letter-spacing: 0.35em;
+  padding-left: 0.35em;
+  color: var(--gold-bright);
+  font-weight: 500;
+}
+
+.loader-sub {
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
+}
+
+.loader-bar {
+  width: 240px;
+  height: 2px;
+  background: rgba(216, 190, 137, 0.18);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.loader-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--jade), var(--gold), var(--azurite));
+  transition: width 0.25s ease;
+}
+
+/* Museum UI Overlay */
+.ui-chrome {
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+body.ui-hidden .ui-chrome {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+/* Top-left Calligraphy Title Plaque */
+.title-plaque {
+  position: fixed;
+  top: 20px;
+  left: 22px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 12px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36);
+}
+
+.plaque-seal {
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  background: var(--seal);
+  color: #f3e6cc;
+  font-size: 11px;
+  line-height: 1.15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.plaque-text h1 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: var(--gold-bright);
+  line-height: 1.25;
+}
+
+.plaque-text p {
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Top-right Action Pills */
+.top-actions {
+  position: fixed;
+  top: 20px;
+  right: 22px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pill-btn {
+  appearance: none;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  padding: 7px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+  white-space: nowrap;
+}
+
+.pill-btn:hover {
+  background: rgba(45, 39, 30, 0.9);
+  border-color: rgba(238, 218, 176, 0.55);
+  color: var(--gold-bright);
+}
+
+.pill-btn.active {
+  background: linear-gradient(135deg, rgba(40, 95, 76, 0.82), rgba(26, 74, 96, 0.82));
+  border-color: rgba(216, 190, 137, 0.65);
+  color: #fff6e2;
+}
+
+/* Reveal UI Button when UI hidden */
+#show-ui-btn {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  z-index: 25;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+body.ui-hidden #show-ui-btn {
+  opacity: 0.72;
+  pointer-events: auto;
+}
+
+body.ui-clean #show-ui-btn {
+  display: none;
+}
+
+body.ui-hidden #show-ui-btn:hover {
+  opacity: 1;
+}
+
+/* Chapter Caption Toast */
+.caption-card {
+  position: fixed;
+  left: 50%;
+  bottom: 148px;
+  transform: translateX(-50%);
+  z-index: 18;
+  max-width: min(620px, 90vw);
+  padding: 9px 18px;
+  background: rgba(20, 18, 14, 0.76);
+  border: 1px solid rgba(216, 190, 137, 0.26);
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
+  color: var(--gold-bright);
+  text-align: center;
+  line-height: 1.5;
+  transition: opacity 0.35s ease;
+}
+
+/* Bottom Dock: Chapters + 5-Stage Pigment Breakdown + Minimap */
+.bottom-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: min(980px, calc(100vw - 28px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 10px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+}
+
+.dock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.group-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  margin-right: 4px;
+  flex-shrink: 0;
+}
+
+.chip-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  appearance: none;
+  border: 1px solid rgba(216, 190, 137, 0.2);
+  background: rgba(255, 245, 224, 0.04);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  padding: 4px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.chip:hover {
+  color: var(--gold-bright);
+  border-color: rgba(216, 190, 137, 0.45);
+  background: rgba(216, 190, 137, 0.1);
+}
+
+.chip.active {
+  color: #fff8e8;
+  border-color: rgba(238, 218, 176, 0.72);
+  background: linear-gradient(135deg, rgba(46, 108, 86, 0.78), rgba(27, 78, 102, 0.78));
+}
+
+.chip.stage-chip.active {
+  background: linear-gradient(135deg, rgba(164, 114, 54, 0.8), rgba(45, 104, 84, 0.82));
+}
+
+/* Miniature Handscroll Navigator */
+.minimap-wrap {
+  position: relative;
+  width: 100%;
+  height: 36px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(216, 190, 137, 0.28);
+  background: #2b241a;
+  cursor: pointer;
+}
+
+#minimap {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#minimap-viewport {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 1.5px solid var(--gold-bright);
+  background: rgba(238, 218, 176, 0.14);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.zoom-indicator {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  min-width: 52px;
+  text-align: right;
+}
+
+@media (max-width: 760px) {
+  .title-plaque {
+    top: 12px;
+    left: 12px;
+    padding: 7px 11px;
+  }
+  .plaque-text h1 {
+    font-size: 15px;
+  }
+  .plaque-text p {
+    display: none;
+  }
+  .top-actions {
+    top: 12px;
+    right: 12px;
+    gap: 5px;
+  }
+  .pill-btn {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .caption-card {
+    bottom: 162px;
+    font-size: 11.5px;
+  }
+}
+
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div id="loader">
+    <div class="loader-seal">千里<br />江山</div>
+    <div class="loader-title">千里江山图</div>
+    <div id="loader-sub" class="loader-sub">研墨调青绿…</div>
+    <div class="loader-bar"><div id="loader-fill" class="loader-fill"></div></div>
+  </div>
+
+  <div class="title-plaque ui-chrome">
+    <div class="plaque-seal">青绿<br />数绘</div>
+    <div class="plaque-text">
+      <h1>千里江山图</h1>
+      <p>北宋 · 王希孟意象选段 · 长桥水亭与主峰叠翠</p>
+    </div>
+  </div>
+
+  <div class="top-actions ui-chrome">
+    <a class="pill-btn" href="index.html" style="text-decoration:none" title="进入实时 3D 入画游览">3D 漫游</a>
+    <button id="btn-auto" class="pill-btn" title="自动从右至左徐徐展卷 (空格)">自动展卷</button>
+    <button id="btn-demo" class="pill-btn" title="逐步演示北宋五遍设色工艺">设色演示</button>
+    <button id="btn-loupe" class="pill-btn" title="开启博物放大镜细观笔法与界画 (M)">细观镜</button>
+    <button id="btn-living" class="pill-btn active" title="切换云雾/飞瀑/渔舟微动">入画微动</button>
+    <button id="btn-light" class="pill-btn" title="切换展陈光效">博物暖光</button>
+    <button id="btn-export" class="pill-btn" title="导出 4400×1280 高清长卷 PNG">导出长卷</button>
+    <button id="btn-hide-ui" class="pill-btn" title="隐藏界面纯享赏画 (H)">纯享赏画</button>
+  </div>
+
+  <button id="show-ui-btn" class="pill-btn" title="恢复工具栏 (H)">显示工具栏</button>
+
+  <div id="caption-card" class="caption-card ui-chrome">
+    三 · 长桥水亭 — 全卷最具代表性的长桥跨水名场面：木桩桥墩绵延江湾，桥心起十字重檐水亭，游人往来，远山浮于烟波。
+  </div>
+
+  <div class="bottom-dock ui-chrome">
+    <div class="dock-row">
+      <div class="chip-group" id="chapter-group">
+        <span class="group-label">名胜导览</span>
+      </div>
+      <div id="zoom-indicator" class="zoom-indicator">100%</div>
+    </div>
+    <div class="dock-row">
+      <div class="chip-group" id="stage-group">
+        <span class="group-label">五遍设色</span>
+      </div>
+    </div>
+    <div class="minimap-wrap" id="minimap-wrap" title="点击或拖动定位长卷视野">
+      <canvas id="minimap"></canvas>
+      <div id="minimap-viewport"></div>
+    </div>
+  </div>
+
+  <script>
+/* ===== prng.js ===== */
+// Deterministic PRNG & multi-octave ridged/value noise for Song landscape generation
+(function (global) {
+  'use strict';
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function createRNG(seed) {
+    const next = mulberry32(seed);
+    return {
+      next,
+      range(min, max) {
+        return min + (max - min) * next();
+      },
+      int(min, max) {
+        return Math.floor(min + (max - min + 1) * next());
+      },
+      pick(arr) {
+        return arr[Math.floor(next() * arr.length)];
+      },
+      chance(p) {
+        return next() < p;
+      },
+      gauss(mean = 0, std = 1) {
+        const u = Math.max(1e-7, next());
+        const v = next();
+        return mean + std * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+      },
+    };
+  }
+
+  function createNoise(seed) {
+    const rng = mulberry32(seed ^ 0x9e3779b9);
+    const perm = new Uint8Array(512);
+    const vals = new Float32Array(256);
+    const p = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) {
+      p[i] = i;
+      vals[i] = rng() * 2 - 1;
+    }
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = p[i];
+      p[i] = p[j];
+      p[j] = tmp;
+    }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+
+    function fade(t) {
+      return t * t * t * (t * (t * 6 - 15) + 10);
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function noise1(x) {
+      const xi = Math.floor(x) & 255;
+      const xf = x - Math.floor(x);
+      const u = fade(xf);
+      return lerp(vals[perm[xi]], vals[perm[xi + 1]], u);
+    }
+
+    function noise2(x, y) {
+      const xi = Math.floor(x) & 255;
+      const yi = Math.floor(y) & 255;
+      const xf = x - Math.floor(x);
+      const yf = y - Math.floor(y);
+      const u = fade(xf);
+      const v = fade(yf);
+
+      const aa = perm[perm[xi] + yi];
+      const ab = perm[perm[xi] + yi + 1];
+      const ba = perm[perm[xi + 1] + yi];
+      const bb = perm[perm[xi + 1] + yi + 1];
+
+      const x1 = lerp(vals[aa], vals[ba], u);
+      const x2 = lerp(vals[ab], vals[bb], u);
+      return lerp(x1, x2, v);
+    }
+
+    function fbm1(x, octaves = 4, lacunarity = 2.05, gain = 0.5) {
+      let sum = 0;
+      let amp = 0.5;
+      let freq = 1;
+      let norm = 0;
+      for (let i = 0; i < octaves; i++) {
+        sum += noise1(x * freq) * amp;
+        norm += amp;
+        freq *= lacunarity;
+        amp *= gain;
+      }
+      return sum / norm;
+    }
+
+    function fbm2(x, y, octaves = 4, lacunarity = 2.02, gain = 0.5) {
+      let sum = 0;
+      let amp = 0.5;
+      let freq = 1;
+      let norm = 0;
+      for (let i = 0; i < octaves; i++) {
+        sum += noise2(x * freq, y * freq) * amp;
+        norm += amp;
+        freq *= lacunarity;
+        amp *= gain;
+      }
+      return sum / norm;
+    }
+
+    // Ridged multifractal 1D: sharp peaks and rocky mountain silhouettes
+    function ridged1(x, octaves = 4, lacunarity = 2.1, gain = 0.52) {
+      let sum = 0;
+      let amp = 0.55;
+      let freq = 1;
+      let norm = 0;
+      let weight = 1;
+      for (let i = 0; i < octaves; i++) {
+        let n = 1 - Math.abs(noise1(x * freq));
+        n = n * n * weight;
+        weight = Math.max(0.15, Math.min(1, n * 1.6));
+        sum += n * amp;
+        norm += amp;
+        freq *= lacunarity;
+        amp *= gain;
+      }
+      return sum / norm;
+    }
+
+    function ridged2(x, y, octaves = 4, lacunarity = 2.05, gain = 0.5) {
+      let sum = 0;
+      let amp = 0.55;
+      let freq = 1;
+      let norm = 0;
+      for (let i = 0; i < octaves; i++) {
+        let n = 1 - Math.abs(noise2(x * freq, y * freq));
+        n = n * n;
+        sum += n * amp;
+        norm += amp;
+        freq *= lacunarity;
+        amp *= gain;
+      }
+      return sum / norm;
+    }
+
+    return { noise1, noise2, fbm1, fbm2, ridged1, ridged2 };
+  }
+
+  function clamp(v, min, max) {
+    return v < min ? min : v > max ? max : v;
+  }
+
+  function smoothstep(edge0, edge1, x) {
+    const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  global.QLJS = global.QLJS || {};
+  global.QLJS.prng = { createRNG, createNoise, clamp, smoothstep, lerp };
+})(window);
+
+
+/* ===== palette.js ===== */
+// Northern Song mineral pigment palette & authentic ink/mineral brush primitives
+(function (global) {
+  'use strict';
+
+  // Calibrated to Palace Museum conservation tones of Wang Ximeng's 《千里江山图》
+  const PALETTE = {
+    silk: {
+      base: '#c9ae79',
+      warm: '#d2ba88',
+      mid: '#bfa16a',
+      patina: '#a98952',
+      edge: '#967743',
+      mist: '#dfd1af',
+      mistBright: '#e8dec1',
+    },
+    ink: {
+      deep: '#201a12',
+      dark: '#2f271c',
+      mid: '#4a3e2e',
+      light: '#685942',
+      wash: '#3e3528',
+    },
+    ochre: {
+      light: '#c99f62',
+      mid: '#b08045',
+      rich: '#926331',
+      dark: '#724a23',
+      sand: '#ccb077',
+    },
+    green: {
+      pale: '#8bb08d',    // 四绿 / 淡石绿
+      light: '#649876',   // 三绿
+      mid: '#3e7c62',     // 二绿
+      deep: '#245d4a',    // 头绿
+      emerald: '#2f725b',
+      moss: '#1e483c',
+    },
+    blue: {
+      pale: '#57878f',    // 淡石青 / 远山黛
+      light: '#376f80',   // 三青
+      mid: '#20546d',     // 二青
+      deep: '#153b54',    // 头青
+      abyss: '#0e293d',   // 浓石青阴面
+    },
+    detail: {
+      white: '#eae1c8',   // 蛤粉
+      foam: '#f3ecd8',
+      wall: '#e6dcc0',
+      wallShadow: '#cbbd9c',
+      roof: '#4e4c45',
+      roofDark: '#36342f',
+      roofBlue: '#3b4f54',
+      timber: '#6e4c2c',
+      timberDark: '#47301b',
+      pillarRed: '#9e3e2d',
+      autumn: '#b46233',
+      autumnLight: '#cb8346',
+      seal: '#a62f24',
+      sealDark: '#822018',
+    },
+  };
+
+  function hexToRgb(hex) {
+    const h = hex.replace('#', '');
+    return [
+      parseInt(h.slice(0, 2), 16),
+      parseInt(h.slice(2, 4), 16),
+      parseInt(h.slice(4, 6), 16),
+    ];
+  }
+
+  function rgba(hex, a) {
+    const [r, g, b] = hexToRgb(hex);
+    return `rgba(${r},${g},${b},${a.toFixed(3)})`;
+  }
+
+  function mixHex(h1, h2, t) {
+    const c1 = hexToRgb(h1);
+    const c2 = hexToRgb(h2);
+    const r = Math.round(c1[0] + (c2[0] - c1[0]) * t);
+    const g = Math.round(c1[1] + (c2[1] - c1[1]) * t);
+    const b = Math.round(c1[2] + (c2[2] - c1[2]) * t);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  // Variable-width organic ink brush stroke (中锋/侧锋勾勒)
+  function brushPath(ctx, points, opts = {}) {
+    if (!points || points.length < 2) return;
+    const {
+      width = 1.6,
+      color = PALETTE.ink.dark,
+      alpha = 0.85,
+      taperStart = 0.25,
+      taperEnd = 0.25,
+      jitter = 0.45,
+      rng = null,
+    } = opts;
+
+    const n = points.length;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    for (let i = 0; i < n - 1; i++) {
+      const p0 = points[i];
+      const p1 = points[i + 1];
+      const t = i / (n - 1);
+      let wScale = 1;
+      if (t < taperStart) wScale *= 0.3 + 0.7 * (t / Math.max(0.001, taperStart));
+      if (t > 1 - taperEnd) wScale *= 0.3 + 0.7 * ((1 - t) / Math.max(0.001, taperEnd));
+      const wobble = rng ? 0.75 + rng.next() * 0.5 : 1;
+      const w = Math.max(0.35, width * wScale * wobble);
+      const a = alpha * (rng ? 0.82 + rng.next() * 0.28 : 1);
+
+      const jx = rng ? (rng.next() - 0.5) * jitter : 0;
+      const jy = rng ? (rng.next() - 0.5) * jitter : 0;
+
+      ctx.strokeStyle = color.startsWith('#') ? rgba(color, Math.min(1, a)) : color;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x + jx, p1.y + jy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Single expressive tapered cunfa (皴法) stroke — hemp-fiber or axe-cut rock shading
+  function cunfaStroke(ctx, x0, y0, x1, y1, opts = {}) {
+    const {
+      width = 1.3,
+      color = PALETTE.ink.mid,
+      alpha = 0.35,
+      bend = 0,
+      rng = null,
+    } = opts;
+    const mx = (x0 + x1) * 0.5 + bend;
+    const my = (y0 + y1) * 0.5 + (rng ? (rng.next() - 0.5) * 3 : 0);
+
+    ctx.save();
+    ctx.strokeStyle = color.startsWith('#') ? rgba(color, alpha) : color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(mx, my, x1, y1);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Mineral pigment soft dab (石青/石绿矿物质颗粒感叠染)
+  function mineralDab(ctx, x, y, rx, ry, angle, color, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    const g = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, Math.max(rx, ry));
+    g.addColorStop(0, rgba(color, alpha));
+    g.addColorStop(0.62, rgba(color, alpha * 0.65));
+    g.addColorStop(1, rgba(color, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Traditional ink moss dot (苔点 / 胡椒点)
+  function mossDot(ctx, x, y, r, angle, color, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = color.startsWith('#') ? rgba(color, alpha) : color;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.35, r * 0.85, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Create reusable procedural mineral grain canvas pattern
+  function createMineralGrainCanvas(seed, size = 160) {
+    const rng = global.QLJS.prng.createRNG(seed);
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(size, size);
+    const d = img.data;
+    for (let i = 0; i < size * size; i++) {
+      const idx = i * 4;
+      const v = rng.next();
+      if (v > 0.68) {
+        // Fine dark mineral crystal fleck
+        d[idx] = 28;
+        d[idx + 1] = 35;
+        d[idx + 2] = 32;
+        d[idx + 3] = Math.floor((v - 0.68) * 110);
+      } else if (v < 0.18) {
+        // Subtle luminous mineral crystal glint
+        d[idx] = 232;
+        d[idx + 1] = 225;
+        d[idx + 2] = 200;
+        d[idx + 3] = Math.floor((0.18 - v) * 95);
+      } else {
+        d[idx + 3] = 0;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  }
+
+  global.QLJS = global.QLJS || {};
+  global.QLJS.palette = {
+    PALETTE,
+    hexToRgb,
+    rgba,
+    mixHex,
+    brushPath,
+    cunfaStroke,
+    mineralDab,
+    mossDot,
+    createMineralGrainCanvas,
+  };
+})(window);
+
+
+/* ===== silk.js ===== */
+// Procedural aged Northern Song silk substrate (古绢本底 · 经纬丝纹 · 茶褐包浆 · 展卷折痕)
+(function (global) {
+  'use strict';
+
+  function renderSilkLayer(ctx, W, H, seed) {
+    const { createRNG, createNoise } = global.QLJS.prng;
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const rng = createRNG(seed + 101);
+    const noise = createNoise(seed + 202);
+
+    // 1. Warm aged silk vertical base gradient (slightly deeper tea-brown along scroll top/bottom borders)
+    const baseGrad = ctx.createLinearGradient(0, 0, 0, H);
+    baseGrad.addColorStop(0.0, '#b99c66');
+    baseGrad.addColorStop(0.06, '#c7ab75');
+    baseGrad.addColorStop(0.28, '#cfb580');
+    baseGrad.addColorStop(0.58, '#cbb07b');
+    baseGrad.addColorStop(0.88, '#c3a670');
+    baseGrad.addColorStop(1.0, '#b3945d');
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. Large-scale organic aged tea-patina clouds (900-year natural oxidation mottling)
+    const stainCount = 95;
+    for (let i = 0; i < stainCount; i++) {
+      const x = rng.range(-100, W + 100);
+      const y = rng.range(-60, H + 60);
+      const rx = rng.range(140, 540);
+      const ry = rng.range(80, 320);
+      const warm = rng.chance(0.55);
+      const col = warm ? PALETTE.silk.patina : PALETTE.silk.warm;
+      const alpha = rng.range(0.04, 0.12);
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rng.range(-0.35, 0.35));
+      const g = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx);
+      g.addColorStop(0, rgba(col, alpha));
+      g.addColorStop(0.65, rgba(col, alpha * 0.45));
+      g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g;
+      ctx.scale(1, ry / rx);
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 3. Orthogonal silk warp & weft weave pattern tile (经纬绢丝纹理)
+    const tileSize = 128;
+    const tile = document.createElement('canvas');
+    tile.width = tileSize;
+    tile.height = tileSize;
+    const tctx = tile.getContext('2d');
+    const img = tctx.createImageData(tileSize, tileSize);
+    const d = img.data;
+
+    for (let y = 0; y < tileSize; y++) {
+      const weftBand = Math.sin(y * Math.PI * 0.5) * 0.5 + 0.5;
+      const weftVar = noise.noise1(y * 0.37) * 6;
+      for (let x = 0; x < tileSize; x++) {
+        const warpBand = Math.sin(x * Math.PI * 0.5) * 0.5 + 0.5;
+        const warpVar = noise.noise1(x * 0.41 + 40) * 5;
+        const weave = (x + y) % 2 === 0 ? warpBand : weftBand;
+        const micro = noise.noise2(x * 0.18, y * 0.18) * 8;
+        const idx = (y * tileSize + x) * 4;
+        const shade = (weave - 0.5) * 18 + weftVar * 0.45 + warpVar * 0.35 + micro * 0.45;
+        if (shade >= 0) {
+          d[idx] = 242;
+          d[idx + 1] = 224;
+          d[idx + 2] = 182;
+          d[idx + 3] = Math.min(28, Math.floor(shade * 1.45));
+        } else {
+          d[idx] = 88;
+          d[idx + 1] = 66;
+          d[idx + 2] = 36;
+          d[idx + 3] = Math.min(26, Math.floor(-shade * 1.35));
+        }
+      }
+    }
+    tctx.putImageData(img, 0, 0);
+
+    const pat = ctx.createPattern(tile, 'repeat');
+    ctx.save();
+    ctx.fillStyle = pat;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    // 4. Subtle antique handscroll vertical rolling creases (绢卷微折痕)
+    ctx.save();
+    for (let x = 140; x < W - 120; x += rng.range(180, 390)) {
+      const cx = x + rng.range(-30, 30);
+      const a = rng.range(0.025, 0.065);
+      ctx.strokeStyle = rgba('#6a4e28', a);
+      ctx.lineWidth = rng.range(0.8, 1.8);
+      ctx.beginPath();
+      ctx.moveTo(cx, 0);
+      for (let y = 80; y <= H; y += 80) {
+        ctx.lineTo(cx + noise.noise1(y * 0.015 + cx) * 3.5, y);
+      }
+      ctx.stroke();
+
+      // Tiny bright highlight right beside crease
+      ctx.strokeStyle = rgba('#f0e0b6', a * 0.55);
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(cx + 1.4, 0);
+      for (let y = 80; y <= H; y += 80) {
+        ctx.lineTo(cx + 1.4 + noise.noise1(y * 0.015 + cx) * 3.5, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 5. Fine horizontal silk fiber streaks & subtle antique speckling
+    ctx.save();
+    for (let i = 0; i < 650; i++) {
+      const x = rng.range(0, W);
+      const y = rng.range(0, H);
+      const len = rng.range(18, 95);
+      ctx.strokeStyle = rng.chance(0.5)
+        ? rgba('#7b5d34', rng.range(0.02, 0.06))
+        : rgba('#ebd9af', rng.range(0.02, 0.06));
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + len, y + rng.range(-0.6, 0.6));
+      ctx.stroke();
+    }
+
+    // Subtle tiny foxing spots
+    for (let i = 0; i < 420; i++) {
+      const x = rng.range(0, W);
+      const y = rng.range(0, H);
+      const r = rng.range(0.6, 2.1);
+      ctx.fillStyle = rgba('#6f4f27', rng.range(0.03, 0.1));
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 6. Subtle silk border edge darkening (装裱天头地脚边缘微暗)
+    const topEdge = ctx.createLinearGradient(0, 0, 0, 42);
+    topEdge.addColorStop(0, rgba('#684f29', 0.28));
+    topEdge.addColorStop(1, rgba('#684f29', 0));
+    ctx.fillStyle = topEdge;
+    ctx.fillRect(0, 0, W, 42);
+
+    const botEdge = ctx.createLinearGradient(0, H - 46, 0, H);
+    botEdge.addColorStop(0, rgba('#684f29', 0));
+    botEdge.addColorStop(1, rgba('#684f29', 0.3));
+    ctx.fillStyle = botEdge;
+    ctx.fillRect(0, H - 46, W, 46);
+
+    // Fine traditional silk framing ruling lines near top/bottom edge (边线)
+    ctx.save();
+    ctx.strokeStyle = rgba('#7c5e34', 0.22);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, 12);
+    ctx.lineTo(W, 12);
+    ctx.moveTo(0, H - 12);
+    ctx.lineTo(W, H - 12);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  global.QLJS = global.QLJS || {};
+  global.QLJS.silk = { renderSilkLayer };
+})(window);
+
+
+/* ===== mountain.js ===== */
+// Northern Song blue-green mountain engine v2
+// (圆浑矾头 · 复峰叠障 · 披麻/斧劈皴 · 峭壁赭石亮面 · 山巅远树 · 赭绿青叠染 · 绕岩飞瀑与山涧)
+(function (global) {
+  'use strict';
+
+  function buildMountainProfile(spec, noise, rng) {
+    const {
+      xStart,
+      xEnd,
+      baseY,
+      peaks, // [{ x, y, w, flat, skew, isHero, lean }]
+      roughness = 0.85,
+      step = 5,
+      baseWave = 12,
+    } = spec;
+
+    const topPts = [];
+    const span = xEnd - xStart;
+
+    for (let x = xStart; x <= xEnd; x += step) {
+      const u = (x - xStart) / span;
+      const edgeFade = Math.sin(Math.PI * Math.max(0, Math.min(1, u)));
+      const smoothEdge = edgeFade * edgeFade * (3 - 2 * edgeFade);
+
+      let sumExp = 0;
+      let weightedH = 0;
+      let maxH = 0;
+      const kSmooth = 42;
+
+      for (let i = 0; i < peaks.length; i++) {
+        const pk = peaks[i];
+        const dx = x - pk.x;
+        const skew = pk.skew || 0;
+        const halfW = dx < 0 ? pk.w * (1 - skew * 0.32) : pk.w * (1 + skew * 0.32);
+        const normD = Math.abs(dx) / Math.max(30, halfW);
+        if (normD < 1.9) {
+          const power = pk.flat ? 1.82 : 1.65;
+          const dome = Math.exp(-Math.pow(normD * 1.16, power));
+          const skirt = Math.exp(-Math.pow(normD * 0.58, 2.0));
+          const h = (baseY - pk.y) * (dome * 0.8 + skirt * 0.2);
+          if (h > maxH) maxH = h;
+          const wExp = Math.exp(h / kSmooth);
+          sumExp += wExp;
+          weightedH += h * wExp;
+        }
+      }
+
+      let baseElev = maxH > 0 ? Math.max(maxH, (weightedH / Math.max(1e-6, sumExp)) * 0.94 + maxH * 0.1) : 0;
+      baseElev = Math.min(baseElev, maxH * 1.06);
+
+      // Sculpted rocky undulations & Song alum-head crags
+      const undul = noise.fbm1(x * 0.0095 + spec.seed * 0.17, 4) * 28 * roughness;
+      const crag = (noise.ridged1(x * 0.02 + spec.seed * 0.31, 3) - 0.44) * 18 * roughness;
+      const micro = noise.noise1(x * 0.06 + spec.seed) * 3.4 * roughness;
+
+      const edgeWindow = Math.pow(smoothEdge, 0.52);
+      const reliefScale = Math.min(1, baseElev / 78) * edgeWindow;
+      const elevation = Math.max(0, baseElev * edgeWindow + (undul + crag + micro) * reliefScale);
+      const y = baseY - elevation;
+      topPts.push({ x, y, elev: elevation });
+    }
+
+    if (topPts[topPts.length - 1].x < xEnd) {
+      topPts.push({ x: xEnd, y: baseY, elev: 0 });
+    }
+    topPts[0].y = baseY;
+    topPts[0].elev = 0;
+    topPts[topPts.length - 1].y = baseY;
+    topPts[topPts.length - 1].elev = 0;
+
+    const botPts = [];
+    for (let i = topPts.length - 1; i >= 0; i--) {
+      const x = topPts[i].x;
+      const u = (x - xStart) / span;
+      const edge = Math.sin(Math.PI * Math.max(0, Math.min(1, u)));
+      const by = baseY + noise.fbm1(x * 0.008 + spec.seed * 1.7, 3) * baseWave * edge;
+      botPts.push({ x, y: by });
+    }
+
+    const summits = [];
+    for (let i = 0; i < peaks.length; i++) {
+      const pk = peaks[i];
+      let bestIdx = 0;
+      let bestY = Infinity;
+      for (let j = 0; j < topPts.length; j++) {
+        if (Math.abs(topPts[j].x - pk.x) < pk.w * 0.36 && topPts[j].y < bestY) {
+          bestY = topPts[j].y;
+          bestIdx = j;
+        }
+      }
+      summits.push({
+        x: topPts[bestIdx].x,
+        y: topPts[bestIdx].y,
+        elev: baseY - topPts[bestIdx].y,
+        w: pk.w,
+        lean: pk.lean !== undefined ? pk.lean : rng.range(-0.35, 0.35),
+        isHero: !!pk.isHero,
+      });
+    }
+
+    const ridges = [];
+    for (let i = 0; i < summits.length; i++) {
+      const s = summits[i];
+      if (s.elev < 36) continue;
+      const spine = [];
+      const steps = Math.max(10, Math.floor(s.elev / 13));
+      const drift = s.lean * s.elev * 0.92;
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps;
+        const sCurve = Math.sin(t * Math.PI * 1.25) * (s.lean >= 0 ? 24 : -24);
+        const rx = s.x + drift * Math.pow(t, 1.1) + sCurve + noise.fbm1(t * 3.5 + i * 6.1 + spec.seed, 2) * 12 * t;
+        const ry = s.y + (baseY - s.y) * Math.pow(t, 0.94);
+        spine.push({ x: rx, y: ry, t });
+      }
+      ridges.push({ pts: spine, summit: s, primary: true });
+
+      const branchCount = s.isHero ? 5 : s.elev > 150 ? 3 : 2;
+      for (let b = 0; b < branchCount; b++) {
+        const startT = rng.range(0.1, 0.56);
+        const sIdx = Math.min(spine.length - 2, Math.floor(startT * spine.length));
+        const origin = spine[sIdx];
+        const dir = b % 2 === 0 ? -1 : 1;
+        const bPts = [];
+        const bSteps = Math.max(6, Math.floor((baseY - origin.y) / 18));
+        const bSpanY = rng.range(0.45, 0.9) * (baseY - origin.y);
+        const bSpanX = dir * (38 + s.w * rng.range(0.3, 0.6));
+        for (let k = 0; k <= bSteps; k++) {
+          const t = k / bSteps;
+          const arch = Math.sin(t * Math.PI) * 11;
+          const bx = origin.x + bSpanX * Math.pow(t, 0.92) + noise.noise1(t * 3 + b * 7 + i) * 7 * t;
+          const by = origin.y + bSpanY * Math.pow(t, 1.08) - arch;
+          bPts.push({ x: bx, y: by, t });
+        }
+        ridges.push({ pts: bPts, summit: s, primary: false, side: dir });
+      }
+    }
+
+    let minY = baseY;
+    for (let i = 0; i < topPts.length; i++) {
+      if (topPts[i].y < minY) minY = topPts[i].y;
+    }
+
+    function getTopYAt(xq) {
+      if (xq <= xStart) return baseY;
+      if (xq >= xEnd) return baseY;
+      const fIdx = (xq - xStart) / step;
+      const i0 = Math.max(0, Math.min(topPts.length - 2, Math.floor(fIdx)));
+      const t = fIdx - i0;
+      return topPts[i0].y * (1 - t) + topPts[i0 + 1].y * t;
+    }
+
+    return { topPts, botPts, summits, ridges, minY, baseY, xStart, xEnd, getTopYAt };
+  }
+
+  function traceMountainPath(ctx, profile) {
+    const { topPts, botPts } = profile;
+    ctx.beginPath();
+    ctx.moveTo(topPts[0].x, topPts[0].y);
+    for (let i = 1; i < topPts.length; i++) ctx.lineTo(topPts[i].x, topPts[i].y);
+    for (let i = 0; i < botPts.length; i++) ctx.lineTo(botPts[i].x, botPts[i].y);
+    ctx.closePath();
+  }
+
+  function eraseBehindMountain(ctx, profile, softFootPx) {
+    ctx.save();
+    traceMountainPath(ctx, profile);
+    ctx.clip();
+    ctx.globalCompositeOperation = 'destination-out';
+
+    if (softFootPx > 0) {
+      const g = ctx.createLinearGradient(0, profile.minY, 0, profile.baseY + 18);
+      const footStart = Math.max(0.55, 1 - softFootPx / Math.max(80, profile.baseY - profile.minY));
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(footStart, 'rgba(0,0,0,1)');
+      g.addColorStop(1, 'rgba(0,0,0,0.06)');
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,1)';
+    }
+    ctx.fillRect(profile.xStart - 10, profile.minY - 10, profile.xEnd - profile.xStart + 20, profile.baseY - profile.minY + 45);
+    ctx.restore();
+  }
+
+  // Miniature distant ridge-top pines & ink-green foliage tufts (山巅远树 — iconic Northern Song scale cue!)
+  function paintDistantRidgeTrees(ctx, x, y, count, scale, rng, alpha = 0.85) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    ctx.save();
+    for (let i = 0; i < count; i++) {
+      const tx = x + rng.gauss(0, 14 * scale);
+      const ty = y + rng.range(-3, 5) * scale;
+      const h = rng.range(7, 15) * scale;
+      // Tiny ink trunk
+      ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.78 * alpha);
+      ctx.lineWidth = Math.max(0.65, 1.0 * scale);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty + 2);
+      ctx.lineTo(tx + rng.range(-1.5, 1.5), ty - h);
+      ctx.stroke();
+
+      // Layered tiny horizontal pine/foliage dashes (远树点叶)
+      const col = rng.chance(0.42) ? PALETTE.green.moss : rng.chance(0.5) ? PALETTE.blue.abyss : PALETTE.green.deep;
+      ctx.fillStyle = rgba(col, 0.82 * alpha);
+      for (let t = 0; t < 3; t++) {
+        const ly = ty - h * (0.45 + t * 0.28);
+        const lw = (4.8 - t * 1.1) * scale * rng.range(0.85, 1.2);
+        const lh = 1.9 * scale;
+        ctx.beginPath();
+        ctx.ellipse(tx, ly, lw, lh, rng.range(-0.15, 0.15), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle warm malachite top highlight
+      ctx.fillStyle = rgba(PALETTE.green.light, 0.35 * alpha);
+      ctx.beginPath();
+      ctx.ellipse(tx - 0.5, ty - h * 0.85, 2.8 * scale, 1.1 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Paint an anchored rocky ridge shoulder / overlapping Song cliff shelf (坡陀/矾头叠峦)
+  function paintSubLobe(layers, cx, cy, rx, ry, baseY, cfg, depth, rng, noise, seed) {
+    const { PALETTE, rgba, brushPath, cunfaStroke, mossDot } = global.QLJS.palette;
+    const pts = [];
+    const segs = 24;
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const ang = Math.PI + u * Math.PI;
+      const n = 1 + noise.fbm1(u * 4.8 + seed, 2) * 0.17;
+      pts.push({
+        x: cx + Math.cos(ang) * rx * n,
+        y: cy + Math.sin(ang) * ry * n,
+      });
+    }
+
+    const skirtBottom = Math.min(baseY + 8, cy + ry * 1.55);
+    const trace = (c) => {
+      c.beginPath();
+      c.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+      c.lineTo(pts[pts.length - 1].x + rx * 0.24, skirtBottom);
+      c.lineTo(pts[0].x - rx * 0.24, skirtBottom);
+      c.closePath();
+    };
+
+    // Warm golden-ochre sunlit cheek & skirt radiating below this overlapping rocky shoulder
+    {
+      const ctx = layers.ochre;
+      ctx.save();
+      trace(ctx);
+      const og = ctx.createLinearGradient(cx - rx * 0.2, cy - ry, cx + rx * 0.1, skirtBottom);
+      og.addColorStop(0, rgba(PALETTE.ochre.light, 0));
+      og.addColorStop(0.28, rgba(PALETTE.ochre.light, cfg.ochreAlpha * 0.52));
+      og.addColorStop(0.68, rgba(PALETTE.ochre.mid, cfg.ochreAlpha * 0.78));
+      og.addColorStop(1, rgba(PALETTE.ochre.rich, 0));
+      ctx.fillStyle = og;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Luminous emerald malachite glaze wrapping upper crest & lit shoulder
+    {
+      const ctx = layers.green;
+      ctx.save();
+      trace(ctx);
+      ctx.clip();
+      const gg = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry * 0.9);
+      gg.addColorStop(0, rgba(PALETTE.green.deep, cfg.greenAlpha * 0.82));
+      gg.addColorStop(0.38, rgba(PALETTE.green.emerald, cfg.greenAlpha * 0.7));
+      gg.addColorStop(0.75, rgba(PALETTE.green.light, cfg.greenAlpha * 0.32));
+      gg.addColorStop(1, rgba(PALETTE.green.light, 0));
+      ctx.fillStyle = gg;
+      ctx.fillRect(cx - rx * 1.4, cy - ry * 1.2, rx * 2.8, ry * 2.5);
+      ctx.restore();
+    }
+
+    // Deep velvety azurite crest accent on upper rim
+    if (ry > 40) {
+      const ctx = layers.blue;
+      ctx.save();
+      trace(ctx);
+      ctx.clip();
+      const bg = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry * 0.08);
+      bg.addColorStop(0, rgba(PALETTE.blue.mid, cfg.blueAlpha * 0.6));
+      bg.addColorStop(0.58, rgba(PALETTE.blue.light, cfg.blueAlpha * 0.25));
+      bg.addColorStop(1, rgba(PALETTE.blue.light, 0));
+      ctx.fillStyle = bg;
+      ctx.fillRect(cx - rx * 1.3, cy - ry * 1.2, rx * 2.6, ry * 1.4);
+      ctx.restore();
+    }
+
+    // Crisp Song contour outline + dense curved hemp-fiber & axe-cut cunfa strokes
+    {
+      const ctx = layers.ink;
+      brushPath(ctx, pts, {
+        width: cfg.inkWidth * 0.85,
+        color: PALETTE.ink.dark,
+        alpha: cfg.inkAlpha * 0.76,
+        taperStart: 0.16,
+        taperEnd: 0.16,
+        rng,
+      });
+
+      const strokeN = Math.max(9, Math.floor((rx / 8.5) * cfg.cunfaDensity));
+      for (let s = 0; s < strokeN; s++) {
+        const idx = rng.int(2, segs - 2);
+        const p = pts[idx];
+        const side = p.x >= cx ? 1 : -1;
+        const len = rng.range(ry * 0.36, ry * 1.1);
+        const ang = Math.PI * 0.5 + side * rng.range(0.16, 0.52);
+        cunfaStroke(
+          ctx,
+          p.x + rng.range(-3, 3),
+          p.y + rng.range(2, 8),
+          p.x + Math.cos(ang) * len,
+          p.y + Math.sin(ang) * len,
+          {
+            width: rng.range(0.65, 1.45),
+            color: side > 0 ? PALETTE.ink.dark : PALETTE.ink.mid,
+            alpha: cfg.inkAlpha * (side > 0 ? rng.range(0.24, 0.44) : rng.range(0.13, 0.26)),
+            bend: side * rng.range(4, 12),
+            rng,
+          }
+        );
+      }
+    }
+
+    // Moss dots (攒三聚五苔点) & occasional miniature distant shoulder pines
+    if (depth !== 'far') {
+      const ctx = layers.blue;
+      const clusters = rng.int(2, 4);
+      for (let c = 0; c < clusters; c++) {
+        const pt = pts[rng.int(3, segs - 3)];
+        const dots = rng.int(3, 6);
+        for (let d = 0; d < dots; d++) {
+          mossDot(
+            ctx,
+            pt.x + rng.gauss(0, 7.5),
+            pt.y + rng.range(1, 10),
+            rng.range(1.6, 3.0) * cfg.mossScale,
+            rng.range(-0.35, 0.35),
+            rng.chance(0.55) ? PALETTE.ink.deep : PALETTE.blue.abyss,
+            rng.range(0.56, 0.88)
+          );
+        }
+      }
+      if (depth === 'mid' && rng.chance(0.45)) {
+        const pt = pts[rng.int(6, segs - 6)];
+        paintDistantRidgeTrees(layers.blue, pt.x, pt.y + 1, rng.int(2, 4), rng.range(0.68, 0.92), rng, 0.78);
+      }
+    }
+  }
+
+  // Paint crisp angular cliff facet & warm ochre exposed sunlit rock cheek (峭壁折面与阳坡亮面)
+  function paintCliffFacet(layers, x, y, w, h, side, cfg, rng) {
+    const { PALETTE, rgba, brushPath, cunfaStroke } = global.QLJS.palette;
+    const ridgePts = [
+      { x: x, y: y },
+      { x: x + side * w * 0.28, y: y + h * 0.35 },
+      { x: x + side * w * 0.14, y: y + h * 0.72 },
+      { x: x + side * w * 0.36, y: y + h },
+    ];
+
+    // Subtle sunlit warm ochre rock cheek on the lit side of the cliff edge
+    const octx = layers.ochre;
+    octx.save();
+    octx.beginPath();
+    octx.moveTo(ridgePts[0].x, ridgePts[0].y);
+    for (let i = 1; i < ridgePts.length; i++) octx.lineTo(ridgePts[i].x, ridgePts[i].y);
+    octx.lineTo(ridgePts[3].x - side * w * 0.75, ridgePts[3].y + 8);
+    octx.lineTo(ridgePts[0].x - side * w * 0.45, ridgePts[0].y + 16);
+    octx.closePath();
+    const og = octx.createLinearGradient(x, y, x - side * w * 0.8, y + h);
+    og.addColorStop(0, rgba(PALETTE.ochre.light, cfg.ochreAlpha * 0.55));
+    og.addColorStop(0.6, rgba(PALETTE.ochre.mid, cfg.ochreAlpha * 0.35));
+    og.addColorStop(1, rgba(PALETTE.ochre.mid, 0));
+    octx.fillStyle = og;
+    octx.fill();
+    octx.restore();
+
+    // Crisp axe-cut shaded strokes (小斧劈皴) hugging the shadowed side of the cliff break
+    const ictx = layers.ink;
+    brushPath(ictx, ridgePts, {
+      width: 1.5,
+      color: PALETTE.ink.deep,
+      alpha: cfg.inkAlpha * 0.72,
+      taperStart: 0.12,
+      taperEnd: 0.3,
+      rng,
+    });
+
+    for (let k = 0; k < 12; k++) {
+      const f = k / 11;
+      const sx = x + side * (w * 0.22 * f + rng.range(2, 10));
+      const sy = y + h * f;
+      const len = rng.range(12, 26);
+      cunfaStroke(ictx, sx, sy, sx + side * rng.range(10, 22), sy + len * 0.78, {
+        width: rng.range(1.1, 2.3),
+        color: PALETTE.ink.dark,
+        alpha: cfg.inkAlpha * rng.range(0.22, 0.42),
+        bend: side * 2,
+        rng,
+      });
+    }
+  }
+
+  // Master Song Dynasty multi-pass mountain painter
+  function renderMountainRange(layers, spec, grainPattern) {
+    const { createRNG, createNoise, clamp } = global.QLJS.prng;
+    const { PALETTE, rgba, brushPath, cunfaStroke, mineralDab, mossDot } = global.QLJS.palette;
+
+    const seed = spec.seed || 1000;
+    const rng = createRNG(seed);
+    const noise = createNoise(seed + 77);
+    const depth = spec.depth || 'mid';
+    const lightDir = spec.lightDir !== undefined ? spec.lightDir : -1;
+    const mistBase = spec.mistBase !== undefined ? spec.mistBase : depth === 'far' ? 88 : depth === 'mid' ? 44 : 0;
+
+    const profile = buildMountainProfile(spec, noise, rng);
+    const height = Math.max(40, profile.baseY - profile.minY);
+
+    const cfg =
+      depth === 'far'
+        ? {
+            inkAlpha: 0.28,
+            inkWidth: 1.0,
+            cunfaDensity: 0.36,
+            ochreAlpha: 0.28,
+            greenAlpha: 0.44,
+            blueAlpha: 0.66,
+            blueHeightRatio: 0.68,
+            mossScale: 0.3,
+            greenColors: [PALETTE.green.pale, PALETTE.green.light],
+            blueColors: [PALETTE.blue.pale, PALETTE.blue.light],
+          }
+        : depth === 'mid'
+        ? {
+            inkAlpha: 0.82,
+            inkWidth: 1.8,
+            cunfaDensity: 1.25,
+            ochreAlpha: 0.85,
+            greenAlpha: 0.9,
+            blueAlpha: 0.95,
+            blueHeightRatio: 0.46,
+            mossScale: 1.05,
+            greenColors: [PALETTE.green.light, PALETTE.green.mid, PALETTE.green.deep],
+            blueColors: [PALETTE.blue.light, PALETTE.blue.mid, PALETTE.blue.deep],
+          }
+        : {
+            inkAlpha: 0.9,
+            inkWidth: 1.98,
+            cunfaDensity: 1.32,
+            ochreAlpha: 0.9,
+            greenAlpha: 0.92,
+            blueAlpha: 0.84,
+            blueHeightRatio: 0.32,
+            mossScale: 1.18,
+            greenColors: [PALETTE.green.light, PALETTE.green.mid, PALETTE.green.deep],
+            blueColors: [PALETTE.blue.mid, PALETTE.blue.deep, PALETTE.blue.abyss],
+          };
+
+    eraseBehindMountain(layers.ink, profile, mistBase);
+    eraseBehindMountain(layers.ochre, profile, mistBase);
+    eraseBehindMountain(layers.green, profile, mistBase);
+    eraseBehindMountain(layers.blue, profile, mistBase);
+    if (depth !== 'far') eraseBehindMountain(layers.detail, profile, mistBase);
+
+    // =========================================================================
+    // LAYER 1: 素绢墨稿 (inkLayer)
+    // =========================================================================
+    {
+      const ctx = layers.ink;
+      ctx.save();
+      traceMountainPath(ctx, profile);
+      ctx.clip();
+
+      for (let r = 0; r < profile.ridges.length; r++) {
+        const ridge = profile.ridges[r];
+        const pts = ridge.pts;
+        const shadowSide = -lightDir;
+        const spread = (ridge.primary ? 62 : 32) * (depth === 'far' ? 0.7 : 1);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
+        for (let k = pts.length - 1; k >= 0; k--) {
+          const w = spread * (0.25 + 0.95 * pts[k].t);
+          ctx.lineTo(pts[k].x + shadowSide * w, pts[k].y + 12 * pts[k].t);
+        }
+        ctx.closePath();
+
+        const g = ctx.createLinearGradient(
+          pts[0].x,
+          pts[0].y,
+          pts[Math.floor(pts.length * 0.55)].x + shadowSide * spread,
+          pts[pts.length - 1].y
+        );
+        const washA = (ridge.primary ? 0.24 : 0.15) * cfg.inkAlpha;
+        g.addColorStop(0, rgba(PALETTE.ink.wash, washA * 1.18));
+        g.addColorStop(0.55, rgba(PALETTE.ink.wash, washA * 0.54));
+        g.addColorStop(1, rgba(PALETTE.ink.wash, 0));
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Rich curved hemp-fiber & axe-cut cunfa strokes
+      for (let r = 0; r < profile.ridges.length; r++) {
+        const ridge = profile.ridges[r];
+        const pts = ridge.pts;
+        const shadowSide = -lightDir;
+        const strokeCount = Math.floor((ridge.primary ? 56 : 26) * cfg.cunfaDensity);
+
+        for (let s = 0; s < strokeCount; s++) {
+          const idx = rng.int(0, pts.length - 2);
+          const p = pts[idx];
+          const pNext = pts[idx + 1];
+          const slopeAngle = Math.atan2(pNext.y - p.y, pNext.x - p.x);
+
+          const isUpper = p.t < 0.44;
+          const offset = rng.range(1, isUpper ? 38 : 74) * shadowSide;
+          const ox = p.x + offset + rng.range(-6, 6);
+          const oy = p.y + rng.range(-5, 10);
+          const len = isUpper ? rng.range(16, 40) : rng.range(30, 76);
+          const ang = slopeAngle + shadowSide * rng.range(0.14, 0.48) + rng.range(-0.1, 0.1);
+
+          cunfaStroke(ctx, ox, oy, ox + Math.cos(ang) * len, oy + Math.sin(ang) * len, {
+            width: rng.range(0.7, isUpper ? 2.0 : 1.38) * (depth === 'far' ? 0.65 : 1),
+            color: isUpper ? PALETTE.ink.dark : PALETTE.ink.mid,
+            alpha: rng.range(0.18, isUpper ? 0.44 : 0.34) * cfg.inkAlpha,
+            bend: shadowSide * rng.range(4, 13),
+            rng,
+          });
+        }
+
+        if (ridge.primary && depth !== 'far') {
+          const litCount = Math.floor(24 * cfg.cunfaDensity);
+          for (let s = 0; s < litCount; s++) {
+            const idx = rng.int(1, pts.length - 2);
+            const p = pts[idx];
+            const ox = p.x + lightDir * rng.range(8, 52);
+            const oy = p.y + rng.range(-4, 12);
+            const len = rng.range(24, 58);
+            const ang = Math.PI * 0.5 + lightDir * rng.range(0.24, 0.62);
+            cunfaStroke(ctx, ox, oy, ox + Math.cos(ang) * len, oy + Math.sin(ang) * len, {
+              width: rng.range(0.65, 1.18),
+              color: PALETTE.ink.light,
+              alpha: rng.range(0.15, 0.3) * cfg.inkAlpha,
+              bend: lightDir * rng.range(4, 10),
+              rng,
+            });
+          }
+        }
+      }
+
+      for (let r = 0; r < profile.ridges.length; r++) {
+        const ridge = profile.ridges[r];
+        brushPath(ctx, ridge.pts, {
+          width: (ridge.primary ? 1.6 : 1.1) * (depth === 'far' ? 0.6 : 1),
+          color: ridge.primary ? PALETTE.ink.dark : PALETTE.ink.mid,
+          alpha: cfg.inkAlpha * (ridge.primary ? 0.72 : 0.48),
+          taperStart: 0.12,
+          taperEnd: 0.45,
+          rng,
+        });
+      }
+
+      ctx.restore();
+
+      brushPath(ctx, profile.topPts, {
+        width: cfg.inkWidth,
+        color: depth === 'far' ? PALETTE.ink.light : PALETTE.ink.deep,
+        alpha: cfg.inkAlpha * 0.92,
+        taperStart: 0.1,
+        taperEnd: 0.1,
+        jitter: depth === 'far' ? 0.25 : 0.45,
+        rng,
+      });
+    }
+
+    // =========================================================================
+    // LAYER 2: 赭石打底 (ochreLayer)
+    // =========================================================================
+    {
+      const ctx = layers.ochre;
+      ctx.save();
+      traceMountainPath(ctx, profile);
+      ctx.clip();
+
+      const og = ctx.createLinearGradient(0, profile.minY, 0, profile.baseY + 12);
+      og.addColorStop(0.0, rgba(PALETTE.ochre.light, cfg.ochreAlpha * 0.16));
+      og.addColorStop(0.36, rgba(PALETTE.ochre.mid, cfg.ochreAlpha * 0.58));
+      og.addColorStop(0.7, rgba(PALETTE.ochre.rich, cfg.ochreAlpha * 0.92));
+      og.addColorStop(0.94, rgba(PALETTE.ochre.mid, cfg.ochreAlpha * 0.95));
+      og.addColorStop(1.0, rgba(PALETTE.ochre.sand, cfg.ochreAlpha * (mistBase > 0 ? 0.12 : 0.88)));
+      ctx.fillStyle = og;
+      ctx.fillRect(profile.xStart - 5, profile.minY - 5, profile.xEnd - profile.xStart + 10, height + 30);
+
+      const dabCount = Math.floor((profile.xEnd - profile.xStart) / (depth === 'far' ? 38 : 18));
+      for (let i = 0; i < dabCount; i++) {
+        const dx = rng.range(profile.xStart + 12, profile.xEnd - 12);
+        const topY = profile.getTopYAt(dx);
+        const elev = profile.baseY - topY;
+        if (elev < 20) continue;
+        const dy = topY + elev * rng.range(0.42, 0.96);
+        mineralDab(
+          ctx,
+          dx,
+          dy,
+          rng.range(36, 88),
+          rng.range(20, 48),
+          rng.range(-0.35, 0.35),
+          rng.chance(0.58) ? PALETTE.ochre.light : PALETTE.ochre.rich,
+          cfg.ochreAlpha * rng.range(0.18, 0.36)
+        );
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // LAYER 3: 石绿赋彩 (greenLayer) — Luminous Emerald Malachite
+    // =========================================================================
+    {
+      const ctx = layers.green;
+      ctx.save();
+      traceMountainPath(ctx, profile);
+      ctx.clip();
+
+      const greenFootPts = [];
+      for (let i = 0; i < profile.topPts.length; i++) {
+        const tp = profile.topPts[i];
+        const elev = profile.baseY - tp.y;
+        const wave = noise.fbm1(tp.x * 0.012 + seed * 0.5, 3) * 0.16;
+        const keepRatio = clamp((depth === 'near' ? 0.64 : 0.72) + wave, 0.42, 0.86);
+        greenFootPts.push({ x: tp.x, y: tp.y + elev * keepRatio });
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(profile.topPts[0].x, profile.topPts[0].y);
+      for (let i = 1; i < profile.topPts.length; i++) ctx.lineTo(profile.topPts[i].x, profile.topPts[i].y);
+      for (let i = greenFootPts.length - 1; i >= 0; i--) ctx.lineTo(greenFootPts[i].x, greenFootPts[i].y);
+      ctx.closePath();
+
+      const gg = ctx.createLinearGradient(0, profile.minY, 0, profile.baseY);
+      gg.addColorStop(0.0, rgba(cfg.greenColors[cfg.greenColors.length - 1], cfg.greenAlpha * 0.94));
+      gg.addColorStop(0.46, rgba(cfg.greenColors[Math.min(1, cfg.greenColors.length - 1)], cfg.greenAlpha * 0.88));
+      gg.addColorStop(0.8, rgba(cfg.greenColors[0], cfg.greenAlpha * 0.56));
+      gg.addColorStop(1.0, rgba(cfg.greenColors[0], 0));
+      ctx.fillStyle = gg;
+      ctx.fill();
+
+      // Luminous sunlit malachite highlight veils along mid-slopes (三绿明润质感)
+      const gDabs = Math.floor((profile.xEnd - profile.xStart) / (depth === 'far' ? 32 : 16));
+      for (let i = 0; i < gDabs; i++) {
+        const dx = rng.range(profile.xStart + 10, profile.xEnd - 10);
+        const topY = profile.getTopYAt(dx);
+        const elev = profile.baseY - topY;
+        if (elev < 20) continue;
+        const frac = rng.range(0.16, 0.72);
+        const dy = topY + elev * frac;
+        const col = frac > 0.44 ? PALETTE.green.light : rng.chance(0.5) ? PALETTE.green.emerald : PALETTE.green.mid;
+        mineralDab(
+          ctx,
+          dx,
+          dy,
+          rng.range(52, 118),
+          rng.range(36, 76),
+          rng.range(-0.3, 0.3),
+          col,
+          cfg.greenAlpha * rng.range(0.12, 0.25)
+        );
+      }
+
+      if (grainPattern) {
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.globalAlpha = depth === 'far' ? 0.2 : 0.45;
+        ctx.fillStyle = grainPattern;
+        ctx.fillRect(profile.xStart, profile.minY, profile.xEnd - profile.xStart, height + 10);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // LAYER 4: 石青点染 (blueLayer) — Velvety Azurite Crowns & Moss Dots
+    // =========================================================================
+    {
+      const ctx = layers.blue;
+      ctx.save();
+      traceMountainPath(ctx, profile);
+      ctx.clip();
+
+      const blueBandPts = [];
+      for (let i = 0; i < profile.topPts.length; i++) {
+        const tp = profile.topPts[i];
+        const elev = profile.baseY - tp.y;
+        const wave = noise.fbm1(tp.x * 0.015 + seed * 1.1, 3) * 0.14;
+        const heightBoost = clamp((elev - 105) / 350, 0, 0.24);
+        const capRatio = clamp(cfg.blueHeightRatio + heightBoost + wave, 0.16, 0.78);
+        blueBandPts.push({ x: tp.x, y: tp.y + elev * capRatio });
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(profile.topPts[0].x, profile.topPts[0].y);
+      for (let i = 1; i < profile.topPts.length; i++) ctx.lineTo(profile.topPts[i].x, profile.topPts[i].y);
+      for (let i = blueBandPts.length - 1; i >= 0; i--) ctx.lineTo(blueBandPts[i].x, blueBandPts[i].y);
+      ctx.closePath();
+
+      const bg = ctx.createLinearGradient(0, profile.minY, 0, profile.minY + height * 0.78);
+      bg.addColorStop(0.0, rgba(cfg.blueColors[cfg.blueColors.length - 1], cfg.blueAlpha * 0.96));
+      bg.addColorStop(0.44, rgba(cfg.blueColors[Math.min(1, cfg.blueColors.length - 1)], cfg.blueAlpha * 0.82));
+      bg.addColorStop(0.8, rgba(cfg.blueColors[0], cfg.blueAlpha * 0.34));
+      bg.addColorStop(1.0, rgba(cfg.blueColors[0], 0));
+      ctx.fillStyle = bg;
+      ctx.fill();
+
+      for (let s = 0; s < profile.summits.length; s++) {
+        const sm = profile.summits[s];
+        if (sm.elev < 55) continue;
+        const capDabs = Math.floor((sm.isHero ? 16 : 9) * (depth === 'far' ? 0.65 : 1));
+        for (let k = 0; k < capDabs; k++) {
+          const rx = sm.x + rng.gauss(0, sm.w * 0.36);
+          const ry = sm.y + Math.abs(rng.gauss(0, sm.elev * (depth === 'far' ? 0.32 : 0.18)));
+          const col =
+            ry < sm.y + sm.elev * 0.22
+              ? depth === 'far'
+                ? PALETTE.blue.light
+                : PALETTE.blue.deep
+              : depth === 'far'
+              ? PALETTE.blue.pale
+              : PALETTE.blue.mid;
+          mineralDab(
+            ctx,
+            rx,
+            ry,
+            rng.range(60, 128),
+            rng.range(34, 70),
+            rng.range(-0.25, 0.25),
+            col,
+            cfg.blueAlpha * rng.range(0.1, 0.2)
+          );
+        }
+      }
+
+      if (grainPattern) {
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.globalAlpha = depth === 'far' ? 0.18 : 0.48;
+        ctx.fillStyle = grainPattern;
+        ctx.fillRect(profile.xStart, profile.minY, profile.xEnd - profile.xStart, height + 10);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      // Dense structural Song moss dots (攒三聚五苔点) along upper rocky crests
+      if (cfg.mossScale > 0.4) {
+        for (let i = 6; i < profile.topPts.length - 6; i += rng.int(6, 13)) {
+          const tp = profile.topPts[i];
+          if (tp.elev < 45 || !rng.chance(0.68)) continue;
+          const cluster = rng.int(3, 8);
+          for (let c = 0; c < cluster; c++) {
+            mossDot(
+              ctx,
+              tp.x + rng.gauss(0, 9.5),
+              tp.y + rng.range(2, 15),
+              rng.range(1.6, 3.2) * cfg.mossScale,
+              rng.range(-0.4, 0.4),
+              rng.chance(0.55) ? PALETTE.ink.deep : PALETTE.blue.abyss,
+              rng.range(0.58, 0.88)
+            );
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // LAYER 4B: Sculpted Cliff Facets, Anchored Sub-Ridges & Ridge-Top Distant Pines
+    // =========================================================================
+    if (depth !== 'far') {
+      for (const key of ['ink', 'ochre', 'green', 'blue']) {
+        layers[key].save();
+        traceMountainPath(layers[key], profile);
+        layers[key].clip();
+      }
+
+      // Exposed sunlit rock cliff facets on hero peaks (峭壁折面)
+      if (depth === 'mid') {
+        for (let s = 0; s < profile.summits.length; s++) {
+          const sm = profile.summits[s];
+          if (sm.elev < 200) continue;
+          const facets = sm.isHero ? 2 : 1;
+          for (let f = 0; f < facets; f++) {
+            const side = f % 2 === 0 ? 1 : -1;
+            const fx = sm.x + side * rng.range(28, sm.w * 0.34);
+            const fy = sm.y + rng.range(sm.elev * 0.22, sm.elev * 0.45);
+            paintCliffFacet(layers, fx, fy, rng.range(42, 74), rng.range(65, 118), side, cfg, rng);
+          }
+        }
+      }
+
+      // Overlapping anchored rocky shoulders (坡陀叠石)
+      const lobeCount = Math.max(5, Math.floor((profile.xEnd - profile.xStart) / 132));
+      const subLobes = [];
+      for (let i = 0; i < lobeCount; i++) {
+        const u = (i + 0.5 + rng.range(-0.26, 0.26)) / lobeCount;
+        const lx = profile.xStart + (profile.xEnd - profile.xStart) * clamp(u, 0.1, 0.9);
+        const topY = profile.getTopYAt(lx);
+        const elev = profile.baseY - topY;
+        if (elev < 80) continue;
+        const ry = rng.range(38, Math.min(96, elev * 0.44));
+        const rx = ry * rng.range(1.38, 2.25);
+        const ly = topY + elev * rng.range(0.5, 0.86);
+        subLobes.push({ lx, ly, rx, ry, s: seed + i * 31 });
+      }
+      subLobes.sort((a, b) => a.ly - b.ly);
+
+      for (let i = 0; i < subLobes.length; i++) {
+        const lb = subLobes[i];
+        paintSubLobe(layers, lb.lx, lb.ly, lb.rx, lb.ry, profile.baseY, cfg, depth, rng, noise, lb.s);
+      }
+
+      for (const key of ['ink', 'ochre', 'green', 'blue']) {
+        layers[key].restore();
+      }
+
+      // Miniature distant pines perched right along upper rocky ridges & saddles (山巅远树 — OUTSIDE clip so crowns rise into sky!)
+      if (depth === 'mid') {
+        for (let i = 10; i < profile.topPts.length - 10; i += rng.int(16, 30)) {
+          const tp = profile.topPts[i];
+          if (tp.elev < 120 || !rng.chance(0.55)) continue;
+          paintDistantRidgeTrees(
+            layers.blue,
+            tp.x,
+            tp.y + 1.5,
+            rng.int(2, 5),
+            rng.range(0.55, 0.88),
+            rng,
+            0.82
+          );
+        }
+      }
+
+      // Crisp outer re-outline (复勾提神)
+      brushPath(layers.blue, profile.topPts, {
+        width: cfg.inkWidth * 0.72,
+        color: PALETTE.ink.deep,
+        alpha: 0.48,
+        taperStart: 0.1,
+        taperEnd: 0.1,
+        rng,
+      });
+    }
+
+    // Softly feather bottom skirt into valley mist when mistBase > 0
+    if (mistBase > 0) {
+      for (const key of ['ink', 'ochre', 'green', 'blue']) {
+        const ctx = layers[key];
+        ctx.save();
+        traceMountainPath(ctx, profile);
+        ctx.clip();
+        ctx.globalCompositeOperation = 'destination-out';
+        const mg = ctx.createLinearGradient(0, profile.baseY - mistBase * 1.15, 0, profile.baseY + 22);
+        mg.addColorStop(0, 'rgba(0,0,0,0)');
+        mg.addColorStop(1, 'rgba(0,0,0,0.96)');
+        ctx.fillStyle = mg;
+        ctx.fillRect(profile.xStart - 5, profile.baseY - mistBase * 1.15, profile.xEnd - profile.xStart + 10, mistBase * 1.3 + 30);
+        ctx.restore();
+      }
+    }
+
+    return profile;
+  }
+
+  // Organic elongated winding Song rocky spit / peninsula (长汀曲岸)
+  function renderSandbar(layers, spec) {
+    const { createRNG, createNoise } = global.QLJS.prng;
+    const { PALETTE, rgba, brushPath, cunfaStroke, mineralDab } = global.QLJS.palette;
+    const rng = createRNG(spec.seed || 777);
+    const noise = createNoise((spec.seed || 777) + 19);
+
+    const { x, y, rx, ry, greenCap = true, skew = 0 } = spec;
+    const pts = [];
+    const steps = 48;
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const taper = 1 + 0.18 * Math.cos(a * 2 + skew);
+      const cove = 1 + noise.fbm1(i * 0.28 + spec.seed, 3) * 0.28;
+      const py = sa < 0 ? sa * ry * 1.15 * (0.85 + 0.3 * Math.cos(a + skew)) : sa * ry * 0.48;
+      pts.push({
+        x: x + ca * rx * taper * cove,
+        y: y + py * cove,
+      });
+    }
+
+    const trace = (ctx) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+    };
+
+    for (const key of ['ink', 'ochre', 'green', 'blue']) {
+      const ctx = layers[key];
+      ctx.save();
+      trace(ctx);
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    {
+      const ctx = layers.ochre;
+      ctx.save();
+      trace(ctx);
+      const g = ctx.createLinearGradient(x, y - ry * 1.1, x, y + ry * 0.55);
+      g.addColorStop(0, rgba(PALETTE.ochre.light, 0.92));
+      g.addColorStop(0.55, rgba(PALETTE.ochre.mid, 0.92));
+      g.addColorStop(0.88, rgba(PALETTE.ochre.rich, 0.78));
+      g.addColorStop(1, rgba(PALETTE.ochre.dark, 0.5));
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (greenCap) {
+      const ctx = layers.green;
+      ctx.save();
+      trace(ctx);
+      ctx.clip();
+      for (let i = 0; i < 16; i++) {
+        mineralDab(
+          ctx,
+          x + rng.range(-rx * 0.68, rx * 0.68),
+          y - ry * rng.range(0.1, 0.78),
+          rng.range(rx * 0.16, rx * 0.36),
+          rng.range(ry * 0.28, ry * 0.58),
+          rng.range(-0.18, 0.18),
+          rng.chance(0.55) ? PALETTE.green.light : PALETTE.green.mid,
+          rng.range(0.32, 0.64)
+        );
+      }
+      ctx.restore();
+    }
+
+    {
+      const ctx = layers.ink;
+      const topArc = pts.slice(Math.floor(steps * 0.5), steps).concat([pts[0]]);
+      const botArc = pts.slice(0, Math.floor(steps * 0.52));
+      brushPath(ctx, topArc, { width: 1.15, color: PALETTE.ink.mid, alpha: 0.55, rng });
+      brushPath(ctx, botArc, { width: 1.5, color: PALETTE.ink.dark, alpha: 0.8, rng });
+      for (let i = 4; i < topArc.length - 4; i += 4) {
+        const p = topArc[i];
+        cunfaStroke(ctx, p.x, p.y + 2, p.x + rng.range(-8, 10), p.y + rng.range(8, 16), {
+          width: 0.75,
+          color: PALETTE.ink.mid,
+          alpha: 0.34,
+          rng,
+        });
+      }
+    }
+  }
+
+  // Organic splitting multi-tier Song waterfall (绕岩三叠飞瀑) + splitting boulders
+  function renderWaterfall(layers, spec) {
+    const { createRNG } = global.QLJS.prng;
+    const { PALETTE, rgba, brushPath, mineralDab } = global.QLJS.palette;
+    const rng = createRNG(spec.seed || 909);
+    const { x, yTop, yBot, width = 22, tiers = 3 } = spec;
+
+    const ctx = layers.detail;
+    const totalH = yBot - yTop;
+
+    // Organic rocky gorge wall contours flanking the cascade
+    brushPath(
+      ctx,
+      [
+        { x: x - width * 0.78, y: yTop - 4 },
+        { x: x - width * 0.95, y: yTop + totalH * 0.34 },
+        { x: x - width * 1.2, y: yTop + totalH * 0.7 },
+        { x: x - width * 1.4, y: yBot - 6 },
+      ],
+      { width: 1.9, color: PALETTE.ink.deep, alpha: 0.6, rng }
+    );
+    brushPath(
+      ctx,
+      [
+        { x: x + width * 0.78, y: yTop - 4 },
+        { x: x + width * 1.0, y: yTop + totalH * 0.38 },
+        { x: x + width * 1.25, y: yTop + totalH * 0.74 },
+        { x: x + width * 1.5, y: yBot - 6 },
+      ],
+      { width: 1.9, color: PALETTE.ink.deep, alpha: 0.6, rng }
+    );
+
+    // Subtle damp mineral blue crevice shading feathered behind the cascade
+    for (let k = 0; k < 10; k++) {
+      const f = k / 9;
+      mineralDab(
+        ctx,
+        x + Math.sin(f * 3) * 5,
+        yTop + f * totalH,
+        width * (1.15 + f * 0.5),
+        totalH * 0.14,
+        0,
+        PALETTE.blue.abyss,
+        0.24
+      );
+    }
+
+    let curY = yTop;
+    let curX = x;
+    for (let t = 0; t < tiers; t++) {
+      const tierH = (totalH / tiers) * (t === tiers - 1 ? 1.06 : 0.96);
+      const nextY = Math.min(yBot, curY + tierH);
+      const nextX = curX + (t % 2 === 0 ? -9 : 11);
+      const wTop = width * (0.58 + t * 0.2);
+      const wBot = wTop * 1.36;
+
+      ctx.save();
+      const wg = ctx.createLinearGradient(curX, curY, nextX, nextY);
+      wg.addColorStop(0, rgba(PALETTE.detail.foam, 0.55));
+      wg.addColorStop(0.22, rgba(PALETTE.detail.foam, 0.88));
+      wg.addColorStop(0.76, rgba(PALETTE.detail.white, 0.85));
+      wg.addColorStop(1, rgba(PALETTE.silk.mistBright, 0.28));
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.moveTo(curX - wTop * 0.5, curY);
+      ctx.quadraticCurveTo((curX + nextX) * 0.5 - wTop * 0.55, (curY + nextY) * 0.5, nextX - wBot * 0.5, nextY);
+      ctx.lineTo(nextX + wBot * 0.5, nextY);
+      ctx.quadraticCurveTo((curX + nextX) * 0.5 + wTop * 0.55, (curY + nextY) * 0.5, curX + wTop * 0.5, curY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      const strands = 9 + t * 3;
+      for (let s = 0; s < strands; s++) {
+        const u = s / (strands - 1) - 0.5;
+        const pts = [];
+        for (let k = 0; k <= 7; k++) {
+          const f = k / 7;
+          const sx = curX + (nextX - curX) * f + u * (wTop + (wBot - wTop) * f) + Math.sin(f * Math.PI) * (t % 2 === 0 ? -2.6 : 2.6);
+          const sy = curY + (nextY - curY) * f;
+          pts.push({ x: sx, y: sy });
+        }
+        brushPath(ctx, pts, {
+          width: rng.range(0.65, 1.38),
+          color: s % 3 === 0 ? PALETTE.detail.foam : PALETTE.detail.white,
+          alpha: rng.range(0.58, 0.92),
+          taperStart: 0.2,
+          taperEnd: 0.2,
+          rng,
+        });
+      }
+
+      // Dark wet splitting rock sitting right at the lip of tier 1 & 2 (瀑间卧石)
+      if (t < tiers - 1) {
+        const rx = nextX + (t === 0 ? -4 : 5);
+        const ry = nextY - 4;
+        ctx.save();
+        ctx.fillStyle = PALETTE.blue.abyss;
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, 7 + t * 2, 4.5, rng.range(-0.2, 0.2), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.ink.deep;
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (let m = 0; m < 4; m++) {
+        mineralDab(
+          ctx,
+          nextX + rng.range(-wBot * 0.78, wBot * 0.78),
+          nextY + rng.range(-5, 6),
+          rng.range(wBot * 0.52, wBot * 1.18),
+          rng.range(9, 18),
+          rng.range(-0.15, 0.15),
+          PALETTE.silk.mistBright,
+          rng.range(0.24, 0.5)
+        );
+      }
+
+      curX = nextX;
+      curY = nextY - 5;
+    }
+
+    for (let m = 0; m < 6; m++) {
+      mineralDab(
+        ctx,
+        curX + rng.range(-width * 1.75, width * 1.75),
+        yBot + rng.range(-6, 12),
+        rng.range(24, 58),
+        rng.range(11, 22),
+        rng.range(-0.15, 0.15),
+        PALETTE.silk.mistBright,
+        rng.range(0.3, 0.54)
+      );
+    }
+
+    return { x: curX, yTop, yBot, width };
+  }
+
+  // Winding jade-white mountain stream feeding from waterfall plunge pool into river cove (山涧清溪)
+  function renderMountainStream(ctx, pts, widthStart = 12, widthEnd = 26) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    if (!pts || pts.length < 2) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const f0 = i / (pts.length - 1);
+      const w = widthStart + (widthEnd - widthStart) * f0;
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+
+      // Subtle jade-tinted stream bed
+      ctx.strokeStyle = rgba('#7fa094', 0.48);
+      ctx.lineWidth = w + 3;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+
+      // Translucent foaming silk water ribbon
+      ctx.strokeStyle = rgba(PALETTE.detail.foam, 0.62);
+      ctx.lineWidth = w * 0.55;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+
+      // Crisp fine gongbi flow lines inside brook
+      ctx.strokeStyle = rgba(PALETTE.detail.white, 0.78);
+      ctx.lineWidth = 1.0;
+      for (const off of [-w * 0.2, w * 0.15]) {
+        ctx.beginPath();
+        ctx.moveTo(p0.x + off, p0.y);
+        ctx.lineTo(p1.x + off * 1.1, p1.y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  global.QLJS = global.QLJS || {};
+  global.QLJS.mountain = {
+    renderMountainRange,
+    renderSandbar,
+    renderWaterfall,
+    renderMountainStream,
+  };
+})(window);
+
+
+/* ===== nature.js ===== */
+// Northern Song flora v2: pines, dotted-leaf trees, double-outline jiaye trees (夹叶树),
+// weeping willows (垂柳), shoreline rocks, reeds, calm river ripples & layered silk mist
+(function (global) {
+  'use strict';
+
+  // Gnarled Song pine tree (古松 — 曲干虬枝 + 层叠松针盘)
+  function drawPine(ctx, x, y, scale, rng, depthAlpha = 1) {
+    const { PALETTE, rgba, brushPath } = global.QLJS.palette;
+    const h = 44 * scale;
+    const lean = rng.range(-10, 10) * scale;
+
+    const trunk = [];
+    const segs = 6;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const sway = Math.sin(t * Math.PI * 1.15) * (lean * 0.55);
+      trunk.push({ x: x + lean * t + sway, y: y - h * t });
+    }
+    brushPath(ctx, trunk, {
+      width: Math.max(1.2, 3.2 * scale),
+      color: PALETTE.ink.deep,
+      alpha: 0.9 * depthAlpha,
+      taperStart: 0.05,
+      taperEnd: 0.5,
+      rng,
+    });
+
+    const tiers = rng.int(3, 4);
+    for (let t = 0; t < tiers; t++) {
+      const frac = 0.42 + (t / (tiers - 1)) * 0.56;
+      const idx = Math.min(trunk.length - 1, Math.floor(frac * (trunk.length - 1)));
+      const anchor = trunk[idx];
+      const spread = (1 - t * 0.14) * 21 * scale;
+
+      const sides = t === tiers - 1 ? [0] : [-1, 1];
+      for (let s = 0; s < sides.length; s++) {
+        const dir = sides[s];
+        const bx = anchor.x + dir * rng.range(spread * 0.45, spread);
+        const by = anchor.y - rng.range(2, 6) * scale;
+
+        brushPath(
+          ctx,
+          [
+            anchor,
+            { x: (anchor.x + bx) * 0.5, y: (anchor.y + by) * 0.5 + 2 * scale },
+            { x: bx, y: by },
+          ],
+          { width: Math.max(0.7, 1.45 * scale), color: PALETTE.ink.dark, alpha: 0.85 * depthAlpha, rng }
+        );
+
+        const pw = (13.5 - t * 1.4) * scale * rng.range(0.85, 1.2);
+        const ph = (5.0 - t * 0.3) * scale;
+
+        ctx.save();
+        ctx.translate(bx, by - 1.5 * scale);
+        ctx.fillStyle = rgba(PALETTE.green.moss, 0.78 * depthAlpha);
+        ctx.beginPath();
+        ctx.ellipse(0, ph * 0.35, pw * 0.95, ph * 0.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = rgba(rng.chance(0.5) ? PALETTE.green.deep : PALETTE.green.mid, 0.88 * depthAlpha);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pw, ph, 0, Math.PI, Math.PI * 2);
+        ctx.quadraticCurveTo(0, ph * 0.75, -pw, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = rgba(PALETTE.green.light, 0.58 * depthAlpha);
+        ctx.beginPath();
+        ctx.ellipse(-pw * 0.15, -ph * 0.28, pw * 0.65, ph * 0.48, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.74 * depthAlpha);
+        ctx.lineWidth = Math.max(0.5, 0.75 * scale);
+        const needles = Math.max(8, Math.floor(12 * scale));
+        for (let k = 0; k < needles; k++) {
+          const u = k / (needles - 1);
+          const ang = Math.PI + u * Math.PI;
+          const rIn = ph * 0.25;
+          const rOut = pw * (0.72 + 0.28 * Math.sin(u * Math.PI));
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * rIn * 1.5, Math.sin(ang) * rIn * 0.5);
+          ctx.lineTo(Math.cos(ang) * rOut, Math.sin(ang) * ph * 1.05);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  // Song dotted-leaf broadleaf tree (点叶树)
+  function drawBroadleaf(ctx, x, y, scale, style, rng, depthAlpha = 1) {
+    const { PALETTE, rgba, brushPath, mossDot } = global.QLJS.palette;
+    const h = 35 * scale * rng.range(0.85, 1.25);
+    const lean = rng.range(-7, 7) * scale;
+
+    const midX = x + lean * 0.5;
+    const midY = y - h * 0.52;
+    const topX = x + lean;
+    const topY = y - h * 0.85;
+
+    brushPath(
+      ctx,
+      [
+        { x, y },
+        { x: midX, y: midY },
+        { x: topX, y: topY },
+      ],
+      { width: Math.max(1.0, 2.3 * scale), color: PALETTE.ink.dark, alpha: 0.88 * depthAlpha, rng }
+    );
+    brushPath(
+      ctx,
+      [
+        { x: midX, y: midY },
+        { x: midX - 9 * scale, y: midY - 9 * scale },
+      ],
+      { width: Math.max(0.65, 1.25 * scale), color: PALETTE.ink.dark, alpha: 0.8 * depthAlpha, rng }
+    );
+    brushPath(
+      ctx,
+      [
+        { x: midX, y: midY },
+        { x: midX + 8.5 * scale, y: midY - 8 * scale },
+      ],
+      { width: Math.max(0.65, 1.25 * scale), color: PALETTE.ink.dark, alpha: 0.8 * depthAlpha, rng }
+    );
+
+    let colors;
+    if (style === 'autumn') {
+      colors = [PALETTE.detail.autumn, PALETTE.detail.autumnLight, PALETTE.ochre.rich];
+    } else if (style === 'pale') {
+      colors = [PALETTE.green.light, PALETTE.green.pale, PALETTE.green.mid];
+    } else if (style === 'azurite') {
+      colors = [PALETTE.blue.mid, PALETTE.green.deep, PALETTE.blue.light];
+    } else {
+      colors = [PALETTE.green.mid, PALETTE.green.deep, PALETTE.green.light];
+    }
+
+    const cx = topX;
+    const cy = y - h * 0.78;
+    const rX = 16.5 * scale * rng.range(0.85, 1.2);
+    const rY = 12.2 * scale * rng.range(0.85, 1.15);
+
+    ctx.save();
+    ctx.fillStyle = rgba(colors[1], 0.45 * depthAlpha);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 2 * scale, rX * 0.95, rY * 0.9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const dotCount = Math.max(18, Math.floor(30 * scale));
+    for (let i = 0; i < dotCount; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const rad = Math.sqrt(rng.next());
+      const dx = cx + Math.cos(a) * rX * rad;
+      const dy = cy + Math.sin(a) * rY * rad;
+      const col = i < dotCount * 0.35 ? colors[1] : i < dotCount * 0.78 ? colors[0] : colors[2];
+      mossDot(
+        ctx,
+        dx,
+        dy,
+        rng.range(1.6, 3.2) * scale,
+        rng.range(-0.35, 0.35),
+        col,
+        rng.range(0.68, 0.94) * depthAlpha
+      );
+    }
+
+    for (let i = 0; i < Math.floor(dotCount * 0.25); i++) {
+      mossDot(
+        ctx,
+        cx + rng.gauss(0, rX * 0.48),
+        cy + rY * rng.range(0.05, 0.65),
+        rng.range(1.2, 2.2) * scale,
+        rng.range(-0.3, 0.3),
+        PALETTE.ink.dark,
+        0.55 * depthAlpha
+      );
+    }
+  }
+
+  // Authentic Northern Song gongbi double-outline leaf tree (夹叶树 — 丹枫/浅绿/杏白)
+  function drawJiayeTree(ctx, x, y, scale, tint, rng, depthAlpha = 1) {
+    const { PALETTE, rgba, brushPath } = global.QLJS.palette;
+    const h = 38 * scale * rng.range(0.88, 1.18);
+    const lean = rng.range(-8, 8) * scale;
+
+    // Graceful forked ink trunk with crab-claw twigs (蟹爪枝)
+    const midX = x + lean * 0.48;
+    const midY = y - h * 0.48;
+    const topX = x + lean;
+    const topY = y - h * 0.8;
+    brushPath(
+      ctx,
+      [
+        { x, y },
+        { x: midX, y: midY },
+        { x: topX, y: topY },
+      ],
+      { width: Math.max(1.1, 2.4 * scale), color: PALETTE.ink.deep, alpha: 0.9 * depthAlpha, rng }
+    );
+    const b1x = midX - 11 * scale;
+    const b1y = midY - 11 * scale;
+    const b2x = midX + 10.5 * scale;
+    const b2y = midY - 10 * scale;
+    brushPath(ctx, [{ x: midX, y: midY }, { x: b1x, y: b1y }], { width: 1.3 * scale, color: PALETTE.ink.dark, alpha: 0.85 * depthAlpha, rng });
+    brushPath(ctx, [{ x: midX, y: midY }, { x: b2x, y: b2y }], { width: 1.3 * scale, color: PALETTE.ink.dark, alpha: 0.85 * depthAlpha, rng });
+
+    const fillHex =
+      tint === 'cinnabar'
+        ? '#c76d3f'
+        : tint === 'blossom'
+        ? '#eae0c4'
+        : '#88b38c';
+
+    // Clusters of tiny ink-outlined leaves (双勾填色夹叶)
+    const centers = [
+      { cx: topX, cy: topY - 4 * scale, r: 12 * scale },
+      { cx: b1x - 2 * scale, cy: b1y - 2 * scale, r: 10 * scale },
+      { cx: b2x + 2 * scale, cy: b2y - 2 * scale, r: 10 * scale },
+    ];
+
+    ctx.save();
+    for (let c = 0; c < centers.length; c++) {
+      const ctr = centers[c];
+      const leaves = Math.max(10, Math.floor(14 * scale));
+      for (let i = 0; i < leaves; i++) {
+        const a = rng.range(0, Math.PI * 2);
+        const rad = Math.sqrt(rng.next()) * ctr.r;
+        const lx = ctr.cx + Math.cos(a) * rad * 1.15;
+        const ly = ctr.cy + Math.sin(a) * rad * 0.82;
+        const lr = rng.range(2.1, 3.3) * scale;
+        const rot = rng.range(-0.6, 0.6);
+
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(rot);
+        ctx.fillStyle = rgba(fillHex, rng.range(0.75, 0.94) * depthAlpha);
+        ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.72 * depthAlpha);
+        ctx.lineWidth = Math.max(0.55, 0.72 * scale);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, lr * 1.2, lr * 0.75, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Graceful waterside weeping willow (临水垂柳)
+  function drawWillow(ctx, x, y, scale, leanDir, rng, depthAlpha = 1) {
+    const { PALETTE, rgba, brushPath } = global.QLJS.palette;
+    const h = 40 * scale;
+    const lean = leanDir * 14 * scale;
+
+    const trunk = [
+      { x, y },
+      { x: x + lean * 0.45, y: y - h * 0.48 },
+      { x: x + lean, y: y - h * 0.86 },
+    ];
+    brushPath(ctx, trunk, {
+      width: Math.max(1.2, 2.7 * scale),
+      color: PALETTE.ink.dark,
+      alpha: 0.88 * depthAlpha,
+      taperEnd: 0.45,
+      rng,
+    });
+
+    const crownX = x + lean;
+    const crownY = y - h * 0.86;
+
+    // Soft jade-green willow canopy haze
+    ctx.save();
+    ctx.fillStyle = rgba(PALETTE.green.pale, 0.36 * depthAlpha);
+    ctx.beginPath();
+    ctx.ellipse(crownX + leanDir * 4 * scale, crownY + 4 * scale, 18 * scale, 11 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cascading delicate willow curtains (细垂柳丝)
+    const strands = Math.max(14, Math.floor(20 * scale));
+    for (let i = 0; i < strands; i++) {
+      const sx = crownX + rng.range(-17, 21) * scale;
+      const sy = crownY + rng.range(-6, 5) * scale;
+      const len = rng.range(18, 34) * scale;
+      const sway = leanDir * rng.range(2, 9) * scale;
+      ctx.strokeStyle = i % 3 === 0
+        ? rgba(PALETTE.green.mid, 0.78 * depthAlpha)
+        : rgba(PALETTE.green.light, 0.72 * depthAlpha);
+      ctx.lineWidth = Math.max(0.65, 1.0 * scale);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(sx + sway * 0.6, sy + len * 0.55, sx + sway, sy + len);
+      ctx.stroke();
+
+      // Tiny fine willow leaf ticks along strand
+      ctx.fillStyle = rgba(PALETTE.green.deep, 0.52 * depthAlpha);
+      for (let k = 0.25; k < 0.95; k += 0.25) {
+        const px = sx + sway * k;
+        const py = sy + len * k;
+        ctx.beginPath();
+        ctx.ellipse(px, py, 1.6 * scale, 0.75 * scale, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Organic grove of mixed pines, broadleaf, double-outline jiaye & autumn trees (林木成丛)
+  function renderTreeGrove(ctx, spec) {
+    const { createRNG } = global.QLJS.prng;
+    const rng = createRNG(spec.seed || 444);
+    const {
+      x,
+      y,
+      spreadX = 65,
+      spreadY = 14,
+      count = 6,
+      scale = 1.0,
+      pineRatio = 0.42,
+      autumnRatio = 0.16,
+      jiayeRatio = 0.22,
+      depthAlpha = 1.0,
+    } = spec;
+
+    const trees = [];
+    for (let i = 0; i < count; i++) {
+      const tx = x + rng.gauss(0, spreadX * 0.48);
+      const ty = y + rng.range(-spreadY * 0.5, spreadY * 0.5);
+      const ts = scale * rng.range(0.76, 1.24);
+      const roll = rng.next();
+      let kind = 'broadleaf';
+      let style = 'green';
+      if (roll < pineRatio) {
+        kind = 'pine';
+      } else if (roll < pineRatio + jiayeRatio) {
+        kind = 'jiaye';
+        style = rng.chance(0.45) ? 'cinnabar' : rng.chance(0.28) ? 'blossom' : 'jade';
+      } else {
+        style = rng.chance(autumnRatio)
+          ? 'autumn'
+          : rng.chance(0.28)
+          ? 'pale'
+          : rng.chance(0.24)
+          ? 'azurite'
+          : 'green';
+      }
+      trees.push({ tx, ty, ts, kind, style });
+    }
+    trees.sort((a, b) => a.ty - b.ty);
+
+    for (let i = 0; i < trees.length; i++) {
+      const t = trees[i];
+      if (t.kind === 'pine') {
+        drawPine(ctx, t.tx, t.ty, t.ts, rng, depthAlpha);
+      } else if (t.kind === 'jiaye') {
+        drawJiayeTree(ctx, t.tx, t.ty, t.ts, t.style, rng, depthAlpha);
+      } else {
+        drawBroadleaf(ctx, t.tx, t.ty, t.ts, t.style, rng, depthAlpha);
+      }
+    }
+  }
+
+  // Faceted angular shoreline boulders (湖岸矶石)
+  function renderShoreRocks(layers, x, y, count, scale, seed) {
+    const { createRNG } = global.QLJS.prng;
+    const { PALETTE, rgba, brushPath, cunfaStroke } = global.QLJS.palette;
+    const rng = createRNG(seed);
+
+    for (let i = 0; i < count; i++) {
+      const rx = x + rng.range(-48, 48) * scale;
+      const ry = y + rng.range(-8, 12) * scale;
+      const w = rng.range(16, 36) * scale;
+      const h = rng.range(10, 22) * scale;
+
+      const pts = [
+        { x: rx - w * 0.52, y: ry + h * 0.25 },
+        { x: rx - w * 0.36, y: ry - h * 0.48 },
+        { x: rx + w * 0.06, y: ry - h * 0.62 },
+        { x: rx + w * 0.42, y: ry - h * 0.22 },
+        { x: rx + w * 0.54, y: ry + h * 0.28 },
+        { x: rx + w * 0.1, y: ry + h * 0.38 },
+      ];
+
+      const trace = (c) => {
+        c.beginPath();
+        c.moveTo(pts[0].x, pts[0].y);
+        for (let k = 1; k < pts.length; k++) c.lineTo(pts[k].x, pts[k].y);
+        c.closePath();
+      };
+
+      const ctx = layers.detail;
+      ctx.save();
+      trace(ctx);
+      const g = ctx.createLinearGradient(rx, ry - h * 0.6, rx, ry + h * 0.4);
+      g.addColorStop(0, rgba(PALETTE.green.mid, 0.86));
+      g.addColorStop(0.55, rgba(PALETTE.ochre.mid, 0.88));
+      g.addColorStop(1, rgba(PALETTE.ochre.dark, 0.78));
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.restore();
+
+      cunfaStroke(ctx, rx + w * 0.06, ry - h * 0.58, rx + w * 0.16, ry + h * 0.3, {
+        width: 1.1 * scale,
+        color: PALETTE.ink.dark,
+        alpha: 0.65,
+        rng,
+      });
+      brushPath(ctx, pts.concat([pts[0]]), {
+        width: 1.35 * scale,
+        color: PALETTE.ink.deep,
+        alpha: 0.82,
+        rng,
+      });
+    }
+  }
+
+  // Delicate ink reed tufts along sandy coves (芦苇水草)
+  function renderReeds(ctx, x, y, width, count, seed) {
+    const { createRNG } = global.QLJS.prng;
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const rng = createRNG(seed);
+
+    ctx.save();
+    for (let i = 0; i < count; i++) {
+      const rx = x + rng.range(-width * 0.5, width * 0.5);
+      const ry = y + rng.range(-4, 6);
+      const blades = rng.int(4, 7);
+      for (let b = 0; b < blades; b++) {
+        const h = rng.range(10, 23);
+        const bend = rng.range(-8, 10);
+        ctx.strokeStyle = rng.chance(0.5)
+          ? rgba(PALETTE.ink.dark, rng.range(0.45, 0.74))
+          : rgba(PALETTE.green.moss, rng.range(0.5, 0.78));
+        ctx.lineWidth = rng.range(0.6, 1.1);
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.quadraticCurveTo(rx + bend * 0.4, ry - h * 0.6, rx + bend, ry - h);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Tranquil Song silk water tone, reflections & fine gongbi ripple clusters (江水淡染、倒影与鱼鳞水纹)
+  function renderRiverWater(layers, W, H, seed) {
+    const { createRNG, createNoise } = global.QLJS.prng;
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const rng = createRNG(seed + 555);
+    const noise = createNoise(seed + 556);
+
+    const ctx = layers.ochre;
+    ctx.save();
+    const wg = ctx.createLinearGradient(0, H * 0.48, 0, H);
+    wg.addColorStop(0, rgba('#789488', 0));
+    wg.addColorStop(0.28, rgba('#7b968a', 0.1));
+    wg.addColorStop(0.65, rgba('#6e8c84', 0.15));
+    wg.addColorStop(1, rgba('#607a73', 0.19));
+    ctx.fillStyle = wg;
+    ctx.fillRect(0, H * 0.48, W, H * 0.52);
+    ctx.restore();
+
+    // Soft turquoise-ochre shoreline water reflections beneath mountain bays
+    const reflBands = [
+      { x: 240, y: 1110, rx: 300, ry: 44, col: '#4a766d', a: 0.15 },
+      { x: 1580, y: 955, rx: 340, ry: 50, col: '#3e6f68', a: 0.17 },
+      { x: 2880, y: 970, rx: 400, ry: 54, col: '#3a6b65', a: 0.17 },
+      { x: 3860, y: 985, rx: 370, ry: 46, col: '#4b786c', a: 0.15 },
+    ];
+    for (let i = 0; i < reflBands.length; i++) {
+      const rb = reflBands[i];
+      ctx.save();
+      ctx.translate(rb.x, rb.y);
+      ctx.scale(1, rb.ry / rb.rx);
+      const rg = ctx.createRadialGradient(0, 0, rb.rx * 0.1, 0, 0, rb.rx);
+      rg.addColorStop(0, rgba(rb.col, rb.a));
+      rg.addColorStop(0.65, rgba(rb.col, rb.a * 0.4));
+      rg.addColorStop(1, rgba(rb.col, 0));
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(0, 0, rb.rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Fine Song-style layered water ripple banks (细波纹与浅水鱼鳞纹)
+    const dctx = layers.detail;
+    dctx.save();
+    const waterZones = [
+      { x0: 30, x1: 1160, y0: 760, y1: 1245, density: 1.25 },
+      { x0: 1580, x1: 2740, y0: 780, y1: 1245, density: 1.4 },
+      { x0: 2740, x1: 4370, y0: 985, y1: 1245, density: 1.15 },
+      { x0: 3820, x1: 4380, y0: 760, y1: 1020, density: 1.0 },
+    ];
+
+    for (let z = 0; z < waterZones.length; z++) {
+      const zone = waterZones[z];
+      const count = Math.floor(((zone.x1 - zone.x0) * (zone.y1 - zone.y0)) / 2700 * zone.density);
+      for (let i = 0; i < count; i++) {
+        const rx = rng.range(zone.x0, zone.x1);
+        const ry = rng.range(zone.y0, zone.y1);
+        const depthT = (ry - 720) / (H - 720);
+        const len = rng.range(20, 58) * (0.65 + 0.55 * depthT);
+        const amp = rng.range(0.65, 1.9) * (0.6 + 0.5 * depthT);
+        const freq = rng.range(0.14, 0.25);
+        const light = rng.chance(0.46);
+
+        dctx.strokeStyle = light
+          ? rgba(PALETTE.silk.mistBright, rng.range(0.16, 0.34))
+          : rgba(PALETTE.ink.mid, rng.range(0.12, 0.26));
+        dctx.lineWidth = rng.range(0.55, 1.08);
+        dctx.beginPath();
+        const segs = 12;
+        for (let k = 0; k <= segs; k++) {
+          const u = k / segs;
+          const px = rx + u * len;
+          const fade = Math.sin(u * Math.PI);
+          const py = ry + Math.sin(u * len * freq + noise.noise1(rx * 0.02) * 3) * amp * fade;
+          if (k === 0) dctx.moveTo(px, py);
+          else dctx.lineTo(px, py);
+        }
+        dctx.stroke();
+      }
+    }
+    dctx.restore();
+  }
+
+  function renderMistBand(ctx, spec) {
+    const { createRNG } = global.QLJS.prng;
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const rng = createRNG(spec.seed || 303);
+    const { x0, x1, y, height = 95, alpha = 0.58, puffs = 24, bright = false } = spec;
+    const col = bright ? PALETTE.silk.mistBright : PALETTE.silk.mist;
+
+    ctx.save();
+    for (let i = 0; i < puffs; i++) {
+      const u = i / Math.max(1, puffs - 1);
+      const px = x0 + (x1 - x0) * u + rng.range(-45, 45);
+      const py = y + rng.gauss(0, height * 0.22);
+      const rx = rng.range(90, 260);
+      const ry = rng.range(height * 0.28, height * 0.65);
+      const edgeFade = Math.pow(Math.sin(Math.PI * Math.max(0.05, Math.min(0.95, u))), 0.6);
+      const a = alpha * rng.range(0.32, 0.72) * edgeFade;
+
+      const g = ctx.createRadialGradient(px, py, rx * 0.08, px, py, rx);
+      g.addColorStop(0, rgba(col, a));
+      g.addColorStop(0.55, rgba(col, a * 0.45));
+      g.addColorStop(1, rgba(col, 0));
+
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(1, ry / rx);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  global.QLJS = global.QLJS || {};
+  global.QLJS.nature = {
+    drawPine,
+    drawBroadleaf,
+    drawJiayeTree,
+    drawWillow,
+    renderTreeGrove,
+    renderShoreRocks,
+    renderReeds,
+    renderRiverWater,
+    renderMistBand,
+  };
+})(window);
+
+
+/* ===== architecture.js ===== */
+// Northern Song gongbi timber architecture v2:
+// Long Bridge & Cross-Pavilion w/ bridgehead gates & reflection, waterside stilt gallery,
+// boat jetty, tiered Song pagoda & temple, bamboo fishing dip-net (渔罾), vignettes,
+// boats, classical ink title colophon & vermilion seals
+(function (global) {
+  'use strict';
+
+  function drawSongRoof(ctx, cx, yBottom, width, height, opts = {}) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const {
+      color = PALETTE.detail.roof,
+      ridgeColor = PALETTE.detail.roofDark,
+      eaveLift = 0.22,
+      doubleEave = false,
+      ridgeWidthRatio = 0.56,
+    } = opts;
+
+    const hw = width * 0.5;
+    const rw = hw * ridgeWidthRatio;
+    const lift = height * eaveLift;
+
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(cx - hw, yBottom - lift);
+    ctx.quadraticCurveTo(cx - hw * 0.52, yBottom - height * 0.35, cx - rw, yBottom - height);
+    ctx.lineTo(cx + rw, yBottom - height);
+    ctx.quadraticCurveTo(cx + hw * 0.52, yBottom - height * 0.35, cx + hw, yBottom - lift);
+    ctx.quadraticCurveTo(cx, yBottom + height * 0.12, cx - hw, yBottom - lift);
+    ctx.closePath();
+    ctx.fill();
+
+    // Fine ceramic roof tile ribbing (瓦垄)
+    ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.28);
+    ctx.lineWidth = 0.65;
+    const ribs = Math.max(5, Math.floor(width / 5.2));
+    for (let i = 1; i < ribs; i++) {
+      const u = (i / ribs) * 2 - 1;
+      ctx.beginPath();
+      ctx.moveTo(cx + u * rw, yBottom - height + 1);
+      ctx.quadraticCurveTo(cx + u * hw * 0.72, yBottom - height * 0.38, cx + u * hw * 0.94, yBottom - lift * Math.abs(u) * 0.6);
+      ctx.stroke();
+    }
+
+    // Main ridge beam & upturned Chiwen finials (正脊与鸱吻)
+    ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.9);
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(cx - rw - 2.5, yBottom - height - 1);
+    ctx.lineTo(cx - rw, yBottom - height);
+    ctx.lineTo(cx + rw, yBottom - height);
+    ctx.lineTo(cx + rw + 2.5, yBottom - height - 1);
+    ctx.stroke();
+
+    ctx.strokeStyle = rgba(ridgeColor, 0.92);
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(cx - hw, yBottom - lift);
+    ctx.quadraticCurveTo(cx, yBottom + height * 0.14, cx + hw, yBottom - lift);
+    ctx.stroke();
+
+    if (doubleEave) {
+      drawSongRoof(ctx, cx, yBottom - height * 0.82, width * 0.66, height * 0.72, {
+        color,
+        ridgeColor,
+        eaveLift: eaveLift * 1.15,
+        doubleEave: false,
+        ridgeWidthRatio: 0.44,
+      });
+    }
+    ctx.restore();
+  }
+
+  // Tiny Song robed figure with optional props ('parasol' | 'guqin' | 'pole' | 'staff')
+  function drawTinyFigure(ctx, x, y, scale = 1, robeColor = null, prop = null) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const col = robeColor || PALETTE.detail.white;
+    ctx.save();
+    ctx.fillStyle = rgba(PALETTE.ink.deep, 0.25);
+    ctx.beginPath();
+    ctx.ellipse(x, y + 0.5, 2.2 * scale, 0.9 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(x - 2.0 * scale, y);
+    ctx.lineTo(x - 1.1 * scale, y - 5.6 * scale);
+    ctx.lineTo(x + 1.2 * scale, y - 5.6 * scale);
+    ctx.lineTo(x + 2.1 * scale, y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.75);
+    ctx.lineWidth = 0.65 * scale;
+    ctx.stroke();
+
+    ctx.fillStyle = PALETTE.ink.deep;
+    ctx.beginPath();
+    ctx.arc(x, y - 6.9 * scale, 1.38 * scale, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (prop === 'parasol') {
+      // Traditional Song bamboo oil-paper umbrella (执伞行旅)
+      ctx.strokeStyle = PALETTE.detail.timberDark;
+      ctx.lineWidth = 0.7 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x + 1.2 * scale, y - 4 * scale);
+      ctx.lineTo(x + 2.5 * scale, y - 11.5 * scale);
+      ctx.stroke();
+      ctx.fillStyle = '#c89b52';
+      ctx.beginPath();
+      ctx.ellipse(x + 2.5 * scale, y - 11.2 * scale, 5.2 * scale, 1.8 * scale, -0.1, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.ink.dark;
+      ctx.lineWidth = 0.65 * scale;
+      ctx.stroke();
+    } else if (prop === 'guqin') {
+      // Attendant carrying wrapped silk guqin (携琴访友)
+      ctx.strokeStyle = '#6f3e26';
+      ctx.lineWidth = 1.6 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x - 4 * scale, y - 2.2 * scale);
+      ctx.lineTo(x + 4.5 * scale, y - 6.8 * scale);
+      ctx.stroke();
+    } else if (prop === 'pole') {
+      // Merchant carrying shoulder pole with baskets (挑担行商)
+      ctx.strokeStyle = PALETTE.detail.timberDark;
+      ctx.lineWidth = 0.85 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x - 5.5 * scale, y - 5.2 * scale);
+      ctx.lineTo(x + 5.5 * scale, y - 5.2 * scale);
+      ctx.stroke();
+      ctx.fillStyle = '#9c7844';
+      ctx.fillRect(x - 6.5 * scale, y - 3.6 * scale, 2.2 * scale, 2.2 * scale);
+      ctx.fillRect(x + 4.3 * scale, y - 3.6 * scale, 2.2 * scale, 2.2 * scale);
+    } else if (prop === 'staff') {
+      // Wandering scholar with walking staff (策杖高士)
+      ctx.strokeStyle = PALETTE.detail.timberDark;
+      ctx.lineWidth = 0.7 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x + 2.2 * scale, y - 6.5 * scale);
+      ctx.lineTo(x + 3.2 * scale, y + 0.5 * scale);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Decorative wooden Song bridgehead ceremonial archway (桥头木坊)
+  function drawBridgeheadGate(ctx, x, yDeck) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    ctx.save();
+    for (const dx of [-6, 6]) {
+      ctx.strokeStyle = PALETTE.detail.pillarRed;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(x + dx, yDeck + 2);
+      ctx.lineTo(x + dx, yDeck - 21);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x - 9, yDeck - 17);
+    ctx.lineTo(x + 9, yDeck - 17);
+    ctx.stroke();
+    drawSongRoof(ctx, x, yDeck - 19, 24, 8, {
+      color: PALETTE.detail.roofBlue,
+      ridgeColor: rgba(PALETTE.ink.deep, 0.9),
+      eaveLift: 0.28,
+      ridgeWidthRatio: 0.55,
+    });
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // THE CENTERPIECE: Iconic Long Trestle Bridge & Central Cross-Pavilion (v2)
+  // =========================================================================
+  function renderIconicLongBridge(ctx, spec) {
+    const { createRNG } = global.QLJS.prng;
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const rng = createRNG(spec.seed || 2026);
+    const { xLeft, xRight, yDeck, pavX, waterY } = spec;
+
+    function getDeckY(x) {
+      const t = (x - xLeft) / (xRight - xLeft);
+      const arch = Math.sin(t * Math.PI) * 14;
+      const kink = Math.exp(-Math.pow((x - pavX) / 140, 2)) * 5;
+      return yDeck - arch - kink;
+    }
+
+    ctx.save();
+
+    // 1. Soft water reflection of bridge deck & central Cross-Pavilion (桥亭水中倒影)
+    ctx.fillStyle = rgba(PALETTE.ink.wash, 0.14);
+    ctx.beginPath();
+    ctx.moveTo(xLeft, waterY + 2);
+    for (let x = xLeft; x <= xRight; x += 20) ctx.lineTo(x, waterY + 13 + Math.sin(x * 0.04) * 2);
+    ctx.lineTo(xRight, waterY + 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Shimmering inverted reflection of central pavilion roof & red columns
+    for (let ry = 0; ry < 44; ry += 3.2) {
+      const f = ry / 44;
+      const sway = Math.sin(ry * 0.45) * 3.5;
+      const w = (1 - f * 0.48) * 96;
+      ctx.fillStyle = ry < 18 ? rgba(PALETTE.detail.pillarRed, 0.12 * (1 - f)) : rgba(PALETTE.detail.roofBlue, 0.16 * (1 - f));
+      ctx.fillRect(pavX - w * 0.5 + sway, waterY + 8 + ry, w, 2.0);
+    }
+
+    // 2. Dense wooden trestle pilings (木桩桥墩) with water-line lapping ripples
+    const pierSpacing = 26;
+    for (let x = xLeft + 14; x < xRight - 10; x += pierSpacing) {
+      const dy = getDeckY(x);
+      const nearPav = Math.abs(x - pavX) < 58;
+      const pyBot = waterY + (nearPav ? 7 : 3) + rng.range(-1.5, 1.5);
+
+      for (const dx of [-3.2, 3.2]) {
+        ctx.strokeStyle = PALETTE.detail.timberDark;
+        ctx.lineWidth = nearPav ? 2.5 : 1.9;
+        ctx.beginPath();
+        ctx.moveTo(x + dx, dy + 4);
+        ctx.lineTo(x + dx * 1.15, pyBot);
+        ctx.stroke();
+
+        ctx.strokeStyle = rgba(PALETTE.ochre.light, 0.55);
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(x + dx - 0.7, dy + 4);
+        ctx.lineTo(x + dx * 1.15 - 0.7, pyBot - 2);
+        ctx.stroke();
+      }
+      // Diagonal timber X-brace on piers beneath the heavy central pavilion
+      if (nearPav) {
+        ctx.strokeStyle = rgba(PALETTE.detail.timber, 0.78);
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(x - 4, dy + 11);
+        ctx.lineTo(x + 4, pyBot - 4);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = PALETTE.detail.timber;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x - 5.5, dy + 10);
+      ctx.lineTo(x + 5.5, dy + 10);
+      ctx.stroke();
+
+      ctx.strokeStyle = rgba(PALETTE.silk.mistBright, 0.45);
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(x - 10, pyBot + 1);
+      ctx.quadraticCurveTo(x, pyBot + 2.6, x + 10, pyBot + 1);
+      ctx.stroke();
+
+      ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.35);
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(x - 6.5, pyBot + 3.2);
+      ctx.lineTo(x + 6.5, pyBot + 3.2);
+      ctx.stroke();
+    }
+
+    // 3. Bridge timber deck & planks
+    ctx.beginPath();
+    ctx.moveTo(xLeft, getDeckY(xLeft));
+    for (let x = xLeft + 8; x <= xRight; x += 8) ctx.lineTo(x, getDeckY(x));
+    for (let x = xRight; x >= xLeft; x -= 8) ctx.lineTo(x, getDeckY(x) + 7);
+    ctx.closePath();
+    ctx.fillStyle = '#d8be89';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(xLeft, getDeckY(xLeft) + 4.5);
+    for (let x = xLeft + 8; x <= xRight; x += 8) ctx.lineTo(x, getDeckY(x) + 4.5);
+    for (let x = xRight; x >= xLeft; x -= 8) ctx.lineTo(x, getDeckY(x) + 8.5);
+    ctx.closePath();
+    ctx.fillStyle = PALETTE.detail.timber;
+    ctx.fill();
+
+    // Wooden balustrade railings
+    ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.78);
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
+    for (let x = xLeft; x <= xRight; x += 8) {
+      const y = getDeckY(x) - 5.5;
+      if (x === xLeft) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    for (let x = xLeft; x <= xRight; x += 8) {
+      const y = getDeckY(x) + 0.5;
+      if (x === xLeft) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    ctx.lineWidth = 0.85;
+    for (let x = xLeft + 6; x < xRight; x += 11) {
+      if (Math.abs(x - pavX) < 42) continue;
+      const y = getDeckY(x);
+      ctx.beginPath();
+      ctx.moveTo(x, y - 5.5);
+      ctx.lineTo(x, y + 1.5);
+      ctx.stroke();
+    }
+
+    // 4. Bridgehead wooden ceremonial gates anchoring both ends
+    drawBridgeheadGate(ctx, xLeft + 10, getDeckY(xLeft + 10));
+    drawBridgeheadGate(ctx, xRight - 10, getDeckY(xRight - 10));
+
+    // 5. Storytelling Song bridge travellers (携琴访友 · 执伞行旅 · 挑担行商 · 策杖高士)
+    const walkers = [
+      { x: xLeft + 74, col: PALETTE.detail.white, prop: 'staff' },
+      { x: xLeft + 92, col: '#6d8d87', prop: 'guqin' },
+      { x: xLeft + 198, col: '#b87248', prop: 'pole' },
+      { x: pavX - 82, col: PALETTE.detail.white, prop: 'parasol' },
+      { x: pavX + 86, col: '#d9c497', prop: null },
+      { x: pavX + 102, col: '#a85a44', prop: 'staff' },
+      { x: pavX + 204, col: '#6d8d87', prop: 'pole' },
+      { x: xRight - 72, col: PALETTE.detail.white, prop: 'parasol' },
+    ];
+    for (let i = 0; i < walkers.length; i++) {
+      const w = walkers[i];
+      if (w.x > xLeft + 24 && w.x < xRight - 24) {
+        drawTinyFigure(ctx, w.x, getDeckY(w.x) - 1, 0.94, w.col, w.prop);
+      }
+    }
+
+    // 6. Central Cross-Roofed Water Pavilion (桥心十字重檐歇山顶水亭)
+    const py = getDeckY(pavX);
+    ctx.fillStyle = '#d3b882';
+    ctx.fillRect(pavX - 48, py - 2, 96, 9.5);
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 1.3;
+    ctx.strokeRect(pavX - 48, py - 2, 96, 9.5);
+
+    ctx.fillStyle = rgba('#3a2a1d', 0.46);
+    ctx.fillRect(pavX - 35, py - 29, 70, 27);
+
+    // Subtle wooden lattice frieze & Song Dougong bracket dots under eaves (斗拱雀替)
+    ctx.fillStyle = rgba('#b58b4e', 0.85);
+    for (let dx = -36; dx <= 36; dx += 9) {
+      ctx.fillRect(pavX + dx - 1.5, py - 29, 3, 2.5);
+    }
+
+    const cols = [-35, -14, 14, 35];
+    for (let i = 0; i < cols.length; i++) {
+      ctx.strokeStyle = PALETTE.detail.pillarRed;
+      ctx.lineWidth = 2.7;
+      ctx.beginPath();
+      ctx.moveTo(pavX + cols[i], py - 1);
+      ctx.lineTo(pavX + cols[i], py - 30);
+      ctx.stroke();
+
+      ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.55);
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(pavX + cols[i] + 1.3, py - 1);
+      ctx.lineTo(pavX + cols[i] + 1.3, py - 30);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = PALETTE.detail.pillarRed;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(pavX - 46, py - 8.5);
+    ctx.lineTo(pavX + 46, py - 8.5);
+    ctx.stroke();
+
+    // Scholars enjoying river breeze inside the pavilion
+    drawTinyFigure(ctx, pavX - 6, py - 2, 0.96, PALETTE.detail.white, null);
+    drawTinyFigure(ctx, pavX + 6, py - 2, 0.94, '#c5925d', null);
+    drawTinyFigure(ctx, pavX + 24, py - 2, 0.9, '#6e8c84', 'staff');
+
+    // Cross-shaped Song double-eave roof
+    drawSongRoof(ctx, pavX, py - 27, 112, 23, {
+      color: PALETTE.detail.roofBlue,
+      ridgeColor: PALETTE.detail.roofDark,
+      eaveLift: 0.25,
+      ridgeWidthRatio: 0.62,
+    });
+    drawSongRoof(ctx, pavX, py - 38, 70, 25, {
+      color: PALETTE.detail.roof,
+      ridgeColor: PALETTE.ink.deep,
+      eaveLift: 0.29,
+      ridgeWidthRatio: 0.32,
+    });
+    // Ornamental bronze roof finial (宝顶)
+    ctx.fillStyle = PALETTE.ink.deep;
+    ctx.beginPath();
+    ctx.arc(pavX, py - 64.5, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // Overhanging Song Waterside Stilt Pavilion & Covered Gallery (临水长廊水榭)
+  function renderWatersideGallery(ctx, spec) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const { x, y, waterY, scale = 1.0, dir = 1 } = spec;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * scale, scale);
+
+    // Timber pilings standing in the river cove
+    const pilings = [-32, -16, 0, 16, 32, 46];
+    for (let i = 0; i < pilings.length; i++) {
+      const px = pilings[i];
+      ctx.strokeStyle = PALETTE.detail.timberDark;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(px, 2);
+      ctx.lineTo(px, (waterY - y) / scale + 6);
+      ctx.stroke();
+    }
+
+    // Raised wooden veranda deck
+    ctx.fillStyle = '#d3b882';
+    ctx.fillRect(-38, -2, 92, 6);
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 1.1;
+    ctx.strokeRect(-38, -2, 92, 6);
+
+    // Covered gallery walkway wing (长廊)
+    ctx.fillStyle = rgba('#3b2c1e', 0.42);
+    ctx.fillRect(-34, -17, 46, 15);
+    for (const cx of [-34, -20, -6, 8]) {
+      ctx.strokeStyle = PALETTE.detail.pillarRed;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx, -1);
+      ctx.lineTo(cx, -18);
+      ctx.stroke();
+    }
+    drawSongRoof(ctx, -13, -16, 56, 12, {
+      color: PALETTE.detail.roof,
+      ridgeColor: PALETTE.ink.deep,
+      eaveLift: 0.2,
+      ridgeWidthRatio: 0.72,
+    });
+
+    // Two-story waterside gazebo pavilion at the overhanging tip (临水重檐水榭)
+    ctx.fillStyle = PALETTE.detail.wall;
+    ctx.fillRect(14, -22, 30, 20);
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 1.0;
+    ctx.strokeRect(14, -22, 30, 20);
+    // Warm red columns on upper floor overlooking river
+    for (const cx of [16, 29, 42]) {
+      ctx.strokeStyle = PALETTE.detail.pillarRed;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(cx, -1);
+      ctx.lineTo(cx, -24);
+      ctx.stroke();
+    }
+    drawSongRoof(ctx, 29, -22, 46, 14, {
+      color: PALETTE.detail.roofBlue,
+      ridgeColor: PALETTE.ink.deep,
+      eaveLift: 0.26,
+      doubleEave: true,
+      ridgeWidthRatio: 0.42,
+    });
+
+    drawTinyFigure(ctx, -14, -2, 0.85, PALETTE.detail.white, null);
+    drawTinyFigure(ctx, 28, -2, 0.85, '#c48d56', null);
+
+    ctx.restore();
+  }
+
+  // Wooden riverside boat jetty / landing dock (木栈码头)
+  function renderBoatDock(ctx, x, y, length, dir = 1) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    ctx.save();
+    const xEnd = x + dir * length;
+    // Wooden pier posts
+    const steps = Math.max(4, Math.floor(length / 12));
+    for (let i = 0; i <= steps; i++) {
+      const px = x + ((xEnd - x) * i) / steps;
+      ctx.strokeStyle = PALETTE.detail.timberDark;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(px, y);
+      ctx.lineTo(px, y + 11);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(PALETTE.silk.mistBright, 0.35);
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(px - 5, y + 11.5);
+      ctx.lineTo(px + 5, y + 11.5);
+      ctx.stroke();
+    }
+    // Dock timber deck planks
+    ctx.fillStyle = '#cfa96e';
+    ctx.fillRect(Math.min(x, xEnd), y - 2, length, 4.5);
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 1.0;
+    ctx.strokeRect(Math.min(x, xEnd), y - 2, length, 4.5);
+
+    // Tiny boatman standing on pier
+    drawTinyFigure(ctx, x + dir * length * 0.68, y - 2, 0.88, '#d9c598', 'pole');
+    ctx.restore();
+  }
+
+  // Authentic Northern Song bamboo lever fishing dip-net (临水渔罾 — classic Song genre vignette!)
+  function renderDipNet(ctx, x, y, scale = 1.0, dir = 1) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * scale, scale);
+
+    // Small bamboo shelter shed on shore
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-22, 0);
+    ctx.lineTo(-22, -13);
+    ctx.moveTo(-10, 0);
+    ctx.lineTo(-10, -14);
+    ctx.stroke();
+    drawSongRoof(ctx, -16, -12, 20, 7, { color: '#9c8252', eaveLift: 0.08, ridgeWidthRatio: 0.65 });
+
+    // Seated fisherman pulling lever
+    drawTinyFigure(ctx, -15, 0, 0.86, PALETTE.detail.white, null);
+
+    // Long bamboo lever arm extending gracefully out over the water
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-14, -4);
+    ctx.lineTo(18, -22);
+    ctx.stroke();
+
+    // Fulcrum cross-posts
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-4, 2);
+    ctx.lineTo(0, -13);
+    ctx.lineTo(4, 2);
+    ctx.stroke();
+
+    // Square hanging bamboo net frame dipped into water (罾网)
+    ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.78);
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(18, -22);
+    ctx.lineTo(18, -11);
+    // Four bowed bamboo net ribs
+    ctx.moveTo(18, -11);
+    ctx.quadraticCurveTo(8, -6, 6, 4);
+    ctx.moveTo(18, -11);
+    ctx.quadraticCurveTo(28, -6, 30, 4);
+    ctx.moveTo(18, -11);
+    ctx.quadraticCurveTo(14, -4, 13, 6);
+    ctx.moveTo(18, -11);
+    ctx.quadraticCurveTo(22, -4, 23, 6);
+    ctx.stroke();
+
+    // Delicate translucent mesh net pouch touching water surface
+    ctx.fillStyle = rgba(PALETTE.ink.light, 0.22);
+    ctx.beginPath();
+    ctx.moveTo(6, 4);
+    ctx.quadraticCurveTo(18, 9, 30, 4);
+    ctx.lineTo(23, 0);
+    ctx.lineTo(13, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.52);
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+
+    // Subtle concentric water ripples around net
+    ctx.strokeStyle = rgba(PALETTE.silk.mistBright, 0.42);
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.ellipse(18, 6, 16, 3.2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Tiered Song Dynasty Timber Pagoda (山巅古塔 — perched above cliffside monastery!)
+  function renderPagoda(ctx, x, y, scale = 1.0, stories = 5) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // Stone base pedestal
+    ctx.fillStyle = '#8e7752';
+    ctx.fillRect(-13, -4, 26, 6);
+    ctx.strokeStyle = PALETTE.ink.deep;
+    ctx.lineWidth = 0.9;
+    ctx.strokeRect(-13, -4, 26, 6);
+
+    let curY = -4;
+    for (let s = 0; s < stories; s++) {
+      const f = 1 - s * 0.13;
+      const bw = 18 * f;
+      const bh = 9.5 * (0.95 - s * 0.05);
+      // Story body with red pillars & white plaster wall
+      ctx.fillStyle = PALETTE.detail.wall;
+      ctx.fillRect(-bw * 0.5, curY - bh, bw, bh);
+      ctx.strokeStyle = PALETTE.detail.pillarRed;
+      ctx.lineWidth = 1.3;
+      ctx.strokeRect(-bw * 0.5, curY - bh, bw, bh);
+      // Dark arched window opening
+      ctx.fillStyle = rgba(PALETTE.ink.deep, 0.72);
+      ctx.fillRect(-1.8, curY - bh * 0.65, 3.6, bh * 0.55);
+
+      // Sweeping upturned octagonal roof tier
+      drawSongRoof(ctx, 0, curY - bh + 1.5, bw * 1.65, 7.5 * f, {
+        color: PALETTE.detail.roofBlue,
+        ridgeColor: PALETTE.ink.deep,
+        eaveLift: 0.32,
+        ridgeWidthRatio: 0.42,
+      });
+
+      curY -= bh + 4.8 * f;
+    }
+
+    // Slender bronze pagoda spire (塔刹)
+    ctx.strokeStyle = PALETTE.ink.deep;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(0, curY);
+    ctx.lineTo(0, curY - 12);
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.ochre.light;
+    ctx.beginPath();
+    ctx.arc(0, curY - 6, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawCottage(ctx, x, y, scale, style, rng) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const w = 36 * scale * rng.range(0.85, 1.22);
+    const h = 16 * scale;
+    const roofH = 14 * scale;
+
+    ctx.save();
+    ctx.fillStyle = rgba(PALETTE.ochre.dark, 0.72);
+    ctx.fillRect(x - w * 0.54, y - 2 * scale, w * 1.08, 4.5 * scale);
+
+    ctx.fillStyle = PALETTE.detail.wall;
+    ctx.fillRect(x - w * 0.46, y - h, w * 0.92, h);
+
+    ctx.fillStyle = PALETTE.detail.wallShadow;
+    ctx.fillRect(x + w * 0.16, y - h, w * 0.3, h);
+
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = Math.max(0.8, 1.2 * scale);
+    ctx.strokeRect(x - w * 0.46, y - h, w * 0.92, h);
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.14, y - h);
+    ctx.lineTo(x - w * 0.14, y);
+    ctx.moveTo(x + w * 0.16, y - h);
+    ctx.lineTo(x + w * 0.16, y);
+    ctx.stroke();
+
+    ctx.fillStyle = rgba(PALETTE.ink.deep, 0.72);
+    ctx.fillRect(x - w * 0.08, y - h * 0.62, w * 0.16, h * 0.62);
+    ctx.fillStyle = rgba(PALETTE.detail.timber, 0.75);
+    ctx.fillRect(x - w * 0.36, y - h * 0.65, w * 0.14, h * 0.32);
+
+    const roofCol =
+      style === 'thatch'
+        ? '#9d8252'
+        : style === 'blue'
+        ? PALETTE.detail.roofBlue
+        : PALETTE.detail.roof;
+
+    drawSongRoof(ctx, x, y - h + 1.5 * scale, w * 1.24, roofH, {
+      color: roofCol,
+      ridgeColor: style === 'thatch' ? PALETTE.ochre.dark : PALETTE.ink.deep,
+      eaveLift: style === 'thatch' ? 0.08 : 0.22,
+      ridgeWidthRatio: 0.62,
+    });
+
+    ctx.restore();
+  }
+
+  function renderVillageCluster(ctx, spec) {
+    const { createRNG } = global.QLJS.prng;
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const rng = createRNG(spec.seed || 606);
+    const {
+      x,
+      y,
+      scale = 1.0,
+      houses = 4,
+      style = 'mixed',
+      hasCourtyardWall = true,
+      hasWaterwheel = false,
+      hasBambooFence = false,
+    } = spec;
+
+    ctx.save();
+    if (hasCourtyardWall) {
+      const cw = 94 * scale;
+      const ch = 10 * scale;
+      ctx.fillStyle = PALETTE.detail.wall;
+      ctx.fillRect(x - cw * 0.5, y - ch + 5 * scale, cw, ch);
+      ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.75);
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x - cw * 0.5, y - ch + 5 * scale, cw, ch);
+      ctx.fillStyle = PALETTE.detail.roofDark;
+      ctx.fillRect(x - cw * 0.52, y - ch + 3 * scale, cw * 1.04, 2.8 * scale);
+    }
+
+    const list = [];
+    for (let i = 0; i < houses; i++) {
+      const offsetU = houses === 1 ? 0 : i / (houses - 1) - 0.5;
+      const hx = x + offsetU * 88 * scale + rng.range(-10, 10) * scale;
+      const hy = y + rng.range(-14, 10) * scale;
+      const hs = scale * rng.range(0.84, 1.12);
+      const st = style === 'mixed' ? (rng.chance(0.42) ? 'thatch' : rng.chance(0.5) ? 'blue' : 'tile') : style;
+      list.push({ hx, hy, hs, st });
+    }
+    list.sort((a, b) => a.hy - b.hy);
+
+    for (let i = 0; i < list.length; i++) {
+      const h = list[i];
+      drawCottage(ctx, h.hx, h.hy, h.hs, h.st, rng);
+    }
+
+    // Charming rustic bamboo picket fence (柴扉竹篱) around fishing village cottages
+    if (hasBambooFence) {
+      ctx.strokeStyle = rgba(PALETTE.detail.timberDark, 0.72);
+      ctx.lineWidth = 0.9;
+      const fx0 = x - 52 * scale;
+      const fx1 = x + 52 * scale;
+      const fy = y + 8 * scale;
+      ctx.beginPath();
+      ctx.moveTo(fx0, fy - 4 * scale);
+      ctx.lineTo(fx1, fy - 4 * scale);
+      for (let fx = fx0; fx <= fx1; fx += 6 * scale) {
+        ctx.moveTo(fx, fy - 6 * scale);
+        ctx.lineTo(fx, fy + 1 * scale);
+      }
+      ctx.stroke();
+    }
+
+    if (hasWaterwheel) {
+      const wx = x + 56 * scale;
+      const wy = y + 6 * scale;
+      const r = 13.5 * scale;
+      ctx.save();
+      ctx.strokeStyle = PALETTE.detail.timberDark;
+      ctx.lineWidth = 1.9 * scale;
+      ctx.beginPath();
+      ctx.arc(wx, wy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 1.0 * scale;
+      for (let a = 0; a < 8; a++) {
+        const ang = (a / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(wx + Math.cos(ang) * (r + 2 * scale), wy + Math.sin(ang) * (r + 2 * scale));
+        ctx.stroke();
+      }
+      ctx.fillStyle = rgba(PALETTE.detail.foam, 0.74);
+      ctx.beginPath();
+      ctx.ellipse(wx, wy + r * 0.85, r * 0.95, 3.4 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Tiny villagers outside the cottages
+    const props = ['staff', 'pole', null];
+    for (let i = 0; i < 3; i++) {
+      drawTinyFigure(
+        ctx,
+        x + rng.range(-42, 42) * scale,
+        y + 8 * scale + rng.range(-2, 4) * scale,
+        0.86 * scale,
+        i === 0 ? PALETTE.detail.white : i === 1 ? '#b46f45' : '#6f8e86',
+        props[i]
+      );
+    }
+    ctx.restore();
+  }
+
+  function renderMountainPavilion(ctx, spec) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const { x, y, scale = 1.0, isTemple = false, hasPagoda = false } = spec;
+
+    ctx.save();
+    // Optional Song Pagoda rising above the temple terrace
+    if (hasPagoda) {
+      renderPagoda(ctx, x + 46 * scale, y - 4 * scale, scale * 0.95, 5);
+    }
+
+    const pw = (isTemple ? 82 : 42) * scale;
+    const ph = 12 * scale;
+    ctx.fillStyle = '#8b734e';
+    ctx.beginPath();
+    ctx.moveTo(x - pw * 0.56, y + ph);
+    ctx.lineTo(x - pw * 0.5, y);
+    ctx.lineTo(x + pw * 0.5, y);
+    ctx.lineTo(x + pw * 0.56, y + ph);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.75);
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    // Stone masonry block lines on retaining terrace
+    ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.35);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(x - pw * 0.52, y + ph * 0.5);
+    ctx.lineTo(x + pw * 0.52, y + ph * 0.5);
+    ctx.stroke();
+
+    // Short carved stone stair steps descending terrace front
+    ctx.fillStyle = '#d3bc90';
+    for (let s = 0; s < 4; s++) {
+      ctx.fillRect(x - 6 * scale, y + s * 3.1 * scale, 12 * scale, 2.5 * scale);
+    }
+
+    if (isTemple) {
+      for (const side of [-1, 1]) {
+        const sx = x + side * 28 * scale;
+        ctx.fillStyle = PALETTE.detail.wall;
+        ctx.fillRect(sx - 12 * scale, y - 14 * scale, 24 * scale, 14 * scale);
+        ctx.strokeStyle = PALETTE.detail.timberDark;
+        ctx.lineWidth = 0.9;
+        ctx.strokeRect(sx - 12 * scale, y - 14 * scale, 24 * scale, 14 * scale);
+        drawSongRoof(ctx, sx, y - 13 * scale, 31 * scale, 11.5 * scale, {
+          color: PALETTE.detail.roofBlue,
+          eaveLift: 0.25,
+        });
+      }
+    }
+
+    const bw = (isTemple ? 36 : 27) * scale;
+    const bh = (isTemple ? 21 : 17.5) * scale;
+    ctx.fillStyle = rgba('#322418', 0.48);
+    ctx.fillRect(x - bw * 0.44, y - bh, bw * 0.88, bh);
+
+    const colOffsets = [-0.42, -0.15, 0.15, 0.42];
+    for (let i = 0; i < colOffsets.length; i++) {
+      ctx.strokeStyle = PALETTE.detail.pillarRed;
+      ctx.lineWidth = 2.1 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x + bw * colOffsets[i], y);
+      ctx.lineTo(x + bw * colOffsets[i], y - bh);
+      ctx.stroke();
+    }
+
+    // Tiny scholars admiring scenery from the hillside pavilion
+    drawTinyFigure(ctx, x - 3 * scale, y - 1, 0.82 * scale, PALETTE.detail.white, null);
+    if (isTemple) drawTinyFigure(ctx, x + 5 * scale, y - 1, 0.8 * scale, '#c78c50', null);
+
+    drawSongRoof(ctx, x, y - bh + 2 * scale, bw * 1.68, 16.5 * scale, {
+      color: PALETTE.detail.roofBlue,
+      ridgeColor: PALETTE.ink.deep,
+      eaveLift: 0.29,
+      doubleEave: true,
+      ridgeWidthRatio: isTemple ? 0.5 : 0.25,
+    });
+
+    ctx.restore();
+  }
+
+  function renderMountainPath(ctx, pts, width = 6.5) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    if (!pts || pts.length < 2) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    ctx.strokeStyle = rgba(PALETTE.ochre.sand, 0.8);
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const cur = pts[i];
+      ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + cur.x) * 0.5, (prev.y + cur.y) * 0.5);
+    }
+    ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+    ctx.stroke();
+
+    ctx.strokeStyle = rgba(PALETTE.ink.mid, 0.46);
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y + width * 0.45);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y + width * 0.45);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderArchedFootbridge(ctx, x1, y1, x2, y2, archH = 14) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const mx = (x1 + x2) * 0.5;
+    const my = (y1 + y2) * 0.5 - archH;
+
+    ctx.save();
+    ctx.strokeStyle = '#d4b882';
+    ctx.lineWidth = 4.6;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(mx, my, x2, y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = PALETTE.detail.timberDark;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1 + 2.5);
+    ctx.quadraticCurveTo(mx, my + 2.5, x2, y2 + 2.5);
+    ctx.stroke();
+
+    ctx.strokeStyle = rgba(PALETTE.ink.deep, 0.78);
+    ctx.lineWidth = 0.95;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1 - 4.5);
+    ctx.quadraticCurveTo(mx, my - 4.5, x2, y2 - 4.5);
+    ctx.stroke();
+
+    // Wandering scholar crossing the cove footbridge!
+    drawTinyFigure(ctx, mx - 2, (y1 + y2) * 0.5 - archH * 0.52 - 1, 0.88, PALETTE.detail.white, 'staff');
+    ctx.restore();
+  }
+
+  function drawBoat(ctx, x, y, scale = 1.0, dir = 1, type = 'awning') {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * scale, scale);
+
+    ctx.strokeStyle = rgba(PALETTE.silk.mistBright, 0.38);
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(-22, 2.5);
+    ctx.quadraticCurveTo(-36, 4.5, -54, 3.2);
+    ctx.moveTo(-18, 4.5);
+    ctx.quadraticCurveTo(-32, 6.2, -46, 5.5);
+    ctx.stroke();
+
+    ctx.fillStyle = rgba(PALETTE.ink.wash, 0.22);
+    ctx.beginPath();
+    ctx.ellipse(0, 4.5, 19, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = PALETTE.detail.timber;
+    ctx.beginPath();
+    ctx.moveTo(-22, -2.5);
+    ctx.quadraticCurveTo(-12, 3.8, 0, 3.8);
+    ctx.quadraticCurveTo(14, 3.6, 23, -3.5);
+    ctx.quadraticCurveTo(12, -0.5, 0, -0.2);
+    ctx.quadraticCurveTo(-11, -0.2, -22, -2.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = PALETTE.ink.deep;
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    if (type === 'awning') {
+      ctx.fillStyle = '#9e8457';
+      ctx.beginPath();
+      ctx.moveTo(-8, -0.5);
+      ctx.quadraticCurveTo(-6, -10.5, 4, -10.5);
+      ctx.quadraticCurveTo(9, -10.5, 10, -0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.ink.dark;
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+
+      ctx.fillStyle = PALETTE.detail.white;
+      ctx.fillRect(-15.5, -9, 3.2, 7);
+      ctx.fillStyle = PALETTE.ink.deep;
+      ctx.beginPath();
+      ctx.arc(-13.9, -10.5, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.ink.dark;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-13, -7);
+      ctx.lineTo(-24, 5.5);
+      ctx.stroke();
+    } else if (type === 'sail') {
+      ctx.strokeStyle = PALETTE.detail.timberDark;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(1, 0);
+      ctx.lineTo(1, -35);
+      ctx.stroke();
+
+      ctx.fillStyle = rgba(PALETTE.detail.white, 0.9);
+      ctx.beginPath();
+      ctx.moveTo(1, -32);
+      ctx.quadraticCurveTo(15.5, -21, 14.5, -6);
+      ctx.lineTo(1, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.ink.mid, 0.72);
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+
+      for (let b = -26; b <= -10; b += 5) {
+        ctx.beginPath();
+        ctx.moveTo(1, b);
+        ctx.lineTo(12.5, b + 1.5);
+        ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = PALETTE.detail.white;
+      ctx.fillRect(-3, -7, 3.5, 5.5);
+      ctx.fillStyle = PALETTE.ink.deep;
+      ctx.beginPath();
+      ctx.arc(-1.2, -8.5, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.75);
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.quadraticCurveTo(14, -14, 24, -4);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // Classical vertical Song-style ink colophon inscription (卷尾题识)
+  function renderInscription(ctx, x, y, columns, seed = 505) {
+    const { createRNG } = global.QLJS.prng;
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const rng = createRNG(seed);
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let c = 0; c < columns.length; c++) {
+      const col = columns[c];
+      const cx = x - c * (col.spacingX || 32);
+      const fontSize = col.size || 20;
+      const stepY = col.stepY || fontSize * 1.24;
+      ctx.font = `${col.weight || 500} ${fontSize}px "KaiTi", "STKaiti", "FangSong", "Noto Serif SC", serif`;
+
+      for (let i = 0; i < col.text.length; i++) {
+        const ch = col.text[i];
+        const py = y + (col.offsetY || 0) + i * stepY;
+        const inkAlpha = (col.alpha || 0.72) * rng.range(0.86, 1.0);
+        ctx.fillStyle = rgba(PALETTE.ink.dark, inkAlpha);
+        ctx.fillText(ch, cx + rng.range(-0.6, 0.6), py);
+      }
+    }
+    ctx.restore();
+  }
+
+  function renderSeal(ctx, x, y, text, opts = {}) {
+    const { createRNG } = global.QLJS.prng;
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const { size = 44, style = 'zhuwen', seed = 888 } = opts;
+    const rng = createRNG(seed);
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (style === 'baiwen') {
+      ctx.fillStyle = rgba(PALETTE.detail.seal, 0.85);
+      ctx.beginPath();
+      ctx.roundRect(-size * 0.5, -size * 0.5, size, size, 3);
+      ctx.fill();
+
+      ctx.fillStyle = PALETTE.silk.warm;
+      ctx.font = `700 ${Math.floor(size * 0.38)}px "KaiTi", "STKaiti", "FangSong", "Noto Serif SC", serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (text.length === 4) {
+        const off = size * 0.22;
+        ctx.fillText(text[0], off, -off);
+        ctx.fillText(text[1], off, off);
+        ctx.fillText(text[2], -off, -off);
+        ctx.fillText(text[3], -off, off);
+      } else {
+        ctx.fillText(text, 0, 1);
+      }
+    } else {
+      ctx.strokeStyle = rgba(PALETTE.detail.seal, 0.87);
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(-size * 0.5, -size * 0.5, size, size, 3);
+      ctx.stroke();
+
+      ctx.fillStyle = rgba(PALETTE.detail.seal, 0.89);
+      ctx.font = `700 ${Math.floor(size * 0.37)}px "KaiTi", "STKaiti", "FangSong", "Noto Serif SC", serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (text.length === 4) {
+        const off = size * 0.22;
+        ctx.fillText(text[0], off, -off);
+        ctx.fillText(text[1], off, off);
+        ctx.fillText(text[2], -off, -off);
+        ctx.fillText(text[3], -off, off);
+      } else {
+        ctx.fillText(text, 0, 1);
+      }
+    }
+
+    for (let i = 0; i < 42; i++) {
+      ctx.fillStyle = rgba(PALETTE.silk.base, rng.range(0.18, 0.45));
+      ctx.fillRect(
+        rng.range(-size * 0.52, size * 0.52),
+        rng.range(-size * 0.52, size * 0.52),
+        rng.range(1, 2.8),
+        rng.range(1, 2.8)
+      );
+    }
+    ctx.restore();
+  }
+
+  global.QLJS = global.QLJS || {};
+  global.QLJS.architecture = {
+    drawSongRoof,
+    drawTinyFigure,
+    renderIconicLongBridge,
+    renderWatersideGallery,
+    renderBoatDock,
+    renderDipNet,
+    renderPagoda,
+    renderVillageCluster,
+    renderMountainPavilion,
+    renderMountainPath,
+    renderArchedFootbridge,
+    drawBoat,
+    renderInscription,
+    renderSeal,
+  };
+})(window);
+
+
+/* ===== scene.js ===== */
+// Master composition v2 & 5-stage layered scroll renderer + 60fps living atmosphere overlay
+(function (global) {
+  'use strict';
+
+  const SCROLL_W = 4400;
+  const SCROLL_H = 1280;
+
+  const CHAPTERS = [
+    {
+      id: 'opening',
+      name: '一 · 渔村沙汀',
+      en: 'Fishing Village & Dip-Net',
+      focusX: 3925,
+      focusY: 755,
+      zoom: 1.12,
+      caption: '卷首平坡缓起，赭石沙汀探入澄江，古松垂柳与双勾夹叶树掩映竹篱茅舍，临水竹架渔罾与木栈码头相映成趣。',
+    },
+    {
+      id: 'main-peak',
+      name: '二 · 主峰飞瀑',
+      en: 'Main Peak, Waterfall & Pagoda',
+      focusX: 3045,
+      focusY: 575,
+      zoom: 1.0,
+      caption: '主峰雄峙云端，山巅远树苍茫，峭壁斧劈与坡陀披麻相参；三叠飞瀑绕卧石汇作山涧清溪，半山招提与五层古塔隐现松岚。',
+    },
+    {
+      id: 'long-bridge',
+      name: '三 · 长桥水亭',
+      en: 'Iconic Long Bridge & Pavilion',
+      focusX: 2225,
+      focusY: 745,
+      zoom: 1.18,
+      caption: '全卷最具代表性的长桥跨水名场面：桥头木坊接村径，桥心十字重檐水亭倒映澄波，携琴、执伞、挑担旅人往来其上。',
+    },
+    {
+      id: 'layered-peaks',
+      name: '四 · 叠嶂飞阁',
+      en: 'Layered Ridges & Watermill',
+      focusX: 1410,
+      focusY: 655,
+      zoom: 1.05,
+      caption: '层峦叠嶂斜向深远推进，溪畔水磨坊与临水垂柳相连，策杖高士行过拱桥，山腰飞阁俯瞰万顷烟波。',
+    },
+    {
+      id: 'distant-water',
+      name: '五 · 烟波远岫',
+      en: 'Tranquil River & Colophon',
+      focusX: 520,
+      focusY: 700,
+      zoom: 1.0,
+      caption: '平远收束全卷：江面豁然开阔，石青远岫如黛浮于云气之上，远帆点点，卷尾墨题与朱白印章留白尽得宋画余韵。',
+    },
+  ];
+
+  function createLayerCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return { canvas: c, ctx: c.getContext('2d') };
+  }
+
+  async function buildScrollLayers(seed, onProgress) {
+    const { createRNG } = global.QLJS.prng;
+    const { createMineralGrainCanvas } = global.QLJS.palette;
+    const { renderSilkLayer } = global.QLJS.silk;
+    const { renderMountainRange, renderSandbar, renderWaterfall, renderMountainStream } = global.QLJS.mountain;
+    const { drawWillow, renderTreeGrove, renderShoreRocks, renderReeds, renderRiverWater, renderMistBand } = global.QLJS.nature;
+    const {
+      renderIconicLongBridge,
+      renderWatersideGallery,
+      renderBoatDock,
+      renderDipNet,
+      renderVillageCluster,
+      renderMountainPavilion,
+      renderMountainPath,
+      renderArchedFootbridge,
+      drawBoat,
+      renderInscription,
+      renderSeal,
+    } = global.QLJS.architecture;
+
+    const tick = (pct, label) =>
+      new Promise((resolve) => {
+        if (onProgress) onProgress(pct, label);
+        setTimeout(resolve, 16);
+      });
+
+    const silkL = createLayerCanvas(SCROLL_W, SCROLL_H);
+    const inkL = createLayerCanvas(SCROLL_W, SCROLL_H);
+    const ochreL = createLayerCanvas(SCROLL_W, SCROLL_H);
+    const greenL = createLayerCanvas(SCROLL_W, SCROLL_H);
+    const blueL = createLayerCanvas(SCROLL_W, SCROLL_H);
+    const detailL = createLayerCanvas(SCROLL_W, SCROLL_H);
+    const mistL = createLayerCanvas(SCROLL_W, SCROLL_H);
+
+    const layers = {
+      silk: silkL.ctx,
+      ink: inkL.ctx,
+      ochre: ochreL.ctx,
+      green: greenL.ctx,
+      blue: blueL.ctx,
+      detail: detailL.ctx,
+      mist: mistL.ctx,
+    };
+
+    const grainCanvas = createMineralGrainCanvas(seed + 777, 160);
+    const grainPattern = greenL.ctx.createPattern(grainCanvas, 'repeat');
+
+    // STAGE 1: Aged Silk Substrate
+    await tick(10, '铺陈古绢 · 经纬包浆…');
+    renderSilkLayer(layers.silk, SCROLL_W, SCROLL_H, seed);
+
+    // STAGE 2: River Wash & Far Horizon Rolling Azurite Ridges
+    await tick(24, '淡墨远岫 · 烟波平远…');
+    renderRiverWater(layers, SCROLL_W, SCROLL_H, seed);
+
+    renderMountainRange(
+      layers,
+      {
+        seed: seed + 11,
+        depth: 'far',
+        xStart: -40,
+        xEnd: 1320,
+        baseY: 685,
+        mistBase: 105,
+        roughness: 0.65,
+        peaks: [
+          { x: 220, y: 505, w: 320, flat: true, skew: -0.15 },
+          { x: 540, y: 425, w: 360, flat: true, skew: 0.12 },
+          { x: 890, y: 465, w: 340, flat: true, skew: -0.1 },
+          { x: 1140, y: 515, w: 260, skew: 0.2 },
+        ],
+      },
+      grainPattern
+    );
+
+    renderMountainRange(
+      layers,
+      {
+        seed: seed + 22,
+        depth: 'far',
+        xStart: 1460,
+        xEnd: 3020,
+        baseY: 665,
+        mistBase: 110,
+        roughness: 0.72,
+        peaks: [
+          { x: 1810, y: 430, w: 310, flat: true, skew: -0.16 },
+          { x: 2150, y: 345, w: 370, flat: true, skew: 0.1, isHero: true },
+          { x: 2495, y: 405, w: 340, flat: true, skew: -0.12 },
+          { x: 2810, y: 455, w: 290, skew: 0.18 },
+        ],
+      },
+      grainPattern
+    );
+
+    renderMountainRange(
+      layers,
+      {
+        seed: seed + 33,
+        depth: 'far',
+        xStart: 3260,
+        xEnd: 4440,
+        baseY: 675,
+        mistBase: 100,
+        roughness: 0.68,
+        peaks: [
+          { x: 3560, y: 425, w: 340, flat: true, skew: -0.15 },
+          { x: 3910, y: 465, w: 360, flat: true, skew: 0.15 },
+          { x: 4220, y: 535, w: 280, skew: 0.2 },
+        ],
+      },
+      grainPattern
+    );
+
+    renderMistBand(layers.mist, { x0: 20, x1: 1280, y: 645, height: 120, alpha: 0.6, puffs: 22, seed: seed + 401 });
+    renderMistBand(layers.mist, { x0: 1580, x1: 2880, y: 615, height: 130, alpha: 0.68, puffs: 24, bright: true, seed: seed + 402 });
+    renderMistBand(layers.mist, { x0: 3360, x1: 4380, y: 645, height: 110, alpha: 0.56, puffs: 20, seed: seed + 403 });
+
+    // STAGE 3: Rear-Mid & Primary Monumental Song Mountain Ranges
+    await tick(48, '勾皴主峰 · 赭绿青叠染与山巅远树…');
+
+    renderMountainRange(
+      layers,
+      {
+        seed: seed + 41,
+        depth: 'mid',
+        xStart: 520,
+        xEnd: 1740,
+        baseY: 825,
+        mistBase: 68,
+        roughness: 0.85,
+        lightDir: -1,
+        peaks: [
+          { x: 820, y: 475, w: 310, flat: true, skew: -0.18, lean: -0.2 },
+          { x: 1110, y: 315, w: 340, flat: true, skew: -0.08, lean: -0.14, isHero: true },
+          { x: 1450, y: 410, w: 320, flat: true, skew: 0.15, lean: 0.18 },
+        ],
+      },
+      grainPattern
+    );
+
+    const leftMidProfile = renderMountainRange(
+      layers,
+      {
+        seed: seed + 44,
+        depth: 'mid',
+        xStart: 780,
+        xEnd: 2040,
+        baseY: 875,
+        mistBase: 48,
+        roughness: 0.92,
+        lightDir: -1,
+        peaks: [
+          { x: 1030, y: 500, w: 285, flat: true, skew: -0.2, lean: -0.22 },
+          { x: 1315, y: 245, w: 350, flat: true, skew: 0.1, lean: 0.18, isHero: true },
+          { x: 1610, y: 415, w: 320, flat: true, skew: 0.18, lean: 0.24 },
+          { x: 1845, y: 610, w: 260, skew: 0.22, lean: 0.2 },
+        ],
+      },
+      grainPattern
+    );
+
+    renderMountainRange(
+      layers,
+      {
+        seed: seed + 51,
+        depth: 'mid',
+        xStart: 2580,
+        xEnd: 4180,
+        baseY: 845,
+        mistBase: 72,
+        roughness: 0.85,
+        lightDir: -1,
+        peaks: [
+          { x: 2880, y: 315, w: 340, flat: true, skew: -0.12, lean: -0.16 },
+          { x: 3480, y: 305, w: 360, flat: true, skew: 0.16, lean: 0.22, isHero: true },
+          { x: 3860, y: 510, w: 340, flat: true, skew: 0.24, lean: 0.24 },
+        ],
+      },
+      grainPattern
+    );
+
+    const mainPeakProfile = renderMountainRange(
+      layers,
+      {
+        seed: seed + 55,
+        depth: 'mid',
+        xStart: 2420,
+        xEnd: 3920,
+        baseY: 895,
+        mistBase: 42,
+        roughness: 0.96,
+        lightDir: -1,
+        peaks: [
+          { x: 2710, y: 355, w: 305, flat: true, skew: -0.18, lean: -0.22, isHero: true },
+          { x: 3060, y: 175, w: 395, flat: true, skew: 0.08, lean: 0.16, isHero: true },
+          { x: 3410, y: 335, w: 345, flat: true, skew: 0.18, lean: 0.24, isHero: true },
+          { x: 3710, y: 555, w: 290, skew: 0.25, lean: 0.22 },
+        ],
+      },
+      grainPattern
+    );
+
+    // Three-tier splitting waterfall anchored inside the actual mountain gorge
+    const wfX = 2855;
+    const saddleY = mainPeakProfile.getTopYAt(wfX);
+    const waterfallMeta = renderWaterfall(layers, {
+      seed: seed + 56,
+      x: wfX,
+      yTop: Math.max(465, saddleY + 54),
+      yBot: 832,
+      width: 22,
+      tiers: 3,
+    });
+
+    renderMistBand(layers.mist, { x0: 660, x1: 1880, y: 785, height: 88, alpha: 0.44, puffs: 18, seed: seed + 410 });
+    renderMistBand(layers.mist, { x0: 1810, x1: 2640, y: 710, height: 96, alpha: 0.5, puffs: 18, bright: true, seed: seed + 411 });
+    renderMistBand(layers.mist, { x0: 2750, x1: 3740, y: 805, height: 85, alpha: 0.44, puffs: 18, bright: true, seed: seed + 412 });
+
+    // STAGE 4: Foreground Peninsulas, Rolling Foothills & Winding Song Spits
+    await tick(68, '近坡沙汀 · 矾头矶石…');
+
+    renderMountainRange(
+      layers,
+      {
+        seed: seed + 66,
+        depth: 'near',
+        xStart: -40,
+        xEnd: 540,
+        baseY: 1090,
+        mistBase: 0,
+        roughness: 0.82,
+        peaks: [
+          { x: 135, y: 815, w: 255, flat: true, skew: -0.1, lean: 0.18 },
+          { x: 345, y: 925, w: 235, flat: true, skew: 0.22, lean: 0.22 },
+        ],
+      },
+      grainPattern
+    );
+    renderSandbar(layers, { x: 430, y: 1072, rx: 195, ry: 34, greenCap: true, skew: 0.4, seed: seed + 67 });
+
+    renderMountainRange(
+      layers,
+      {
+        seed: seed + 77,
+        depth: 'near',
+        xStart: 1120,
+        xEnd: 1940,
+        baseY: 932,
+        mistBase: 0,
+        roughness: 0.8,
+        peaks: [
+          { x: 1385, y: 705, w: 275, flat: true, skew: -0.15, lean: -0.15 },
+          { x: 1685, y: 755, w: 270, flat: true, skew: 0.2, lean: 0.18 },
+        ],
+      },
+      grainPattern
+    );
+    renderSandbar(layers, { x: 1785, y: 904, rx: 185, ry: 34, greenCap: true, skew: 0.3, seed: seed + 78 });
+    renderSandbar(layers, { x: 1355, y: 932, rx: 175, ry: 28, greenCap: true, skew: -0.35, seed: seed + 79 });
+
+    renderMountainRange(
+      layers,
+      {
+        seed: seed + 88,
+        depth: 'near',
+        xStart: 2510,
+        xEnd: 3340,
+        baseY: 948,
+        mistBase: 0,
+        roughness: 0.82,
+        peaks: [
+          { x: 2745, y: 760, w: 265, flat: true, skew: -0.18, lean: -0.14 },
+          { x: 3065, y: 735, w: 295, flat: true, skew: 0.16, lean: 0.18 },
+        ],
+      },
+      grainPattern
+    );
+    renderSandbar(layers, { x: 2675, y: 906, rx: 180, ry: 34, greenCap: true, skew: -0.25, seed: seed + 89 });
+    renderSandbar(layers, { x: 3130, y: 952, rx: 205, ry: 34, greenCap: true, skew: 0.3, seed: seed + 90 });
+
+    renderMountainRange(
+      layers,
+      {
+        seed: seed + 99,
+        depth: 'near',
+        xStart: 3360,
+        xEnd: 4290,
+        baseY: 962,
+        mistBase: 0,
+        roughness: 0.78,
+        peaks: [
+          { x: 3655, y: 715, w: 295, flat: true, skew: -0.14, lean: -0.15 },
+          { x: 3965, y: 795, w: 285, flat: true, skew: 0.22, lean: 0.22 },
+        ],
+      },
+      grainPattern
+    );
+    renderSandbar(layers, { x: 3600, y: 958, rx: 195, ry: 34, greenCap: true, skew: -0.2, seed: seed + 100 });
+    renderSandbar(layers, { x: 3945, y: 956, rx: 215, ry: 36, greenCap: true, skew: 0.25, seed: seed + 101 });
+    renderSandbar(layers, { x: 4195, y: 946, rx: 135, ry: 22, greenCap: false, skew: 0.4, seed: seed + 102 });
+
+    renderSandbar(layers, { x: 1090, y: 1255, rx: 320, ry: 62, greenCap: true, skew: 0.2, seed: seed + 103 });
+    renderSandbar(layers, { x: 3260, y: 1260, rx: 360, ry: 66, greenCap: true, skew: -0.22, seed: seed + 104 });
+
+    // STAGE 5: Gongbi Architecture, Storytelling Vignettes, Flora, Colophon & Seals
+    await tick(86, '工笔界画 · 长桥水榭、古塔渔罾与松柳夹叶…');
+
+    const dctx = layers.detail;
+    const willowRng = createRNG(seed + 711);
+
+    // Winding mountain brook emerging from waterfall cove into the river bay (山涧清溪)
+    renderMountainStream(
+      dctx,
+      [
+        { x: 2862, y: 838 },
+        { x: 2854, y: 874 },
+        { x: 2882, y: 904 },
+        { x: 2905, y: 932 },
+        { x: 2888, y: 958 },
+      ],
+      12,
+      24
+    );
+
+    // Grounded shoreline paths
+    renderMountainPath(
+      dctx,
+      [
+        { x: 1620, y: 904 },
+        { x: 1715, y: 892 },
+        { x: 1820, y: 886 },
+        { x: 1882, y: 878 },
+      ],
+      6.0
+    );
+    renderMountainPath(
+      dctx,
+      [
+        { x: 2574, y: 878 },
+        { x: 2645, y: 890 },
+        { x: 2745, y: 898 },
+        { x: 2825, y: 888 },
+      ],
+      6.0
+    );
+    renderMountainPath(
+      dctx,
+      [
+        { x: 3665, y: 944 },
+        { x: 3765, y: 938 },
+        { x: 3895, y: 942 },
+        { x: 4035, y: 945 },
+      ],
+      5.5
+    );
+
+    // Hillside temple with 5-story Song timber pagoda + left viewing pavilions
+    const templeY = Math.max(540, mainPeakProfile.getTopYAt(3245) + 185);
+    renderMountainPavilion(dctx, { x: 3238, y: templeY, scale: 1.05, isTemple: true, hasPagoda: true });
+
+    const leftPavY = Math.max(555, leftMidProfile.getTopYAt(1475) + 175);
+    renderMountainPavilion(dctx, { x: 1475, y: leftPavY, scale: 0.92, isTemple: false });
+
+    renderMountainPavilion(dctx, { x: 215, y: 895, scale: 0.96, isTemple: false });
+
+    // Pine & jiaye groves framing hillside monasteries and cliff saddles
+    renderTreeGrove(dctx, { x: 3162, y: templeY + 12, spreadX: 52, spreadY: 16, count: 7, scale: 0.78, pineRatio: 0.6, jiayeRatio: 0.25, seed: seed + 201 });
+    renderTreeGrove(dctx, { x: 3328, y: templeY + 16, spreadX: 52, spreadY: 16, count: 6, scale: 0.76, pineRatio: 0.58, jiayeRatio: 0.24, seed: seed + 202 });
+    renderTreeGrove(dctx, { x: 2985, y: 762, spreadX: 85, spreadY: 20, count: 8, scale: 0.92, pineRatio: 0.45, jiayeRatio: 0.28, autumnRatio: 0.22, seed: seed + 203 });
+    renderTreeGrove(dctx, { x: 1418, y: leftPavY + 12, spreadX: 56, spreadY: 16, count: 7, scale: 0.76, pineRatio: 0.6, seed: seed + 204 });
+    renderTreeGrove(dctx, { x: 1545, y: 735, spreadX: 78, spreadY: 20, count: 7, scale: 0.88, pineRatio: 0.42, jiayeRatio: 0.28, autumnRatio: 0.22, seed: seed + 205 });
+
+    // THE ICONIC CENTERPIECE: Long Trestle Bridge, Cross-Pavilion, Bridgehead Gates & Storytelling Travellers
+    renderIconicLongBridge(dctx, {
+      seed: seed + 301,
+      xLeft: 1880,
+      xRight: 2576,
+      yDeck: 874,
+      pavX: 2226,
+      waterY: 904,
+    });
+
+    // Left bridgehead village, watermill & boat landing dock
+    renderVillageCluster(dctx, {
+      seed: seed + 310,
+      x: 1750,
+      y: 876,
+      scale: 0.96,
+      houses: 4,
+      style: 'mixed',
+      hasCourtyardWall: true,
+      hasWaterwheel: true,
+    });
+    renderBoatDock(dctx, 1695, 922, 48, -1);
+    renderArchedFootbridge(dctx, 1515, 916, 1605, 908, 16);
+
+    // Right bridgehead market village + overhanging Waterside Stilt Gallery (临水长廊水榭)
+    renderVillageCluster(dctx, {
+      seed: seed + 311,
+      x: 2678,
+      y: 880,
+      scale: 0.98,
+      houses: 4,
+      style: 'mixed',
+      hasCourtyardWall: true,
+      hasWaterwheel: false,
+    });
+    renderWatersideGallery(dctx, { x: 2778, y: 902, waterY: 936, scale: 0.92, dir: 1 });
+    renderArchedFootbridge(dctx, 2852, 908, 2912, 912, 11);
+
+    // Opening eastern fishing village cottages w/ bamboo fences, jetty & classic bamboo dip-net (临水渔罾!)
+    renderVillageCluster(dctx, {
+      seed: seed + 312,
+      x: 3745,
+      y: 924,
+      scale: 1.0,
+      houses: 4,
+      style: 'thatch',
+      hasCourtyardWall: false,
+      hasBambooFence: true,
+    });
+    renderVillageCluster(dctx, {
+      seed: seed + 313,
+      x: 4018,
+      y: 932,
+      scale: 0.92,
+      houses: 3,
+      style: 'mixed',
+      hasCourtyardWall: true,
+    });
+    renderBoatDock(dctx, 3892, 970, 44, 1);
+    renderDipNet(dctx, 4156, 956, 1.05, 1);
+
+    // Graceful waterside weeping willows (临水垂柳) framing coves & bridgeheads
+    drawWillow(dctx, 1632, 912, 0.95, 1, willowRng);
+    drawWillow(dctx, 1858, 888, 0.9, 1, willowRng);
+    drawWillow(dctx, 2608, 892, 0.92, -1, willowRng);
+    drawWillow(dctx, 3668, 950, 0.96, -1, willowRng);
+    drawWillow(dctx, 3966, 956, 0.92, 1, willowRng);
+
+    // Rich shoreline pine, dotted-leaf & double-outline jiaye tree groves
+    renderTreeGrove(dctx, { x: 145, y: 905, spreadX: 68, spreadY: 18, count: 7, scale: 1.02, pineRatio: 0.65, jiayeRatio: 0.2, seed: seed + 210 });
+    renderTreeGrove(dctx, { x: 335, y: 1030, spreadX: 82, spreadY: 18, count: 7, scale: 1.06, pineRatio: 0.45, jiayeRatio: 0.3, autumnRatio: 0.22, seed: seed + 211 });
+    renderTreeGrove(dctx, { x: 1375, y: 905, spreadX: 78, spreadY: 16, count: 8, scale: 1.02, pineRatio: 0.42, jiayeRatio: 0.28, autumnRatio: 0.22, seed: seed + 212 });
+    renderTreeGrove(dctx, { x: 1655, y: 852, spreadX: 55, spreadY: 14, count: 6, scale: 0.94, pineRatio: 0.48, jiayeRatio: 0.26, seed: seed + 213 });
+    renderTreeGrove(dctx, { x: 1835, y: 868, spreadX: 36, spreadY: 12, count: 5, scale: 0.9, pineRatio: 0.6, jiayeRatio: 0.22, seed: seed + 214 });
+    renderTreeGrove(dctx, { x: 2595, y: 874, spreadX: 38, spreadY: 12, count: 5, scale: 0.92, pineRatio: 0.58, jiayeRatio: 0.24, seed: seed + 215 });
+    renderTreeGrove(dctx, { x: 2782, y: 868, spreadX: 68, spreadY: 18, count: 7, scale: 0.98, pineRatio: 0.45, jiayeRatio: 0.26, autumnRatio: 0.22, seed: seed + 216 });
+    renderTreeGrove(dctx, { x: 3130, y: 924, spreadX: 88, spreadY: 18, count: 8, scale: 1.04, pineRatio: 0.5, jiayeRatio: 0.28, autumnRatio: 0.2, seed: seed + 217 });
+    renderTreeGrove(dctx, { x: 3610, y: 912, spreadX: 80, spreadY: 18, count: 8, scale: 1.04, pineRatio: 0.46, jiayeRatio: 0.28, autumnRatio: 0.24, seed: seed + 218 });
+    renderTreeGrove(dctx, { x: 3885, y: 918, spreadX: 78, spreadY: 16, count: 8, scale: 1.02, pineRatio: 0.44, jiayeRatio: 0.28, autumnRatio: 0.22, seed: seed + 219 });
+    renderTreeGrove(dctx, { x: 4125, y: 924, spreadX: 55, spreadY: 12, count: 5, scale: 0.92, pineRatio: 0.55, jiayeRatio: 0.25, seed: seed + 220 });
+
+    // Foreground framing bottom-margin pine & jiaye groves
+    renderTreeGrove(dctx, { x: 1085, y: 1232, spreadX: 145, spreadY: 16, count: 9, scale: 1.16, pineRatio: 0.6, jiayeRatio: 0.24, autumnRatio: 0.18, seed: seed + 221 });
+    renderTreeGrove(dctx, { x: 3255, y: 1235, spreadX: 165, spreadY: 18, count: 10, scale: 1.18, pineRatio: 0.56, jiayeRatio: 0.26, autumnRatio: 0.2, seed: seed + 222 });
+
+    // Shoreline boulders & reed marshes
+    renderShoreRocks(layers, 475, 1082, 5, 1.05, seed + 240);
+    renderShoreRocks(layers, 1465, 938, 5, 0.95, seed + 241);
+    renderShoreRocks(layers, 1898, 912, 4, 0.85, seed + 242);
+    renderShoreRocks(layers, 2555, 914, 4, 0.88, seed + 243);
+    renderShoreRocks(layers, 2860, 845, 6, 1.0, seed + 244);
+    renderShoreRocks(layers, 2905, 948, 5, 0.92, seed + 249);
+    renderShoreRocks(layers, 3530, 966, 5, 0.95, seed + 245);
+    renderShoreRocks(layers, 4235, 954, 4, 0.9, seed + 246);
+    renderShoreRocks(layers, 1235, 1255, 6, 1.15, seed + 247);
+    renderShoreRocks(layers, 3105, 1260, 6, 1.15, seed + 248);
+
+    renderReeds(dctx, 540, 1088, 90, 14, seed + 250);
+    renderReeds(dctx, 1300, 948, 85, 12, seed + 251);
+    renderReeds(dctx, 3260, 972, 95, 14, seed + 252);
+    renderReeds(dctx, 3520, 980, 90, 14, seed + 253);
+    renderReeds(dctx, 4225, 962, 75, 12, seed + 254);
+
+    // Moored boats resting along village docks & shores
+    drawBoat(dctx, 1632, 938, 0.94, 1, 'awning');
+    drawBoat(dctx, 2765, 948, 0.92, -1, 'awning');
+    drawBoat(dctx, 3955, 986, 0.96, -1, 'fishing');
+    drawBoat(dctx, 4278, 978, 0.9, -1, 'awning');
+
+    // Classical vertical ink title inscription tucked gracefully in the serene upper-left sky (卷尾题识)
+    renderInscription(
+      dctx,
+      166,
+      128,
+      [
+        { text: '千里江山图选段', size: 22, stepY: 28, spacingX: 34, alpha: 0.74 },
+        { text: '拟北宋王希孟青绿意韵', size: 15, stepY: 20, offsetY: 14, spacingX: 30, alpha: 0.62 },
+        { text: '岁次丙午数字手绘', size: 14, stepY: 19, offsetY: 30, spacingX: 28, alpha: 0.56 },
+      ],
+      seed + 850
+    );
+
+    // Vermilion opening & closing seals
+    renderSeal(dctx, SCROLL_W - 88, 118, '千里江山', { size: 48, style: 'zhuwen', seed: seed + 901 });
+    renderSeal(dctx, 104, 345, '青绿数绘', { size: 38, style: 'baiwen', seed: seed + 902 });
+    renderSeal(dctx, 88, SCROLL_H - 96, '宋韵', { size: 36, style: 'zhuwen', seed: seed + 903 });
+
+    const animRng = createRNG(seed + 1337);
+    const livingState = {
+      waterfall: waterfallMeta,
+      boats: [
+        { x: 640, y: 875, minX: 460, maxX: 1120, speed: 5.5, dir: 1, scale: 0.86, type: 'sail', phase: 0.2 },
+        { x: 960, y: 1035, minX: 520, maxX: 1180, speed: -4.2, dir: -1, scale: 0.96, type: 'awning', phase: 1.7 },
+        { x: 2050, y: 1025, minX: 1680, maxX: 2560, speed: 6.2, dir: 1, scale: 1.02, type: 'awning', phase: 2.4 },
+        { x: 2420, y: 1118, minX: 1620, maxX: 2740, speed: -5.0, dir: -1, scale: 1.08, type: 'fishing', phase: 4.1 },
+        { x: 4060, y: 1095, minX: 3560, maxX: 4320, speed: -4.8, dir: -1, scale: 0.98, type: 'sail', phase: 0.9 },
+      ],
+      mists: Array.from({ length: 14 }, (_, i) => ({
+        x: animRng.range(100, SCROLL_W - 100),
+        y: animRng.range(540, 820),
+        rx: animRng.range(150, 340),
+        ry: animRng.range(28, 58),
+        speed: animRng.range(3.5, 9.5) * (i % 2 === 0 ? 1 : -0.65),
+        alpha: animRng.range(0.08, 0.19),
+      })),
+      birds: [
+        { baseX: 2250, baseY: 165, count: 7, speed: -14, spread: 70 },
+        { baseX: 780, baseY: 220, count: 5, speed: -11, spread: 52 },
+      ],
+    };
+
+    await tick(100, '青绿成卷');
+
+    return {
+      width: SCROLL_W,
+      height: SCROLL_H,
+      canvases: {
+        silk: silkL.canvas,
+        ink: inkL.canvas,
+        ochre: ochreL.canvas,
+        green: greenL.canvas,
+        blue: blueL.canvas,
+        detail: detailL.canvas,
+        mist: mistL.canvas,
+      },
+      livingState,
+    };
+  }
+
+  function renderLivingOverlay(ctx, state, tSec) {
+    const { PALETTE, rgba } = global.QLJS.palette;
+    const { drawBoat } = global.QLJS.architecture;
+
+    ctx.save();
+
+    // 1. Gently drifting valley mist wisps
+    for (let i = 0; i < state.mists.length; i++) {
+      const m = state.mists[i];
+      let x = (m.x + tSec * m.speed) % (SCROLL_W + 400);
+      if (x < -200) x += SCROLL_W + 400;
+      const pulse = 0.78 + 0.22 * Math.sin(tSec * 0.45 + i);
+      const a = m.alpha * pulse;
+
+      ctx.save();
+      ctx.translate(x, m.y + Math.sin(tSec * 0.25 + i) * 6);
+      ctx.scale(1, m.ry / m.rx);
+      const g = ctx.createRadialGradient(0, 0, m.rx * 0.1, 0, 0, m.rx);
+      g.addColorStop(0, rgba(PALETTE.silk.mistBright, a));
+      g.addColorStop(0.6, rgba(PALETTE.silk.mist, a * 0.42));
+      g.addColorStop(1, rgba(PALETTE.silk.mist, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, m.rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. Flowing waterfall shimmer & rising splash mist
+    const wf = state.waterfall;
+    if (wf) {
+      const span = wf.yBot - wf.yTop;
+      ctx.strokeStyle = rgba(PALETTE.detail.foam, 0.54);
+      ctx.lineWidth = 1.25;
+      for (let i = 0; i < 14; i++) {
+        const phase = (tSec * 0.55 + i * 0.23) % 1;
+        const sy = wf.yTop + phase * span;
+        const sx = wf.x + Math.sin(i * 3.1) * wf.width * 0.42;
+        const len = 14 + (i % 4) * 5;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + Math.sin(phase * 6) * 2, Math.min(wf.yBot, sy + len));
+        ctx.stroke();
+      }
+      const puffA = 0.22 + 0.1 * Math.sin(tSec * 1.4);
+      const pg = ctx.createRadialGradient(wf.x, wf.yBot, 4, wf.x, wf.yBot, 48);
+      pg.addColorStop(0, rgba(PALETTE.detail.foam, puffA));
+      pg.addColorStop(1, rgba(PALETTE.detail.foam, 0));
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.ellipse(wf.x, wf.yBot, 54, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Gently gliding wooden boats
+    for (let i = 0; i < state.boats.length; i++) {
+      const b = state.boats[i];
+      const range = b.maxX - b.minX;
+      const raw = (b.x - b.minX + tSec * b.speed) % (range * 2);
+      const norm = raw < 0 ? raw + range * 2 : raw;
+      const forward = norm <= range;
+      const bx = forward ? b.minX + norm : b.maxX - (norm - range);
+      const dir = (b.speed >= 0 ? 1 : -1) * (forward ? 1 : -1);
+      const bob = Math.sin(tSec * 1.3 + b.phase) * 1.3;
+      drawBoat(ctx, bx, b.y + bob, b.scale, dir, b.type);
+    }
+
+    // 4. Distant soaring ink wild geese
+    ctx.strokeStyle = rgba(PALETTE.ink.dark, 0.62);
+    ctx.lineWidth = 1.15;
+    for (let f = 0; f < state.birds.length; f++) {
+      const flock = state.birds[f];
+      let fx = (flock.baseX + tSec * flock.speed) % (SCROLL_W + 300);
+      if (fx < -150) fx += SCROLL_W + 300;
+      for (let i = 0; i < flock.count; i++) {
+        const bx = fx + i * 16 + Math.sin(i * 2.3) * 6;
+        const by = flock.baseY + Math.abs(i - flock.count * 0.45) * 9 + Math.sin(tSec * 2 + i) * 2.5;
+        const flap = Math.sin(tSec * 5.2 + i * 1.1 + f * 2) * 2.6;
+        ctx.beginPath();
+        ctx.moveTo(bx - 5, by - flap);
+        ctx.quadraticCurveTo(bx - 2, by - 2.5, bx, by);
+        ctx.quadraticCurveTo(bx + 2, by - 2.5, bx + 5, by - flap);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  global.QLJS = global.QLJS || {};
+  global.QLJS.scene = {
+    SCROLL_W,
+    SCROLL_H,
+    CHAPTERS,
+    buildScrollLayers,
+    renderLivingOverlay,
+  };
+})(window);
+
+
+/* ===== app.js ===== */
+// Interactive handscroll viewer: pan/zoom, 5-stage pigment breakdown, guided chapters,
+// auto-unroll stroll, museum lighting presets & full-res PNG export
+(function (global) {
+  'use strict';
+
+  const LIGHTING_PRESETS = [
+    { id: 'museum', label: '博物暖光', filter: 'none', vignette: 0.26 },
+    { id: 'antique', label: '宣和古韵', filter: 'sepia(0.16) contrast(1.03) brightness(0.95)', vignette: 0.34 },
+    { id: 'vivid', label: '青绿焕彩', filter: 'saturate(1.22) contrast(1.06) brightness(1.03)', vignette: 0.2 },
+  ];
+
+  const STAGES = [
+    { id: 1, name: '一 · 素绢墨稿', note: '第一遍 · 素绢墨稿 — 淡墨勾勒峰峦矾头与披麻斧劈皴法', targets: { ink: 1, ochre: 0, green: 0, blue: 0, detail: 0, mist: 0 } },
+    { id: 2, name: '二 · 赭石打底', note: '第二遍 · 赭石打底 — 暖赭铺染山脚沙汀与向阳峭壁亮面', targets: { ink: 1, ochre: 1, green: 0, blue: 0, detail: 0, mist: 0.25 } },
+    { id: 3, name: '三 · 石绿赋彩', note: '第三遍 · 石绿赋彩 — 三绿二绿层叠罩染山腰苍翠丘壑', targets: { ink: 1, ochre: 1, green: 1, blue: 0, detail: 0, mist: 0.55 } },
+    { id: 4, name: '四 · 石青点染', note: '第四遍 · 石青点染 — 头青二青重染峰巅，缀以山巅远树与苔点', targets: { ink: 1, ochre: 1, green: 1, blue: 1, detail: 0, mist: 0.85 } },
+    { id: 5, name: '五 · 全卷成画', note: '第五遍 · 全卷成画 — 补入工笔界画长桥水榭、古塔渔罾、烟岚题识与印章', targets: { ink: 1, ochre: 1, green: 1, blue: 1, detail: 1, mist: 1 } },
+  ];
+
+  async function init() {
+    const { SCROLL_W, SCROLL_H, CHAPTERS, buildScrollLayers, renderLivingOverlay } = global.QLJS.scene;
+    const { clamp } = global.QLJS.prng;
+
+    const params = new URLSearchParams(window.location.search);
+    const seed = parseInt(params.get('seed') || '1113', 10) || 1113; // 1113 CE — Zhenghe 3rd year!
+    const initUiHidden = params.get('ui') === '0';
+    const initStage = clamp(parseInt(params.get('stage') || '5', 10) || 5, 1, 5);
+    const initChapter = params.get('chapter') || 'long-bridge';
+    const initLiving = params.get('living') !== '0';
+
+    if (initUiHidden) document.body.classList.add('ui-hidden');
+
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    const minimap = document.getElementById('minimap');
+    const miniCtx = minimap.getContext('2d');
+    const miniWrap = document.getElementById('minimap-wrap');
+    const miniViewport = document.getElementById('minimap-viewport');
+    const loader = document.getElementById('loader');
+    const loaderFill = document.getElementById('loader-fill');
+    const loaderSub = document.getElementById('loader-sub');
+    const captionEl = document.getElementById('caption-card');
+    const zoomLabel = document.getElementById('zoom-indicator');
+
+    // Build all layered painting canvases
+    const scroll = await buildScrollLayers(seed, (pct, msg) => {
+      loaderFill.style.width = `${pct}%`;
+      loaderSub.textContent = msg;
+    });
+
+    // Camera state (center scroll coordinate + zoom scale relative to height-fit)
+    const cam = {
+      x: 2225,
+      y: SCROLL_H * 0.52,
+      zoom: 1.05,
+      tx: 2225,
+      ty: SCROLL_H * 0.52,
+      tzoom: 1.05,
+    };
+
+    let currentStage = initStage;
+    const layerAlpha = { ...STAGES[currentStage - 1].targets };
+    let livingEnabled = initLiving;
+    let autoUnroll = false;
+    let demoTimer = null;
+    let loupeEnabled = false;
+    let pointerX = -999;
+    let pointerY = -999;
+    let pointerInCanvas = false;
+    let lightIdx = 0;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+
+    function getBaseScale() {
+      // Scale that makes full height fit comfortably inside viewport with subtle silk margin
+      return (viewH * 0.92) / SCROLL_H;
+    }
+
+    function getMinZoom() {
+      // Allow zooming out far enough to see the entire 4400px panoramic scroll at once!
+      return Math.min(0.42, (viewW * 0.95) / (SCROLL_W * getBaseScale()));
+    }
+
+    function clampCameraTargets() {
+      const minZ = getMinZoom();
+      cam.tzoom = clamp(cam.tzoom, minZ, 3.6);
+      const scale = getBaseScale() * cam.tzoom;
+      const halfVisW = viewW / (2 * scale);
+      const halfVisH = viewH / (2 * scale);
+
+      if (halfVisW * 2 >= SCROLL_W) {
+        cam.tx = SCROLL_W * 0.5;
+      } else {
+        cam.tx = clamp(cam.tx, halfVisW - 40, SCROLL_W - halfVisW + 40);
+      }
+
+      if (halfVisH * 2 >= SCROLL_H) {
+        cam.ty = SCROLL_H * 0.5;
+      } else {
+        cam.ty = clamp(cam.ty, halfVisH - 30, SCROLL_H - halfVisH + 30);
+      }
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      minimap.width = Math.max(320, Math.floor(miniWrap.clientWidth * dpr));
+      minimap.height = Math.max(24, Math.floor(miniWrap.clientHeight * dpr));
+      drawMinimapBase();
+      clampCameraTargets();
+    }
+
+    function drawMinimapBase() {
+      const mw = minimap.width;
+      const mh = minimap.height;
+      miniCtx.clearRect(0, 0, mw, mh);
+      miniCtx.drawImage(scroll.canvases.silk, 0, 0, mw, mh);
+      miniCtx.drawImage(scroll.canvases.ochre, 0, 0, mw, mh);
+      miniCtx.drawImage(scroll.canvases.green, 0, 0, mw, mh);
+      miniCtx.drawImage(scroll.canvases.blue, 0, 0, mw, mh);
+      miniCtx.drawImage(scroll.canvases.ink, 0, 0, mw, mh);
+      miniCtx.drawImage(scroll.canvases.detail, 0, 0, mw, mh);
+      miniCtx.drawImage(scroll.canvases.mist, 0, 0, mw, mh);
+    }
+
+    function setChapter(id, instant = false) {
+      if (id === 'overview') {
+        cam.tx = SCROLL_W * 0.5;
+        cam.ty = SCROLL_H * 0.5;
+        cam.tzoom = getMinZoom();
+        clampCameraTargets();
+        if (instant) {
+          cam.x = cam.tx;
+          cam.y = cam.ty;
+          cam.zoom = cam.tzoom;
+        }
+        captionEl.textContent = '《千里江山图》选段全景 · 卷首渔村沙汀 → 主峰飞瀑 → 长桥十字水亭 → 叠嶂飞阁 → 烟波远岫';
+        document.querySelectorAll('.chapter-chip').forEach((b) => b.classList.toggle('active', b.dataset.chapter === 'overview'));
+        return;
+      }
+      const ch = CHAPTERS.find((c) => c.id === id) || CHAPTERS[2];
+      cam.tx = ch.focusX;
+      cam.ty = ch.focusY;
+      cam.tzoom = ch.zoom;
+      clampCameraTargets();
+      if (instant) {
+        cam.x = cam.tx;
+        cam.y = cam.ty;
+        cam.zoom = cam.tzoom;
+      }
+      captionEl.textContent = `${ch.name} — ${ch.caption}`;
+      document.querySelectorAll('.chapter-chip').forEach((b) => b.classList.toggle('active', b.dataset.chapter === ch.id));
+    }
+
+    function setStage(stageNum) {
+      currentStage = clamp(stageNum, 1, 5);
+      document.querySelectorAll('.stage-chip').forEach((b) => {
+        b.classList.toggle('active', parseInt(b.dataset.stage, 10) === currentStage);
+      });
+    }
+
+    // Build dynamic chapter & stage buttons
+    const chapterGroup = document.getElementById('chapter-group');
+    const overviewBtn = document.createElement('button');
+    overviewBtn.className = 'chip chapter-chip';
+    overviewBtn.dataset.chapter = 'overview';
+    overviewBtn.textContent = '全卷一览';
+    overviewBtn.addEventListener('click', () => {
+      autoUnroll = false;
+      updateActionButtons();
+      setChapter('overview');
+    });
+    chapterGroup.appendChild(overviewBtn);
+
+    for (let i = 0; i < CHAPTERS.length; i++) {
+      const ch = CHAPTERS[i];
+      const btn = document.createElement('button');
+      btn.className = 'chip chapter-chip';
+      btn.dataset.chapter = ch.id;
+      btn.textContent = ch.name;
+      btn.addEventListener('click', () => {
+        autoUnroll = false;
+        updateActionButtons();
+        setChapter(ch.id);
+      });
+      chapterGroup.appendChild(btn);
+    }
+
+    const stageGroup = document.getElementById('stage-group');
+    for (let i = 0; i < STAGES.length; i++) {
+      const st = STAGES[i];
+      const btn = document.createElement('button');
+      btn.className = 'chip stage-chip';
+      btn.dataset.stage = String(st.id);
+      btn.textContent = st.name;
+      btn.addEventListener('click', () => {
+        stopStageDemo();
+        setStage(st.id);
+        captionEl.textContent = st.note;
+        updateActionButtons();
+      });
+      stageGroup.appendChild(btn);
+    }
+
+    // Top-right action buttons
+    const btnAuto = document.getElementById('btn-auto');
+    const btnDemo = document.getElementById('btn-demo');
+    const btnLoupe = document.getElementById('btn-loupe');
+    const btnLiving = document.getElementById('btn-living');
+    const btnLight = document.getElementById('btn-light');
+    const btnExport = document.getElementById('btn-export');
+    const btnHideUi = document.getElementById('btn-hide-ui');
+    const btnShowUi = document.getElementById('show-ui-btn');
+
+    function stopStageDemo() {
+      if (demoTimer !== null) {
+        clearInterval(demoTimer);
+        demoTimer = null;
+      }
+    }
+
+    function updateActionButtons() {
+      btnAuto.classList.toggle('active', autoUnroll);
+      btnAuto.textContent = autoUnroll ? '暂停展卷' : '自动展卷';
+      btnDemo.classList.toggle('active', demoTimer !== null);
+      btnDemo.textContent = demoTimer !== null ? '停止演示' : '设色演示';
+      btnLoupe.classList.toggle('active', loupeEnabled);
+      btnLiving.classList.toggle('active', livingEnabled);
+      btnLiving.textContent = livingEnabled ? '入画微动' : '静观古画';
+      btnLight.textContent = LIGHTING_PRESETS[lightIdx].label;
+    }
+
+    btnAuto.addEventListener('click', () => {
+      autoUnroll = !autoUnroll;
+      if (autoUnroll && cam.tx < 420) {
+        cam.tx = SCROLL_W - 420;
+        cam.ty = SCROLL_H * 0.54;
+        cam.tzoom = 1.05;
+      }
+      updateActionButtons();
+    });
+
+    btnDemo.addEventListener('click', () => {
+      if (demoTimer !== null) {
+        stopStageDemo();
+        updateActionButtons();
+        return;
+      }
+      setStage(1);
+      captionEl.textContent = STAGES[0].note;
+      demoTimer = setInterval(() => {
+        if (currentStage >= 5) {
+          stopStageDemo();
+          updateActionButtons();
+          return;
+        }
+        setStage(currentStage + 1);
+        captionEl.textContent = STAGES[currentStage - 1].note;
+      }, 2800);
+      updateActionButtons();
+    });
+
+    btnLoupe.addEventListener('click', () => {
+      loupeEnabled = !loupeEnabled;
+      updateActionButtons();
+    });
+
+    btnLiving.addEventListener('click', () => {
+      livingEnabled = !livingEnabled;
+      updateActionButtons();
+    });
+
+    btnLight.addEventListener('click', () => {
+      lightIdx = (lightIdx + 1) % LIGHTING_PRESETS.length;
+      updateActionButtons();
+    });
+
+    btnHideUi.addEventListener('click', () => document.body.classList.add('ui-hidden'));
+    btnShowUi.addEventListener('click', () => document.body.classList.remove('ui-hidden'));
+
+    btnExport.addEventListener('click', () => {
+      const out = document.createElement('canvas');
+      out.width = SCROLL_W;
+      out.height = SCROLL_H;
+      const octx = out.getContext('2d');
+      const tgt = STAGES[currentStage - 1].targets;
+      octx.drawImage(scroll.canvases.silk, 0, 0);
+      if (tgt.ochre > 0) octx.drawImage(scroll.canvases.ochre, 0, 0);
+      if (tgt.green > 0) octx.drawImage(scroll.canvases.green, 0, 0);
+      if (tgt.blue > 0) octx.drawImage(scroll.canvases.blue, 0, 0);
+      if (tgt.ink > 0) octx.drawImage(scroll.canvases.ink, 0, 0);
+      if (tgt.detail > 0) octx.drawImage(scroll.canvases.detail, 0, 0);
+      if (tgt.mist > 0) {
+        octx.globalAlpha = tgt.mist;
+        octx.drawImage(scroll.canvases.mist, 0, 0);
+        octx.globalAlpha = 1;
+      }
+      const a = document.createElement('a');
+      a.download = `千里江山图-第${currentStage}遍.png`;
+      a.href = out.toDataURL('image/png');
+      a.click();
+    });
+
+    // Pointer drag & wheel zoom interactions
+    let dragging = false;
+    let lastPX = 0;
+    let lastPY = 0;
+
+    canvas.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      autoUnroll = false;
+      updateActionButtons();
+      lastPX = e.clientX;
+      lastPY = e.clientY;
+      canvas.classList.add('dragging');
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      pointerInCanvas = true;
+      if (!dragging) return;
+      const dx = e.clientX - lastPX;
+      const dy = e.clientY - lastPY;
+      lastPX = e.clientX;
+      lastPY = e.clientY;
+      const scale = getBaseScale() * cam.zoom;
+      cam.tx -= dx / scale;
+      cam.ty -= dy / scale;
+      clampCameraTargets();
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+      pointerInCanvas = false;
+    });
+
+    const endDrag = () => {
+      dragging = false;
+      canvas.classList.remove('dragging');
+    };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        autoUnroll = false;
+        updateActionButtons();
+        const factor = Math.exp(-e.deltaY * 0.0011);
+        const oldScale = getBaseScale() * cam.tzoom;
+        const mouseScrollX = cam.tx + (e.clientX - viewW * 0.5) / oldScale;
+        const mouseScrollY = cam.ty + (e.clientY - viewH * 0.5) / oldScale;
+
+        cam.tzoom = clamp(cam.tzoom * factor, getMinZoom(), 3.6);
+        const newScale = getBaseScale() * cam.tzoom;
+        cam.tx = mouseScrollX - (e.clientX - viewW * 0.5) / newScale;
+        cam.ty = mouseScrollY - (e.clientY - viewH * 0.5) / newScale;
+        clampCameraTargets();
+      },
+      { passive: false }
+    );
+
+    canvas.addEventListener('dblclick', () => {
+      if (cam.tzoom > 1.35) {
+        setChapter('overview');
+      } else {
+        cam.tzoom = 2.0;
+        clampCameraTargets();
+      }
+    });
+
+    // Minimap click / scrub navigation
+    let miniDragging = false;
+    function jumpFromMinimap(clientX) {
+      const rect = miniWrap.getBoundingClientRect();
+      const u = clamp((clientX - rect.left) / rect.width, 0, 1);
+      cam.tx = u * SCROLL_W;
+      clampCameraTargets();
+    }
+    miniWrap.addEventListener('pointerdown', (e) => {
+      miniDragging = true;
+      autoUnroll = false;
+      updateActionButtons();
+      jumpFromMinimap(e.clientX);
+      miniWrap.setPointerCapture(e.pointerId);
+    });
+    miniWrap.addEventListener('pointermove', (e) => {
+      if (miniDragging) jumpFromMinimap(e.clientX);
+    });
+    miniWrap.addEventListener('pointerup', () => (miniDragging = false));
+    miniWrap.addEventListener('pointercancel', () => (miniDragging = false));
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'h' || e.key === 'H') {
+        document.body.classList.toggle('ui-hidden');
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        btnAuto.click();
+      } else if (e.key === 'ArrowLeft') {
+        cam.tx -= 220 / cam.zoom;
+        clampCameraTargets();
+      } else if (e.key === 'ArrowRight') {
+        cam.tx += 220 / cam.zoom;
+        clampCameraTargets();
+      } else if (e.key === 'm' || e.key === 'M') {
+        loupeEnabled = !loupeEnabled;
+        updateActionButtons();
+      } else if (e.key >= '1' && e.key <= '5') {
+        stopStageDemo();
+        setStage(parseInt(e.key, 10));
+        captionEl.textContent = STAGES[currentStage - 1].note;
+        updateActionButtons();
+      }
+    });
+
+    window.addEventListener('resize', resize);
+    resize();
+    setStage(initStage);
+    setChapter(initChapter, true);
+    updateActionButtons();
+
+    // Expose hook for automated visual inspection & high-res export verification
+    global.__QLJS_VIEWER__ = {
+      setChapter,
+      setStage,
+      setCamera(x, y, zoom) {
+        cam.tx = cam.x = x;
+        cam.ty = cam.y = y;
+        cam.tzoom = cam.zoom = zoom;
+        clampCameraTargets();
+        cam.x = cam.tx;
+        cam.y = cam.ty;
+        cam.zoom = cam.tzoom;
+      },
+      setLiving(v) {
+        livingEnabled = !!v;
+        updateActionButtons();
+      },
+      setUiHidden(v, clean = false) {
+        document.body.classList.toggle('ui-hidden', !!v);
+        document.body.classList.toggle('ui-clean', !!clean);
+      },
+      exportFullDataURL() {
+        const out = document.createElement('canvas');
+        out.width = SCROLL_W;
+        out.height = SCROLL_H;
+        const octx = out.getContext('2d');
+        octx.drawImage(scroll.canvases.silk, 0, 0);
+        octx.drawImage(scroll.canvases.ochre, 0, 0);
+        octx.drawImage(scroll.canvases.green, 0, 0);
+        octx.drawImage(scroll.canvases.blue, 0, 0);
+        octx.drawImage(scroll.canvases.ink, 0, 0);
+        octx.drawImage(scroll.canvases.detail, 0, 0);
+        octx.drawImage(scroll.canvases.mist, 0, 0);
+        return out.toDataURL('image/png');
+      },
+      ready: true,
+    };
+
+    // Reveal the finished handscroll
+    loader.classList.add('hidden');
+
+    // Main 60fps render loop
+    let lastTime = performance.now();
+    const startTime = lastTime;
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const tSec = (now - startTime) / 1000;
+
+      // Auto-unroll right-to-left traditional viewing motion
+      if (autoUnroll) {
+        cam.tx -= 38 * dt;
+        const scale = getBaseScale() * cam.tzoom;
+        const minX = viewW / (2 * scale) - 30;
+        if (cam.tx <= minX) {
+          cam.tx = minX;
+          autoUnroll = false;
+          updateActionButtons();
+        }
+        clampCameraTargets();
+      }
+
+      // Smooth damped camera & pigment stage transitions
+      const ease = 1 - Math.exp(-8.5 * dt);
+      cam.x += (cam.tx - cam.x) * ease;
+      cam.y += (cam.ty - cam.y) * ease;
+      cam.zoom += (cam.tzoom - cam.zoom) * ease;
+
+      const targets = STAGES[currentStage - 1].targets;
+      const layerEase = 1 - Math.exp(-6.5 * dt);
+      for (const k of ['ink', 'ochre', 'green', 'blue', 'detail', 'mist']) {
+        layerAlpha[k] += (targets[k] - layerAlpha[k]) * layerEase;
+      }
+
+      const scale = getBaseScale() * cam.zoom;
+      const light = LIGHTING_PRESETS[lightIdx];
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, viewW, viewH);
+
+      // Subtle antique gallery backdrop
+      ctx.fillStyle = '#181511';
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      // Transform into scroll space
+      ctx.save();
+      ctx.translate(viewW * 0.5, viewH * 0.5);
+      ctx.scale(scale, scale);
+      ctx.translate(-cam.x, -cam.y);
+
+      // Silk brocade mounting border around the 4400x1280 painting (装裱绫边与玉池)
+      ctx.fillStyle = '#3b3326';
+      ctx.fillRect(-34, -26, SCROLL_W + 68, SCROLL_H + 52);
+      ctx.strokeStyle = '#9f875c';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-10, -10, SCROLL_W + 20, SCROLL_H + 20);
+
+      // Apply museum lighting filter only to the painting itself
+      if (light.filter !== 'none') ctx.filter = light.filter;
+
+      // Composite the 5 historical mineral layers cleanly on top of aged silk!
+      ctx.drawImage(scroll.canvases.silk, 0, 0);
+
+      if (layerAlpha.ochre > 0.005) {
+        ctx.globalAlpha = layerAlpha.ochre;
+        ctx.drawImage(scroll.canvases.ochre, 0, 0);
+      }
+      if (layerAlpha.green > 0.005) {
+        ctx.globalAlpha = layerAlpha.green;
+        ctx.drawImage(scroll.canvases.green, 0, 0);
+      }
+      if (layerAlpha.blue > 0.005) {
+        ctx.globalAlpha = layerAlpha.blue;
+        ctx.drawImage(scroll.canvases.blue, 0, 0);
+      }
+      if (layerAlpha.ink > 0.005) {
+        ctx.globalAlpha = layerAlpha.ink;
+        ctx.drawImage(scroll.canvases.ink, 0, 0);
+      }
+      if (layerAlpha.detail > 0.005) {
+        ctx.globalAlpha = layerAlpha.detail;
+        ctx.drawImage(scroll.canvases.detail, 0, 0);
+      }
+      if (layerAlpha.mist > 0.005) {
+        ctx.globalAlpha = layerAlpha.mist;
+        ctx.drawImage(scroll.canvases.mist, 0, 0);
+      }
+      ctx.globalAlpha = 1;
+
+      // Living animated overlay (only visible when painting is in full/detail stage)
+      if (livingEnabled && layerAlpha.detail > 0.15) {
+        ctx.globalAlpha = layerAlpha.detail;
+        renderLivingOverlay(ctx, scroll.livingState, tSec);
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.filter = 'none';
+      ctx.restore();
+
+      // Subtle museum showcase gallery lighting vignette
+      const vig = ctx.createRadialGradient(
+        viewW * 0.5,
+        viewH * 0.48,
+        Math.min(viewW, viewH) * 0.35,
+        viewW * 0.5,
+        viewH * 0.5,
+        Math.max(viewW, viewH) * 0.78
+      );
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, `rgba(10,8,6,${light.vignette})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      // Optional circular Museum Glass Magnifier Loupe (2.4x inspection lens)
+      if (loupeEnabled && pointerInCanvas && !dragging) {
+        const loupeR = 112;
+        const mag = 2.4;
+        const sx = cam.x + (pointerX - viewW * 0.5) / scale;
+        const sy = cam.y + (pointerY - viewH * 0.5) / scale;
+        const lScale = scale * mag;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pointerX, pointerY, loupeR, 0, Math.PI * 2);
+        ctx.clip();
+
+        ctx.fillStyle = '#181511';
+        ctx.fillRect(pointerX - loupeR, pointerY - loupeR, loupeR * 2, loupeR * 2);
+
+        ctx.translate(pointerX, pointerY);
+        ctx.scale(lScale, lScale);
+        ctx.translate(-sx, -sy);
+
+        if (light.filter !== 'none') ctx.filter = light.filter;
+        ctx.drawImage(scroll.canvases.silk, 0, 0);
+        if (layerAlpha.ochre > 0.005) { ctx.globalAlpha = layerAlpha.ochre; ctx.drawImage(scroll.canvases.ochre, 0, 0); }
+        if (layerAlpha.green > 0.005) { ctx.globalAlpha = layerAlpha.green; ctx.drawImage(scroll.canvases.green, 0, 0); }
+        if (layerAlpha.blue > 0.005) { ctx.globalAlpha = layerAlpha.blue; ctx.drawImage(scroll.canvases.blue, 0, 0); }
+        if (layerAlpha.ink > 0.005) { ctx.globalAlpha = layerAlpha.ink; ctx.drawImage(scroll.canvases.ink, 0, 0); }
+        if (layerAlpha.detail > 0.005) { ctx.globalAlpha = layerAlpha.detail; ctx.drawImage(scroll.canvases.detail, 0, 0); }
+        if (layerAlpha.mist > 0.005) { ctx.globalAlpha = layerAlpha.mist; ctx.drawImage(scroll.canvases.mist, 0, 0); }
+        ctx.globalAlpha = 1;
+        if (livingEnabled && layerAlpha.detail > 0.15) {
+          ctx.globalAlpha = layerAlpha.detail;
+          renderLivingOverlay(ctx, scroll.livingState, tSec);
+          ctx.globalAlpha = 1;
+        }
+        ctx.filter = 'none';
+        ctx.restore();
+
+        // Warm gold museum glass rim & subtle inner shadow
+        ctx.save();
+        ctx.strokeStyle = 'rgba(238, 218, 176, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = 'rgba(0,0,0,0.6)';
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(pointerX, pointerY, loupeR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
+
+      // Update minimap viewport bracket & zoom display
+      const visW = viewW / scale;
+      const leftFrac = clamp((cam.x - visW * 0.5) / SCROLL_W, 0, 1);
+      const widthFrac = clamp(visW / SCROLL_W, 0.03, 1);
+      miniViewport.style.left = `${leftFrac * 100}%`;
+      miniViewport.style.width = `${Math.min(100 - leftFrac * 100, widthFrac * 100)}%`;
+      zoomLabel.textContent = `${Math.round(cam.zoom * 100)}%`;
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('DOMContentLoaded', init);
+})(window);
+
+  </script>
+</body>
+</html>
