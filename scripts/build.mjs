@@ -63,6 +63,7 @@ bundleApp({
   cssFile: 'styles3d.css',
   jsOrder: [
     'math.js',
+    'textures.js',
     'gl.js',
     'terrain.js',
     'shaders.js',

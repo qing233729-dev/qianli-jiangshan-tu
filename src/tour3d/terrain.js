@@ -1,148 +1,92 @@
-// Shared analytical terrain heightfield, bridge deck height, shore distance map & terrain meshes
+// Shared analytical valley/shoreline terrain + 42+ individually sculpted fluted Northern Song peaks
+// & azurite-capped river boulders (独峰叠峦 · 青绿礁石 · 坡脚沙汀 · 盘山小径)
 (function (global) {
   'use strict';
 
-  const { createNoise, clamp, smoothstep } = global.QLJS3D.math;
+  const { createNoise, createRNG, clamp, smoothstep, v3 } = global.QLJS3D.math;
   const noise = createNoise(1113);
-
-  // Sculpted Northern Song peaks (rounded majestic domes + broad rocky skirts, never needle spikes!)
-  // [cx, cz, height, rx, rz, flatPow]
-  const MAIN_PEAKS = [
-    // === 1. Supreme Main Peak Massif (主峰雄峙 · 右中) ===
-    [79, -64, 96, 34, 29, 1.85],   // Main Sovereign Peak
-    [50, -50, 62, 23, 21, 1.75],   // West Crag flanking waterfall gorge
-    [107, -68, 72, 27, 25, 1.8],   // East Buttress
-    [66, -34, 34, 20, 17, 1.9],    // Gorge shoulder east
-    [40, -24, 24, 18, 16, 1.95],   // Gorge shoulder west / bridgehead foot
-    [94, -34, 32, 21, 18, 1.9],    // Temple spur
-    [122, -40, 44, 24, 22, 1.85],  // East flank ridge
-
-    // === 2. Left Layered Massif (叠嶂飞阁 · 左中) ===
-    [-77, -58, 79, 31, 27, 1.85],  // Hero Left Peak
-    [-106, -50, 56, 25, 22, 1.8],  // Outer West Peak
-    [-51, -44, 52, 22, 20, 1.85],  // Inner East Flanking Crag
-    [-68, -26, 29, 19, 16, 1.9],   // Hillside Pavilion spur
-    [-124, -26, 28, 22, 18, 1.9],  // West tail spur
-    [-39, -18, 20, 16, 15, 1.95],  // Left bridgehead slope
-
-    // === 3. Opening Fishing Village Hills (渔村沙汀 · 卷首东岸) ===
-    [144, -28, 46, 28, 22, 1.9],
-    [168, -14, 32, 25, 20, 1.95],
-    [128, -4, 15, 18, 14, 2.0],
-
-    // === 4. Distant Bay Azurite Peaks behind the Long Bridge (烟波远岫 · 正北远景) ===
-    [0, -138, 86, 46, 30, 1.9],
-    [-34, -132, 68, 36, 26, 1.9],
-    [34, -134, 72, 38, 26, 1.9],
-    [-82, -138, 62, 38, 28, 1.9],
-    [98, -136, 66, 42, 28, 1.9],
-    [154, -124, 56, 38, 28, 1.9],
-    [-148, -126, 54, 40, 28, 1.9],
-
-    // === 5. West Framing Headland (远岫左岸岬角) ===
-    [-176, 18, 38, 28, 24, 1.85],
-    [-154, 30, 20, 20, 18, 1.9],
-  ];
-
-  // Low elongated sandy spits / peninsulas (坡脚沙汀 · 长汀曲岸)
-  // [cx, cz, height, rx, rz, angle]
-  const SANDBARS = [
-    // Right bridgehead village peninsula
-    [48, 9, 4.3, 21, 13, -0.1],
-    [66, 14, 3.2, 17, 10, 0.12],
-    // Left bridgehead village peninsula
-    [-48, 10, 4.2, 21, 13, 0.08],
-    [-64, 21, 3.0, 14, 10, -0.18],
-    // Opening fishing village sandy shore
-    [136, 12, 3.9, 28, 13, -0.05],
-    [164, 14, 2.8, 21, 10, 0.08],
-    // West headland sandy spit
-    [-142, 42, 3.0, 22, 10, -0.25],
-    // Foreground framing low islands (bottom margin depth windowing)
-    [-76, 60, 3.6, 26, 11, 0.14],
-    [82, 58, 3.8, 28, 12, -0.12],
-  ];
-
-  // Flat village/temple building pads: gently level terrain so architecture sits cleanly!
-  // [cx, cz, targetY, innerR, outerR]
-  const PADS = [
-    [47, 8, 3.2, 9.0, 15.5],      // Right bridgehead village
-    [-47, 10, 3.2, 9.0, 15.5],    // Left bridgehead village
-    [132, 11, 2.9, 12.0, 19.0],   // Opening fishing village West
-    [154, 12, 2.6, 8.5, 14.5],    // Opening fishing village East
-    [94, -36, 27.5, 7.5, 14.0],   // Hillside Temple & 5-Story Pagoda terrace
-    [-68, -28, 25.0, 6.0, 12.0],  // Left Hillside Pavilion terrace
-    [-156, 26, 14.5, 5.5, 11.0],  // Far-west headland pavilion terrace
-  ];
 
   // Iconic Long Wooden Trestle Bridge deck coordinates
   const BRIDGE = {
     xLeft: -36,
     xRight: 36,
     z: 10,
-    width: 4.3,
-    deckEndY: 3.25,
-    archH: 1.65,
-    pavHalfW: 5.5,
+    width: 4.5,
+    deckEndY: 3.3,
+    archH: 1.75,
+    pavHalfW: 5.8,
   };
 
   function getBridgeDeckY(x) {
     const t = clamp((x - BRIDGE.xLeft) / (BRIDGE.xRight - BRIDGE.xLeft), 0, 1);
     const arch = Math.sin(t * Math.PI) * BRIDGE.archH;
-    const kink = Math.exp(-Math.pow(x / 16, 2)) * 0.45;
+    const kink = Math.exp(-Math.pow(x / 16, 2)) * 0.42;
     return BRIDGE.deckEndY + arch + kink;
   }
 
   function isOnBridge(x, z) {
-    if (x < BRIDGE.xLeft - 1 || x > BRIDGE.xRight + 1) return false;
-    const halfW = Math.abs(x) < BRIDGE.pavHalfW + 0.5 ? BRIDGE.pavHalfW + 0.6 : BRIDGE.width * 0.55;
+    if (x < BRIDGE.xLeft - 1.2 || x > BRIDGE.xRight + 1.2) return false;
+    const halfW = Math.abs(x) < BRIDGE.pavHalfW + 0.6 ? BRIDGE.pavHalfW + 0.7 : BRIDGE.width * 0.56;
     return Math.abs(z - BRIDGE.z) <= halfW;
   }
 
+  // Rolling gentle base hills & riverbanks (ground plane under our 42+ sculpted dramatic Song peaks!)
+  const BASE_HILLS = [
+    // Right massif foothills
+    [76, -54, 24, 48, 36],
+    [114, -44, 18, 36, 30],
+    // Left massif foothills
+    [-78, -50, 22, 46, 34],
+    [-116, -34, 16, 34, 26],
+    // Opening village rolling backdrop
+    [152, -24, 16, 38, 26],
+    // West headland hill
+    [-164, 22, 17, 32, 26],
+  ];
+
+  // Elongated golden-ochre sandy spits & village peninsulas (坡脚沙汀)
+  const SANDBARS = [
+    [48, 9, 4.1, 22, 13.5, -0.08],    // Right bridgehead village shore
+    [68, 13, 3.3, 18, 11.0, 0.10],    // Right gallery & cove bank
+    [-48, 10, 4.1, 22, 13.5, 0.08],   // Left bridgehead watermill shore
+    [-66, 21, 3.0, 15, 10.5, -0.16],  // Left cove spur
+    [136, 12, 3.8, 29, 13.5, -0.04],  // Opening fishing village west shore
+    [164, 14, 2.8, 22, 10.5, 0.08],   // Opening fishing village east spit
+    [-144, 42, 3.0, 22, 10.5, -0.24], // West headland spit
+    [-78, 62, 3.4, 26, 11.0, 0.12],   // Foreground framing island west
+    [84, 60, 3.5, 28, 11.5, -0.10],   // Foreground framing island east
+  ];
+
+  // Leveled architectural terrace pads so cottages, temples & pagodas ground cleanly
+  const PADS = [
+    [47, 8, 3.2, 9.2, 15.5],       // Right bridgehead village
+    [-47, 10, 3.2, 9.2, 15.5],     // Left bridgehead watermill village
+    [132, 11, 2.9, 12.5, 19.5],    // Opening fishing village west
+    [154, 12, 2.6, 8.8, 14.8],     // Opening fishing village east
+    [94, -34, 25.5, 8.0, 15.0],    // Main Peak monastery & 5-story pagoda terrace
+    [-68, -26, 23.0, 6.2, 12.5],   // Left hillside viewing pavilion terrace
+    [-156, 26, 14.0, 5.8, 11.5],   // Far-west headland pavilion terrace
+  ];
+
   function getTerrainHeight(x, z) {
-    // 1. Riverbed base below water
-    let h = -3.4;
+    let h = -3.6;
 
-    // 2. Smooth-max combination of sculpted Song mountain lobes
-    let maxPeak = 0;
-    let sumExp = 0;
-    let wSum = 0;
-    const kSmooth = 8.5;
-
-    for (let i = 0; i < MAIN_PEAKS.length; i++) {
-      const [cx, cz, ph, rx, rz, flatPow] = MAIN_PEAKS[i];
-      const dx = (x - cx) / rx;
-      const dz = (z - cz) / rz;
-      const d2 = dx * dx + dz * dz;
-      if (d2 < 3.6) {
-        const d = Math.sqrt(d2);
-        const dome = Math.exp(-Math.pow(d * 1.15, flatPow));
-        const skirt = 0.24 * Math.exp(-Math.pow(d * 0.68, 2.0));
-        const val = ph * Math.min(1.0, dome + skirt * (1.0 - dome * 0.65));
-        if (val > maxPeak) maxPeak = val;
-        const w = Math.exp(val / kSmooth);
-        sumExp += w;
-        wSum += val * w;
+    // 1. Soft rolling green foothills beneath the sculpted crags
+    let hillH = 0;
+    for (let i = 0; i < BASE_HILLS.length; i++) {
+      const [cx, cz, ph, rx, rz] = BASE_HILLS[i];
+      const d2 = ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2;
+      if (d2 < 3.0) {
+        const val = ph * Math.exp(-Math.pow(Math.sqrt(d2) * 1.05, 1.9));
+        if (val > hillH) hillH = val;
       }
     }
 
-    let mountainH = maxPeak > 0.01 ? Math.max(maxPeak, (wSum / Math.max(1e-6, sumExp)) * 0.92 + maxPeak * 0.14) : 0;
-    mountainH = Math.min(mountainH, maxPeak * 1.07);
-
-    // 3. Carve natural vertical waterfall gorge channel between west crag (50,-50) & main peak (79,-64)
-    const gorgeMask = Math.exp(-Math.pow((x - 60.5) / 6.8, 2)) * smoothstep(-60, -40, z) * (1 - smoothstep(-18, -8, z));
-    mountainH *= 1 - gorgeMask * 0.42;
-
-    // 4. Carve serene mountain brook bed emerging from waterfall plunge pool into bay
-    const brookX = 59 + Math.sin((z + 18) * 0.14) * 3.2;
-    const brookMask = Math.exp(-Math.pow((x - brookX) / 3.4, 2)) * smoothstep(-20, -13, z) * (1 - smoothstep(4, 10, z));
-
-    // 5. Sandbar / peninsula mounds
+    // 2. Elongated warm ochre village sandbars & peninsulas
     let sandH = 0;
     for (let i = 0; i < SANDBARS.length; i++) {
       const [cx, cz, sh, rx, rz, ang] = SANDBARS[i];
-      const dx0 = x - cx;
-      const dz0 = z - cz;
+      const dx0 = x - cx, dz0 = z - cz;
       const c = Math.cos(ang), s = Math.sin(ang);
       const lx = (dx0 * c + dz0 * s) / rx;
       const lz = (-dx0 * s + dz0 * c) / rz;
@@ -153,30 +97,29 @@
       }
     }
 
-    // 6. Sculpted organic Northern Song rock crags & undulating ridges
-    const landMask = smoothstep(0.6, 10.0, mountainH);
-    const nBroad = noise.fbm2(x * 0.022, z * 0.022, 4) * 7.2;
-    const nRidge = (noise.ridged2(x * 0.036 + 11, z * 0.036 - 7, 3) - 0.36) * 5.8;
-    const nMicro = noise.noise2(x * 0.09, z * 0.09) * 1.1;
+    // 3. Carve waterfall brook channel + Left Village Watermill Cove & Dock Inlet so waterwheel & dock sit cleanly over deep jade water!
+    const brookX = 59.5 + Math.sin((z + 18) * 0.14) * 2.8;
+    const brookMask = Math.exp(-Math.pow((x - brookX) / 3.6, 2)) * smoothstep(-22, -14, z) * (1 - smoothstep(4, 11, z));
+    const millCove = Math.exp(-Math.pow((x + 45.2) / 9.2, 2)) * smoothstep(15.2, 18.8, z) * (1 - smoothstep(26, 36, z));
 
-    const rawLand = Math.max(mountainH + (nBroad + nRidge + nMicro) * landMask, sandH + noise.noise2(x * 0.07, z * 0.07) * 0.45 * smoothstep(0.4, 2.0, sandH));
+    // 4. Organic shoreline relief
+    const nBroad = noise.fbm2(x * 0.026, z * 0.026, 3) * 2.4;
+    const nMicro = noise.noise2(x * 0.08, z * 0.08) * 0.45;
+    const rawLand = Math.max(hillH + nBroad * smoothstep(1.0, 9.0, hillH), sandH + nMicro * smoothstep(0.4, 2.0, sandH));
 
-    // 7. Keep central bridge channel cleanly open as calm river water!
-    const channelMask = Math.exp(-Math.pow(x / 29, 4)) * Math.exp(-Math.pow((z - 10) / 17, 2));
-    const finalLand = rawLand * (1 - channelMask * 0.96) * (1 - brookMask * 0.85);
+    // Keep central Long Bridge river strait cleanly open!
+    const channelMask = Math.exp(-Math.pow(x / 29.5, 4)) * Math.exp(-Math.pow((z - 10) / 22, 2));
+    const gorgeChannel = Math.exp(-Math.pow((x - 2) / 14.0, 4)) * smoothstep(-32, -16, z) * (1 - smoothstep(4, 18, z));
+    const finalLand = rawLand * (1 - channelMask * 0.96) * (1 - gorgeChannel * 0.92) * (1 - brookMask * 0.88);
 
-    if (finalLand > 0.02) {
-      h = -1.2 + finalLand * (1.0 + 1.2 / (finalLand + 3.0));
-      h = finalLand - 0.55;
-      // Lift shoreline cleanly so sandbars break smoothly above water
-      h = Math.max(h, sandH * 0.95 - 0.35);
-      // Re-enforce brook carving
-      h = h * (1 - brookMask * 0.88) - brookMask * 0.65;
-      // Re-enforce open bridge strait
-      h = h * (1 - channelMask * 0.95) - channelMask * 2.2;
-    }
+    // Completely smooth continuous land-to-riverbed transition (zero coarse shoreline staircases!)
+    const landT = smoothstep(0.0, 1.15, finalLand);
+    h = -3.4 * (1 - landT) + (finalLand - 0.35) * landT;
+    h = h * (1 - brookMask * 0.88) - brookMask * 0.7;
+    h = h * (1 - channelMask * 0.92) - channelMask * 2.0;
+    h = h * (1 - gorgeChannel * 0.86) - gorgeChannel * 1.4;
 
-    // 8. Gently level architectural terrace pads
+    // Level architectural pads gently
     for (let i = 0; i < PADS.length; i++) {
       const [px, pz, py, rIn, rOut] = PADS[i];
       const d = Math.hypot(x - px, z - pz);
@@ -186,6 +129,12 @@
       }
     }
 
+    // Carve watermill race & cove AFTER village pads so the 24-spoke waterwheel dips cleanly into deep reflective water!
+    const wheelRace = Math.exp(-Math.pow((x + 46.8) / 4.2, 2)) * smoothstep(15.6, 17.8, z) * (1 - smoothstep(23.5, 31.0, z));
+    const coveCut = Math.max(wheelRace, millCove * smoothstep(18.0, 21.0, z));
+    if (coveCut > 0.001) {
+      h = h * (1 - coveCut) + (-1.85) * coveCut;
+    }
     return h;
   }
 
@@ -194,54 +143,137 @@
     const hR = getTerrainHeight(x + eps, z);
     const hD = getTerrainHeight(x, z - eps);
     const hU = getTerrainHeight(x, z + eps);
-    const nx = hL - hR;
-    const ny = 2 * eps;
-    const nz = hD - hU;
-    const len = Math.hypot(nx, ny, nz) || 1;
-    return [nx / len, ny / len, nz / len];
+    const nx = hL - hR, ny = 2 * eps, nz = hD - hU;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    return [nx / l, ny / l, nz / l];
   }
 
-  // Build crisp high-detail main terrain mesh covering X:[-230,230], Z:[-185,120]
-  function buildTerrainMesh(gl) {
-    const xMin = -230, xMax = 230, zMin = -185, zMax = 120;
-    const nx = 188, nz = 128;
+  // =========================================================================
+  // 42+ INDIVIDUALLY SCULPTED FLUTED NORTHERN SONG PEAKS (独峰叠峦!)
+  // Alternating vibrant Lapis-Azurite (style=0) & Luminous Malachite-Emerald (style=1)
+  // & Warm Golden-Ochre Crags (style=2) & Distant Misty Silk Peaks (style=3)!
+  // [cx, cz, baseY, height, rx, rz, style, leanX, leanZ, seed]
+  // =========================================================================
+  const SCULPTED_PEAKS = [
+    // === CENTRAL GORGE WATERFALL MASSIF (正北双瀑峡谷 · 长桥水亭正后方!) ===
+    [3, -78, 3, 98, 28, 24, 0, -2, 2, 401],    // Sovereign Central Lapis-Azurite Peak towering over twin waterfall!
+    [-11, -70, 3, 76, 21, 18, 1, -3, 2, 402],  // Central Left Emerald Twin Spire
+    [17, -72, 3, 82, 22, 19, 0, 3, 2, 403],    // Central Right Azurite Twin Spire
+    [-22, -46, 1, 56, 18, 16, 0, -2, 2, 411],  // Left Gorge Canyon Wall (frames left of waterfall!)
+    [-13, -34, 0, 38, 13, 12, 1, -2, 2, 412],  // Left Gorge Emerald Cliff Lip
+    [26, -46, 1, 58, 18, 16, 1, 2, 2, 413],    // Right Gorge Canyon Wall (frames right of waterfall!)
+    [17, -34, 0, 40, 14, 12, 0, 2, 2, 414],    // Right Gorge Azurite Cliff Lip
 
+    // === SUPREME EAST MAIN PEAK MASSIF (东主峰古塔 · 右中) ===
+    [79, -66, 4, 92, 26, 22, 0, -2, 2, 101],   // Sovereign East Lapis-Azurite Main Peak!
+    [66, -56, 3, 68, 18, 16, 1, -3, 3, 102],   // Glowing Emerald Front-West Shoulder!
+    [93, -60, 4, 78, 21, 18, 0, 3, 2, 103],    // Azurite Twin East Summit
+    [45, -48, 2, 62, 19, 16, 0, -2, 2, 104],   // West Crag Flanking East Cascade
+    [40, -24, 0, 34, 15, 13, 0, -2, 2, 107],   // Bridgehead Azurite Buttress
+    [108, -64, 3, 74, 22, 18, 1, 3, 2, 108],   // Tall Emerald East Range
+    [118, -50, 2, 56, 19, 16, 0, 2, 1, 109],   // Azurite Far-East Crag
+    [80, -24, 1, 26, 14, 12, 2, 1, 2, 110],    // Warm Ochre-Emerald Temple Foothill
+    [105, -28, 2, 34, 15, 13, 1, 2, 2, 111],   // Emerald Spur Behind Pagoda
+
+    // === LEFT LAYERED MASSIF (叠嶂飞阁 · 左中) ===
+    [-78, -60, 4, 82, 24, 20, 0, 2, 2, 201],   // Hero Left Lapis-Azurite Peak
+    [-64, -50, 3, 64, 18, 16, 1, 3, 2, 202],   // Luminous Emerald Front Shoulder
+    [-95, -52, 3, 68, 21, 17, 1, -2, 2, 203],  // Emerald West Twin Peak
+    [-46, -42, 2, 52, 17, 15, 0, 2, 2, 204],   // Inner Bay Azurite Cliff
+    [-112, -44, 2, 54, 19, 16, 0, -3, 2, 205], // Outer West Azurite Spire
+    [-39, -22, 0, 32, 15, 13, 1, 2, 2, 206],   // Left Bridgehead Emerald Knoll
+    [-84, -32, 2, 40, 16, 14, 0, -1, 2, 207],  // Azurite Cliff Beside Pavilion
+    [-58, -22, 1, 25, 13, 11, 2, 2, 1, 208],   // Sunlit Golden-Ochre Foothill
+    [-126, -26, 1, 38, 17, 14, 1, -2, 1, 209], // Emerald Far-West Slope
+    [-100, -24, 1, 28, 14, 12, 2, -1, 2, 210], // Ochre Spur
+
+    // === OPENING FISHING VILLAGE HILLS (渔村沙汀 · 卷首东岸) ===
+    [142, -32, 2, 54, 22, 18, 1, 2, 2, 301],   // Luminous Emerald Village Peak
+    [159, -24, 1, 46, 19, 16, 0, 2, 2, 302],   // Azurite Eastern Headland Peak
+    [126, -18, 1, 32, 15, 12, 0, -1, 2, 303],  // Azurite Cove Crag
+    [176, -12, 0, 36, 18, 15, 1, 3, 1, 304],   // Trailing Emerald Cape
+    [136, -6, 0, 18, 14, 11, 2, 0, 1, 305],    // Ochre Knoll Behind Cottages
+
+    // === DISTANT GOLDEN-SILK ATMOSPHERIC BACK-RANGE SILHOUETTES (远岫云岚 · 正北深远) ===
+    [-56, -128, 0, 88, 36, 26, 3, -3, 0, 404],
+    [54, -132, 0, 92, 38, 26, 3, 3, 0, 405],
+    [-112, -124, 0, 84, 36, 24, 3, -4, 0, 406],
+    [122, -122, 0, 86, 38, 24, 3, 4, 0, 407],
+    [168, -112, 0, 74, 34, 24, 3, 3, 0, 408],
+    [-162, -114, 0, 72, 34, 24, 3, -3, 0, 409],
+    [-18, -152, 0, 112, 44, 28, 3, -2, 0, 410],
+    [28, -156, 0, 108, 44, 28, 3, 2, 0, 415],
+
+    // === WEST HEADLAND & FOREGROUND ACCENT CRAGS (左岸岬角与近景矾头) ===
+    [-174, 16, 1, 46, 20, 16, 0, 2, -1, 501],
+    [-156, 14, 1, 32, 15, 13, 1, 1, 1, 502],
+    [-86, 58, 0, 14, 10, 8, 0, -1, 0, 503],     // Foreground Left Azurite Accent Rock!
+    [92, 56, 0, 15, 10.5, 8, 1, 1, 0, 504],     // Foreground Right Emerald Accent Rock!
+    [34, 4, -1, 8.5, 5.8, 4.8, 0, 0, 0, 505],   // Right Bridgehead River Crag
+    [-34, 4, -1, 8.0, 5.5, 4.8, 0, 0, 0, 506],  // Left Bridgehead River Crag
+  ];
+
+  // Azurite-capped Song River Boulders jutting out of central & east stepped weir rapids (青绿叠水礁石)
+  const RIVER_ROCKS = [
+    // Central gorge stepped weir boulders right behind the Long Bridge!
+    [-11.5, -14.5, -1.2, 5.2, 3.4, 2.8, 0, 621],
+    [-3.8, -15.2, -1.2, 4.2, 2.6, 2.2, 1, 622],
+    [6.8, -15.0, -1.2, 4.6, 2.8, 2.4, 0, 623],
+    [13.5, -14.2, -1.2, 5.6, 3.6, 2.8, 0, 624],
+    [-9.5, -6.5, -1.2, 4.4, 2.8, 2.4, 0, 625],
+    [2.5, -6.8, -1.2, 3.8, 2.4, 2.0, 1, 626],
+    [11.5, -6.2, -1.2, 4.8, 3.0, 2.4, 0, 627],
+    // East brook rapids boulders
+    [54, 14, -1.2, 5.2, 3.2, 2.8, 0, 601],
+    [60, 16, -1.2, 4.5, 2.8, 2.4, 0, 602],
+    [65, 14, -1.2, 5.8, 3.5, 3.0, 1, 603],
+    // Bridge bay & cove scenic boulders
+    [-30, 16, -1.2, 4.8, 3.0, 2.5, 0, 606],
+    [31, 16, -1.2, 5.2, 3.2, 2.6, 0, 607],
+    [-62, 28, -1.2, 5.8, 3.6, 3.0, 1, 608],
+    [118, 20, -1.2, 5.5, 3.4, 2.8, 0, 609],
+    [172, 18, -1.2, 6.0, 3.8, 3.2, 0, 610],
+    [-92, 62, -1.2, 5.0, 3.2, 2.6, 0, 611],
+    [98, 60, -1.2, 5.2, 3.4, 2.8, 0, 612],
+  ];
+
+  // Build high-detail smooth terrain base (valleys, ochre sandy shores, village terraces & winding paths)
+  function buildTerrainMesh(gl) {
+    const xMin = -235, xMax = 235, zMin = -185, zMax = 130;
+    const nx = 240, nz = 150;
     const verts = (nx + 1) * (nz + 1);
     const pos = new Float32Array(verts * 3);
     const norm = new Float32Array(verts * 3);
-    const meta = new Float32Array(verts * 2); // [ridgeFactor, mistBias]
+    const uv = new Float32Array(verts * 2);
+    const meta = new Float32Array(verts * 4); // [heightFrac, style, ridgeFlute, farBias]
 
-    let ptr = 0;
-    let mptr = 0;
+    let p = 0, u = 0, m = 0;
     for (let j = 0; j <= nz; j++) {
-      const vz = j / nz;
-      const z = zMin + (zMax - zMin) * vz;
+      const z = zMin + (zMax - zMin) * (j / nz);
       for (let i = 0; i <= nx; i++) {
-        const vx = i / nx;
-        const x = xMin + (xMax - xMin) * vx;
+        const x = xMin + (xMax - xMin) * (i / nx);
         const h = getTerrainHeight(x, z);
         const n = getTerrainNormal(x, z, 0.9);
-        // Positive ridge curvature highlights sharp rocky crests with deep azurite & moss dots
-        const hAvg = (
-          getTerrainHeight(x - 2.6, z) +
-          getTerrainHeight(x + 2.6, z) +
-          getTerrainHeight(x, z - 2.6) +
-          getTerrainHeight(x, z + 2.6)
-        ) * 0.25;
-        const ridge = clamp((h - hAvg) * 0.26, -0.5, 1.0);
-        // Far north peaks get softer atmospheric aerial-perspective mist bias
-        const farBias = smoothstep(-78, -145, z);
 
-        pos[ptr] = x;
-        pos[ptr + 1] = h;
-        pos[ptr + 2] = z;
-        norm[ptr] = n[0];
-        norm[ptr + 1] = n[1];
-        norm[ptr + 2] = n[2];
-        meta[mptr] = ridge;
-        meta[mptr + 1] = farBias;
-        ptr += 3;
-        mptr += 2;
+        // Winding ochre village footpaths highlighted nicely along shores!
+        const dPathR = Math.abs(z - (9.5 + Math.sin(x * 0.12) * 1.4));
+        const isPathR = x > 36 && x < 64 && dPathR < 2.2 ? 1 - smoothstep(0.8, 2.2, dPathR) : 0;
+        const dPathL = Math.abs(z - (10.5 - Math.sin(x * 0.12) * 1.3));
+        const isPathL = x < -36 && x > -62 && dPathL < 2.2 ? 1 - smoothstep(0.8, 2.2, dPathL) : 0;
+        const dPathE = Math.abs(z - (13.5 + Math.sin(x * 0.1) * 1.2));
+        const isPathE = x > 122 && x < 164 && dPathE < 2.4 ? 1 - smoothstep(0.8, 2.4, dPathE) : 0;
+        const pathFactor = Math.max(isPathR, isPathL, isPathE);
+
+        pos[p] = x; pos[p + 1] = h; pos[p + 2] = z;
+        norm[p] = n[0]; norm[p + 1] = n[1]; norm[p + 2] = n[2];
+        uv[u] = x * 0.045; uv[u + 1] = z * 0.045;
+
+        // Ground base uses style = 2 (ochre-to-malachite turf) or path override in ridgeFlute
+        meta[m] = clamp((h - 0.5) / 26.0, 0, 1);
+        meta[m + 1] = 2.0;
+        meta[m + 2] = -pathFactor; // negative -> warm footpath highlight!
+        meta[m + 3] = smoothstep(-85, -155, z);
+        p += 3; u += 2; m += 4;
       }
     }
 
@@ -250,19 +282,157 @@
     const row = nx + 1;
     for (let j = 0; j < nz; j++) {
       for (let i = 0; i < nx; i++) {
-        const a = j * row + i;
-        const b = a + 1;
-        const c = a + row;
-        const d = c + 1;
-        // CCW outward upward normal
+        const a = j * row + i, b = a + 1, c = a + row, d = c + 1;
         idx[ip++] = a; idx[ip++] = c; idx[ip++] = b;
         idx[ip++] = b; idx[ip++] = c; idx[ip++] = d;
       }
     }
 
+    return uploadPeakLikeMesh(gl, pos, norm, uv, meta, idx);
+  }
+
+  // Build ALL 42+ sculpted fluted Song peaks + 12 azurite river boulders + 360° distant silk horizon peaks!
+  function buildSculptedPeaksMesh(gl) {
+    const pos = [];
+    const norm = [];
+    const uv = [];
+    const meta = []; // [heightFrac(0..1), style(0..3), fluteRidge(-1..1), farBias(0..1)]
+    const idx = [];
+    let vc = 0;
+
+    function addSculptedPeak(cx, cz, baseY, height, rx, rz, style, leanX, leanZ, seed, segs = 36, rings = 22) {
+      const rng = createRNG(seed);
+      const phase1 = rng.range(0, Math.PI * 2);
+      const phase2 = rng.range(0, Math.PI * 2);
+      const shoulderAng = rng.range(0, Math.PI * 2);
+      const shoulderH = rng.range(0.35, 0.68);
+      const ribs1 = rng.int(4, 7);
+      const ribs2 = rng.int(8, 13);
+      const farBias = style === 3 ? 0.82 : smoothstep(-85, -150, cz) * 0.62;
+
+      // Precompute grid points so we compute true crisp faceted vertex normals!
+      const grid = [];
+      const flutes = [];
+      for (let r = 0; r <= rings; r++) {
+        const v = r / rings; // 0 = wide flared base skirt, 1 = craggy summit crest
+        const row = [];
+        const fRow = [];
+        // Authentic Northern Song concave talus skirt flaring into foothills + weathered rounded granite dome crest (矾头)!
+        const domeTop = Math.pow(Math.cos(v * Math.PI * 0.492), 0.56);
+        const skirtFlare = 0.56 + 0.74 * Math.pow(1.0 - v, 2.25);
+        const profileR = domeTop * skirtFlare;
+        for (let s = 0; s <= segs; s++) {
+          const u = s / segs;
+          const ang = u * Math.PI * 2;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+
+          // Sharp faceted Northern Song rock ribs (棱角竖壑) & deep eroded gullies!
+          const twist = v * 0.35 * (seed % 2 === 0 ? 1 : -1);
+          const ridge1 = (1.0 - 2.0 * Math.abs(Math.sin(ang * ribs1 * 0.5 + phase1 + twist))) * 0.21;
+          const ridge2 = (1.0 - 2.0 * Math.abs(Math.cos(ang * ribs2 * 0.5 + phase2 - twist * 1.3))) * 0.095;
+          // Asymmetric secondary crag shoulder bulge so no two peaks share a symmetric egg outline!
+          const shoulderAlign = Math.pow(Math.max(0, Math.cos(ang - shoulderAng)), 2.4);
+          const shoulderEnv = Math.exp(-Math.pow((v - shoulderH) / 0.24, 2));
+          const shoulderOut = shoulderAlign * shoulderEnv * 0.38;
+          const cragN = noise.fbm2(ca * 2.1 + seed * 0.17, sa * 2.1 + v * 3.0, 3) * 0.24;
+
+          const fluteVal = (ridge1 + ridge2) * 3.6 + cragN * 1.6;
+          const midWeight = 0.32 + 0.68 * Math.sin(Math.pow(v, 0.75) * Math.PI);
+          const radMod = Math.max(0.45, 1.0 + (ridge1 + ridge2 + cragN) * midWeight + shoulderOut);
+
+          // Jagged asymmetric rocky skyline silhouette
+          const px = cx + ca * rx * profileR * radMod + leanX * Math.pow(v, 1.3);
+          const pz = cz + sa * rz * profileR * radMod + leanZ * Math.pow(v, 1.3);
+          const ledgeStep = Math.sin(v * 14.0 + phase1 + ca * 2.2) * height * 0.015 * Math.sin(v * Math.PI);
+          const shoulderLift = shoulderAlign * shoulderEnv * height * 0.09;
+          const py = baseY - 2.8 + (height + 2.8) * Math.pow(v, 0.84) + ledgeStep + shoulderLift;
+
+          row.push([px, py, pz]);
+          fRow.push(clamp(fluteVal, -1, 1));
+        }
+        grid.push(row);
+        flutes.push(fRow);
+      }
+
+      // Compute smooth vertex normals from adjacent grid edges
+      const baseIndex = vc;
+      for (let r = 0; r <= rings; r++) {
+        const v = r / rings;
+        for (let s = 0; s <= segs; s++) {
+          const u = s / segs;
+          const p = grid[r][s];
+          const pL = grid[r][s === 0 ? segs - 1 : s - 1];
+          const pR = grid[r][s === segs ? 1 : s + 1];
+          const pD = grid[Math.max(0, r - 1)][s];
+          const pU = grid[Math.min(rings, r + 1)][s];
+          let n;
+          if (r === rings) {
+            n = [0, 1, 0];
+          } else {
+            const tU = v3.sub(pR, pL);
+            const tV = v3.sub(pU, pD);
+            n = v3.norm(v3.cross(tV, tU));
+            if (n[1] < -0.4) n = [-n[0], -n[1], -n[2]];
+          }
+          pos.push(p[0], p[1], p[2]);
+          norm.push(n[0], n[1], n[2]);
+          // Cylindrical UV aligned tightly with vertical height -> cunfa brushstrokes cascade naturally down every peak!
+          uv.push(u * Math.max(2, Math.round((rx + rz) * 0.11)), (1 - v) * Math.max(1.5, height * 0.045));
+          meta.push(v, style, flutes[r][s], farBias);
+          vc++;
+        }
+      }
+
+      const rowLen = segs + 1;
+      for (let r = 0; r < rings; r++) {
+        for (let s = 0; s < segs; s++) {
+          const a = baseIndex + r * rowLen + s;
+          const b = a + 1;
+          const c = a + rowLen;
+          const d = c + 1;
+          idx.push(a, b, c, b, d, c);
+        }
+      }
+    }
+
+    // Add all curated Song peaks with high crag tessellation
+    for (const pk of SCULPTED_PEAKS) {
+      addSculptedPeak(pk[0], pk[1], pk[2], pk[3], pk[4], pk[5], pk[6], pk[7], pk[8], pk[9], 36, 22);
+    }
+
+    // Add all 12 sculpted azurite-capped river boulders
+    for (const rk of RIVER_ROCKS) {
+      addSculptedPeak(rk[0], rk[1], rk[2], rk[3], rk[4], rk[5], rk[6], 0.3, 0.2, rk[7], 14, 10);
+    }
+
+    // Add 24 soft 360° distant silk-horizon ring peaks so turning around in any direction feels infinite!
+    const hRng = createRNG(111388);
+    for (let i = 0; i < 24; i++) {
+      const ang = (i / 24) * Math.PI * 2 + hRng.range(-0.08, 0.08);
+      const dist = hRng.range(235, 310);
+      const cx = Math.cos(ang) * dist;
+      const cz = Math.sin(ang) * dist;
+      // Lower & gentler behind starting camera (+Z south), soaring misty ridges to north/east/west
+      const northFactor = 0.45 + 0.55 * (0.5 - 0.5 * Math.sin(ang));
+      const h = hRng.range(45, 92) * northFactor;
+      const rx = hRng.range(32, 54);
+      const rz = hRng.range(26, 44);
+      addSculptedPeak(cx, cz, -2, h, rx, rz, 3, hRng.range(-4, 4), hRng.range(-4, 4), 800 + i, 18, 10);
+    }
+
+    return uploadPeakLikeMesh(
+      gl,
+      new Float32Array(pos),
+      new Float32Array(norm),
+      new Float32Array(uv),
+      new Float32Array(meta),
+      new Uint32Array(idx)
+    );
+  }
+
+  function uploadPeakLikeMesh(gl, pos, norm, uv, meta, idx) {
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
-
     const bind = (loc, data, size) => {
       const buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -271,113 +441,31 @@
       gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
       return buf;
     };
-
-    const bPos = bind(0, pos, 3);
-    const bNorm = bind(1, norm, 3);
-    const bMeta = bind(2, meta, 2);
-
-    const ebo = gl.createBuffer();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-
-    gl.bindVertexArray(null);
-    return { vao, count: idx.length, idxType: gl.UNSIGNED_INT, buffers: [bPos, bNorm, bMeta, ebo] };
-  }
-
-  // 360° Distant rolling azurite horizon mountains encircling the world so you never see an edge
-  function buildHorizonRing(gl) {
-    const segs = 160;
-    const rings = 14;
-    const rIn = 205;
-    const rOut = 390;
-
-    const verts = (segs + 1) * (rings + 1);
-    const pos = new Float32Array(verts * 3);
-    const norm = new Float32Array(verts * 3);
-    const meta = new Float32Array(verts * 2);
-
-    let ptr = 0, mptr = 0;
-    for (let j = 0; j <= rings; j++) {
-      const v = j / rings;
-      const rad = rIn + (rOut - rIn) * v;
-      const bell = Math.sin(v * Math.PI);
-      for (let i = 0; i <= segs; i++) {
-        const u = i / segs;
-        const ang = u * Math.PI * 2;
-        const x = Math.cos(ang) * rad;
-        const z = Math.sin(ang) * rad;
-        // Taller misty mountains to the north (-Z), gentler distant islets to the south (+Z)
-        const northBoost = 0.42 + 0.58 * (0.5 - 0.5 * Math.sin(ang));
-        const n1 = noise.fbm2(Math.cos(ang) * 3.4 + 2.1, Math.sin(ang) * 3.4 - 1.3, 4);
-        const n2 = noise.ridged2(Math.cos(ang) * 6.2 - 3.0, Math.sin(ang) * 6.2 + 4.1, 3);
-        const peakH = (26 + Math.max(0, n1 + 0.35) * 44 + n2 * 22) * northBoost;
-        const h = -2.2 + peakH * Math.pow(bell, 0.72);
-
-        pos[ptr] = x;
-        pos[ptr + 1] = h;
-        pos[ptr + 2] = z;
-        norm[ptr] = -Math.cos(ang) * 0.35;
-        norm[ptr + 1] = 0.88;
-        norm[ptr + 2] = -Math.sin(ang) * 0.35;
-        meta[mptr] = n2 * 0.5;
-        meta[mptr + 1] = 0.92; // Strong atmospheric distance haze
-        ptr += 3;
-        mptr += 2;
-      }
-    }
-
-    const idx = new Uint32Array(segs * rings * 6);
-    let ip = 0;
-    const row = segs + 1;
-    for (let j = 0; j < rings; j++) {
-      for (let i = 0; i < segs; i++) {
-        const a = j * row + i;
-        const b = a + 1;
-        const c = a + row;
-        const d = c + 1;
-        idx[ip++] = a; idx[ip++] = b; idx[ip++] = c;
-        idx[ip++] = b; idx[ip++] = d; idx[ip++] = c;
-      }
-    }
-
-    const vao = gl.createVertexArray();
-    gl.bindVertexArray(vao);
-    const bind = (loc, data, size) => {
-      const buf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
-      return buf;
-    };
-    const bPos = bind(0, pos, 3);
-    const bNorm = bind(1, norm, 3);
-    const bMeta = bind(2, meta, 2);
+    const b0 = bind(0, pos, 3);
+    const b1 = bind(1, norm, 3);
+    const b2 = bind(2, uv, 2);
+    const b3 = bind(3, meta, 4);
     const ebo = gl.createBuffer();
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, count: idx.length, idxType: gl.UNSIGNED_INT, buffers: [bPos, bNorm, bMeta, ebo] };
+    return { vao, count: idx.length, idxType: gl.UNSIGNED_INT, buffers: [b0, b1, b2, b3, ebo] };
   }
 
-  // Bake a compact 256×256 height texture for crisp real-time shoreline foam & shallow jade tinting in water shader
+  // Bake 512×512 high-precision shore height texture for velvety water shoreline & foam ripples
   function buildShoreHeightTexture(gl) {
-    const size = 256;
-    const xMin = -230, xMax = 230, zMin = -185, zMax = 120;
+    const size = 512;
+    const xMin = -235, xMax = 235, zMin = -185, zMax = 130;
     const data = new Uint8Array(size * size * 4);
     for (let j = 0; j < size; j++) {
       const z = zMin + (zMax - zMin) * (j / (size - 1));
       for (let i = 0; i < size; i++) {
         const x = xMin + (xMax - xMin) * (i / (size - 1));
         const h = getTerrainHeight(x, z);
-        // Map [-4 .. +8] meters into [0 .. 255]
         const enc = clamp((h + 4) / 12, 0, 1);
         const k = (j * size + i) * 4;
         const b = Math.round(enc * 255);
-        data[k] = b;
-        data[k + 1] = b;
-        data[k + 2] = b;
-        data[k + 3] = 255;
+        data[k] = b; data[k + 1] = b; data[k + 2] = b; data[k + 3] = 255;
       }
     }
     const tex = gl.createTexture();
@@ -390,9 +478,8 @@
     return { tex, xMin, xMax, zMin, zMax };
   }
 
-  // Wide calm river surface plane reaching horizon
   function buildWaterMesh(gl) {
-    const s = 420;
+    const s = 440;
     const nx = 64, nz = 64;
     const verts = (nx + 1) * (nz + 1);
     const pos = new Float32Array(verts * 3);
@@ -401,9 +488,7 @@
       const z = -s + (2 * s * j) / nz;
       for (let i = 0; i <= nx; i++) {
         const x = -s + (2 * s * i) / nx;
-        pos[ptr++] = x;
-        pos[ptr++] = 0;
-        pos[ptr++] = z;
+        pos[ptr++] = x; pos[ptr++] = 0; pos[ptr++] = z;
       }
     }
     const idx = new Uint32Array(nx * nz * 6);
@@ -411,10 +496,7 @@
     const row = nx + 1;
     for (let j = 0; j < nz; j++) {
       for (let i = 0; i < nx; i++) {
-        const a = j * row + i;
-        const b = a + 1;
-        const c = a + row;
-        const d = c + 1;
+        const a = j * row + i, b = a + 1, c = a + row, d = c + 1;
         idx[ip++] = a; idx[ip++] = c; idx[ip++] = b;
         idx[ip++] = b; idx[ip++] = c; idx[ip++] = d;
       }
@@ -438,12 +520,14 @@
     BRIDGE,
     PADS,
     SANDBARS,
+    SCULPTED_PEAKS,
+    RIVER_ROCKS,
     getBridgeDeckY,
     isOnBridge,
     getTerrainHeight,
     getTerrainNormal,
     buildTerrainMesh,
-    buildHorizonRing,
+    buildSculptedPeaksMesh,
     buildShoreHeightTexture,
     buildWaterMesh,
   };

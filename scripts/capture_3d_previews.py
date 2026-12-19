@@ -75,7 +75,12 @@ def main() -> int:
         wait_frames(page, 8)
         save_jpg(page.screenshot(), "tour3d-village.jpg")
 
-        # 7. Moonlit Indigo lighting mood with glowing lanterns!
+        # 7. Waterside Gallery, 24-Spoke Spinning Waterwheel & Layered Peaks
+        page.evaluate("() => window.__QLJS3D__.setVista('layered-peaks')")
+        wait_frames(page, 8)
+        save_jpg(page.screenshot(), "tour3d-mill.jpg")
+
+        # 8. Moonlit Indigo lighting mood with glowing lanterns!
         page.evaluate("() => { window.__QLJS3D__.setVista('long-bridge'); window.__QLJS3D__.setMood('moon'); }")
         wait_frames(page, 28)
         save_jpg(page.screenshot(), "tour3d-moon.jpg")

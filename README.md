@@ -4,38 +4,39 @@
 
 | 作品 | 在线体验 | 离线单文件 |
 | :--- | :--- | :--- |
-| **长桥水亭 · 3D 实时入画游览 (v3.0)** | [进入 3D 漫游](https://qing233729-dev.github.io/qianli-jiangshan-tu/) | [`outputs/千里江山图-3D漫游.html`](outputs/%E5%8D%83%E9%87%8C%E6%B1%9F%E5%B1%B1%E5%9B%BE-3D%E6%BC%AB%E6%B8%B8.html) |
+| **长桥水亭 · 3D 实时入画游览 (v4.0)** | [进入 3D 漫游](https://qing233729-dev.github.io/qianli-jiangshan-tu/) | [`outputs/千里江山图-3D漫游.html`](outputs/%E5%8D%83%E9%87%8C%E6%B1%9F%E5%B1%B1%E5%9B%BE-3D%E6%BC%AB%E6%B8%B8.html) |
 | **长桥水亭 · 2D 青绿数字长卷 (v2.0)** | [展卷赏析](https://qing233729-dev.github.io/qianli-jiangshan-tu/scroll.html) | [`outputs/千里江山图.html`](outputs/%E5%8D%83%E9%87%8C%E6%B1%9F%E5%B1%B1%E5%9B%BE.html) |
 | **双瀑溪桥 · 实时游览与局部临摹** | [走进画里](https://qing233729-dev.github.io/qianli-jiangshan-tu/cascade.html#tour) · [回看临摹](https://qing233729-dev.github.io/qianli-jiangshan-tu/cascade.html) | [`cascade.html`](cascade.html) |
 
 ---
 
-## 一、长桥水亭 · 3D 实时入画游览 (v3.0)
+## 一、长桥水亭 · 3D 实时入画游览 (v4.0 重制版)
 
-[在线游览](https://qing233729-dev.github.io/qianli-jiangshan-tu/)　·　[2D 古卷](https://qing233729-dev.github.io/qianli-jiangshan-tu/scroll.html)　·　[游览源码](src/tour3d)　·　[Release v3.0.0](https://github.com/qing233729-dev/qianli-jiangshan-tu/releases/tag/v3.0.0)
+[在线游览](https://qing233729-dev.github.io/qianli-jiangshan-tu/)　·　[2D 古卷](https://qing233729-dev.github.io/qianli-jiangshan-tu/scroll.html)　·　[游览源码](src/tour3d)　·　[Release v4.0.0](https://github.com/qing233729-dev/qianli-jiangshan-tu/releases/tag/v4.0.0)
 
 ![3D 实时入画游览界面](docs/tour3d-ui.jpg)
 
-以纯 WebGL2 自定义 GLSL 着色器打造（单文件仅 **~147 KB**）：
-- **青绿山水 NPR 着色**：严格还原北宋**下赭石、中石绿、上石青**矿物叠染与经纬古绢天空质感，内置沿坡面垂落的披麻/斧劈皴笔触、墨线外轮廓与墨青苔点，并支持在 3D 空间内实时切换/演示**五遍设色**全过程。
-- **4 种实时游览模式**：`自由飞游`（`WASD` + `Q/E` 升降 + 右下角雷达小图瞬移）、`长桥漫步`（第一人称踏桥直入十字重檐水亭）、`一叶扁舟`（泛舟澄江 360° 观景）、`自动巡游`（Catmull-Rom 样条穿行五境）。
-- **四时天光 & 古韵音景**：支持 **`青绿正午` / `晨岚微熹` / `暮霭金辉` / `月夜寒江`**（暮色与月夜自动点亮水亭灯笼、古塔与村舍窗纸），内置 Web Audio API 实时合成山风流泉与五声音阶古琴泛音。
+以纯 WebGL2 + Canvas 2D 运行时程序化图集打造（零外部贴图/模型/CDN，单文件仅 **~198 KB**）：
+- **程序化凹凸皴法与独峰精雕**：实时生成无缝 `512×512` 披麻皴/斧劈皴切线空间凹凸法线贴图，精雕 40+ 座宽脚凹坡、棱角竖壑、圆润矾头峰巅的北宋石青/石绿/赭石叠嶂与远山绢雾廓形，支持在 3D 空间实时切换/演示**五遍设色**。
+- **实时平面镜湖倒影 FBO**：新增独立离屏平面反射通道（精确投影矩阵 `uReflVP`），将长桥水亭、双瀑飞泉、24 辐大水车、舟楫与青绿叠嶂实时倒映于细金波江面。
+- **工笔界画建筑与草木人物图集**：运行时绘制杉木桥板（含拼缝与铁钉卯眼）、筒瓦瓦垄、宋式格扇花窗、切石驳岸、茅草屋顶、「千里江山」描金匾额、工笔描线松针/丹枫/金杏/杏白夹叶/垂柳丝帘与四类宋代行旅人物；暮色与月夜下格扇窗棂自动从内透出暖黄灯火。
+- **4 种实时游览模式 & 古韵音景**：`自由飞游`（`WASD` + `Q/E` + 雷达小图点击传送）、`长桥漫步`（踏杉木桥板直入「千里江山」十字水亭）、`一叶扁舟`（泛舟澄江仰观双瀑长桥）、`自动巡游`，搭配 **`青绿正午` / `晨岚微熹` / `暮霭金辉` / `月夜寒江`** 与 Web Audio 实时合成古琴流泉。
 
-| 长桥水亭 · 桥头木坊与十字重檐亭 | 长桥漫步 · 第一人称过桥入亭 |
+| 长桥水亭 · 双瀑倒影与十字重檐亭 | 长桥漫步 · 杉木桥板与「千里江山」金匾 |
 | :---: | :---: |
 | ![长桥近景](docs/tour3d-bridge.jpg) | ![长桥漫步](docs/tour3d-walk.jpg) |
 
-| 主峰飞瀑 · 古塔招提与归雁 | 渔村沙汀 · 码头与竹架渔罾 |
+| 水磨叠嶂 · 24 辐大水车、引水木槽与石拱桥 | 主峰飞瀑 · 双瀑峡谷与半山五层古塔 |
 | :---: | :---: |
-| ![主峰飞瀑](docs/tour3d-peak.jpg) | ![渔村沙汀](docs/tour3d-village.jpg) |
+| ![水磨叠嶂](docs/tour3d-mill.jpg) | ![主峰飞瀑](docs/tour3d-peak.jpg) |
 
-| 一叶扁舟 · 仰观长桥与叠翠 | 月夜寒江 · 亭灯塔火映澄波 |
+| 渔村沙汀 · 格扇茅舍、木栈码头与竹架渔罾 | 一叶扁舟 · 泛舟镜波仰观长桥飞瀑 |
 | :---: | :---: |
-| ![一叶扁舟](docs/tour3d-boat.jpg) | ![月夜寒江](docs/tour3d-moon.jpg) |
+| ![渔村沙汀](docs/tour3d-village.jpg) | ![一叶扁舟](docs/tour3d-boat.jpg) |
 
-| 实时 3D 第一遍 · 素绢墨稿 | 2D 古卷版 · 全景长卷 (`scroll.html`) |
+| 月夜寒江 · 格扇透光与亭灯映波 | 实时 3D 第一遍 · 素绢墨稿 |
 | :---: | :---: |
-| ![素绢墨稿](docs/tour3d-stage1.jpg) | ![2D 全卷一览](docs/panorama.jpg) |
+| ![月夜寒江](docs/tour3d-moon.jpg) | ![素绢墨稿](docs/tour3d-stage1.jpg) |
 
 ---
 

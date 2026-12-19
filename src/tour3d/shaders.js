@@ -1,4 +1,10 @@
-// Custom WebGL2 GLSL shaders for authentic Northern Song blue-green mineral painting (青绿山水 NPR)
+// Overhauled Northern Song GLSL Shaders (v4):
+//  - Radiant Aged Silk Sky + Glowing Antique Sun/Moon Disk
+//  - Bump-Mapped Cunfa Mountain & Peak Shader (Jewel Lapis-Azurite + Luminous Malachite + Golden Ochre + Clip Plane + Live 5-Stage!)
+//  - Planar-Reflected Mirror-Jade Song River Water with Golden Ripples & Shoreline Foam
+//  - Textured Gongbi Architecture Shader (Cedar Planks, Nail Studs, Roof Tiles, Lattice Screens, Stone, Thatch, Lantern Glow)
+//  - Alpha-Cutout Gongbi Botanical Foliage & Traveller Sprite Shader (Backlit Translucency + Wind Sway)
+//  - Animated Multi-Strand Waterfall, Stepped Weir Rapids & Silky Valley Mist
 (function (global) {
   'use strict';
 
@@ -29,16 +35,15 @@
       }
       return v;
     }
-    // Subtle orthogonal Song silk warp & weft texture overlay
     float silkWeave(vec2 sc) {
       float wx = sin(sc.x * 1.45) * 0.5 + 0.5;
       float wy = sin(sc.y * 1.45) * 0.5 + 0.5;
       float pat = mix(wx, wy, mod(floor(sc.x * 0.45) + floor(sc.y * 0.45), 2.0));
-      return (pat - 0.5) * 0.032;
+      return (pat - 0.5) * 0.026;
     }
   `;
 
-  // 1. Aged Silk Handscroll Sky Dome Shader
+  // 1. Radiant Aged Silk Sky Dome with Glowing Antique Sun / Moon Disk
   const SKY_VS = /* glsl */ `#version 300 es
     precision highp float;
     layout(location = 0) in vec2 aPos;
@@ -68,54 +73,61 @@
     void main() {
       vec4 wp = uInvVP * vec4(vNdc, 1.0, 1.0);
       vec3 dir = normalize(wp.xyz / wp.w - uCamPos);
+      float h = clamp(dir.y, -0.15, 1.0);
 
-      float h = clamp(dir.y, -0.1, 1.0);
-      vec3 col = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.28, h));
-      col = mix(col, uSkyTop, smoothstep(0.24, 0.78, h));
+      vec3 col = mix(uSkyHorizon, uSkyMid, smoothstep(-0.02, 0.26, h));
+      col = mix(col, uSkyTop, smoothstep(0.22, 0.78, h));
 
-      // Gentle antique tea-patina clouds mottling the upper silk
-      float cloud = fbm(dir.xz * 2.2 / max(0.22, h + 0.28) + vec2(uTime * 0.004, 0.0));
-      col = mix(col, uSkyHorizon * 1.04, smoothstep(0.45, 0.85, cloud) * smoothstep(0.02, 0.22, h) * 0.24);
+      // Subtle golden tea-patina silk sky clouds
+      float cloud = fbm(dir.xz * 2.1 / max(0.22, h + 0.28) + vec2(uTime * 0.003, 0.0));
+      col = mix(col, uSkyHorizon * 1.06, smoothstep(0.44, 0.86, cloud) * smoothstep(0.02, 0.25, h) * 0.24);
 
-      // Soft sun / moon silk halo
+      // Crisp antique golden Song sun / moon orb hovering gently in the aged silk sky (never blown-out white!)
       float sd = max(0.0, dot(dir, normalize(uSunDir)));
-      col += uSunColor * pow(sd, 12.0) * 0.22;
-      col += uSunColor * smoothstep(0.997, 0.9993, sd) * 0.55;
+      col += uSunColor * pow(sd, 14.0) * 0.11;
+      col += uSunColor * pow(sd, 64.0) * 0.10;
+      float disk = smoothstep(0.9966, 0.9975, sd);
+      vec3 orbCol = mix(vec3(0.99, 0.94, 0.75), uSunColor * 1.06, 0.5);
+      col = mix(col, orbCol, disk * 0.92);
 
-      // Authentic subtle silk weave grain across sky
       col += silkWeave(gl_FragCoord.xy);
       fragColor = vec4(col, 1.0);
     }
   `;
 
-  // 2. Master Northern Song Blue-Green Mountain & Terrain Shader (Live 5-Stage Pigment Uniform!)
-  const TERRAIN_VS = /* glsl */ `#version 300 es
+  // 2. Sculpted Bump-Mapped Northern Song Mountain & Peak Shader (Jewel Lapis-Azurite + Malachite + Ochre!)
+  const MOUNTAIN_VS = /* glsl */ `#version 300 es
     precision highp float;
     layout(location = 0) in vec3 aPos;
     layout(location = 1) in vec3 aNorm;
-    layout(location = 2) in vec2 aMeta; // x = ridgeFactor, y = farBias
+    layout(location = 2) in vec2 aUv;
+    layout(location = 3) in vec4 aMeta; // x = heightFrac(0..1), y = style(0=azurite,1=emerald,2=ochre/ground,3=distant), z = fluteRidge, w = farBias
 
     uniform mat4 uVP;
 
     out vec3 vWorldPos;
     out vec3 vNorm;
-    out vec2 vMeta;
+    out vec2 vUv;
+    out vec4 vMeta;
 
     void main() {
       vWorldPos = aPos;
       vNorm = normalize(aNorm);
+      vUv = aUv;
       vMeta = aMeta;
       gl_Position = uVP * vec4(aPos, 1.0);
     }
   `;
 
-  const TERRAIN_FS = /* glsl */ `#version 300 es
+  const MOUNTAIN_FS = /* glsl */ `#version 300 es
     precision highp float;
     in vec3 vWorldPos;
     in vec3 vNorm;
-    in vec2 vMeta;
+    in vec2 vUv;
+    in vec4 vMeta;
     out vec4 fragColor;
 
+    uniform sampler2D uCunfaTex;
     uniform vec3 uCamPos;
     uniform vec3 uSunDir;
     uniform vec3 uSilkBase;
@@ -123,160 +135,183 @@
     uniform vec3 uSkyHorizon;
     uniform vec3 uLightTint;
     uniform vec3 uShadowTint;
-    uniform float uStage;     // 1.0 .. 5.0 smoothly animated!
+    uniform float uStage;
     uniform float uTime;
     uniform float uMistDensity;
     uniform float uNightMode;
+    uniform float uClipY; // > -100 during planar reflection pass!
 
     ${NOISE_GLSL}
 
     void main() {
-      vec3 N = normalize(vNorm);
-      vec3 V = normalize(uCamPos - vWorldPos);
-      vec3 L = normalize(uSunDir);
+      if (vWorldPos.y < uClipY) discard;
 
-      float elev = vWorldPos.y;
-      float slope = 1.0 - clamp(N.y, 0.0, 1.0);
+      float hFrac   = clamp(vMeta.x, 0.0, 1.0);
+      float style   = vMeta.y;
+      float flute   = vMeta.z;
+      float farBias = clamp(vMeta.w, 0.0, 1.0);
+
+      vec3 N0 = normalize(vNorm);
+      vec3 V  = normalize(uCamPos - vWorldPos);
+      vec3 L  = normalize(uSunDir);
       float dist = length(uCamPos - vWorldPos);
-      float farBias = clamp(vMeta.y, 0.0, 1.0);
-      float ridge = clamp(vMeta.x, -0.3, 1.0);
+      float elev = vWorldPos.y;
+      float slope = 1.0 - clamp(N0.y, 0.0, 1.0);
+
+      // Sample our high-res tileable Canvas-2D Cunfa brushwork + bump normal map!
+      vec4 cf1 = texture(uCunfaTex, vUv);
+      vec4 cf2 = texture(uCunfaTex, vUv * 2.15 + vec2(0.37, 0.19));
+      float strokeInk = clamp(cf1.r * 0.68 + cf2.r * 0.45, 0.0, 1.0);
+      vec2 bumpXY = ((cf1.gb * 2.0 - 1.0) * 0.72 + (cf2.gb * 2.0 - 1.0) * 0.38);
+      float mineralGrain = (cf1.a * 0.6 + cf2.a * 0.4 - 0.5) * 0.11;
+
+      // Perturb world normal along tangent plane for real tactile brushwork & rocky crag relief!
+      vec3 upRef = abs(N0.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+      vec3 T = normalize(cross(upRef, N0));
+      vec3 B = cross(N0, T);
+      float bumpAmt = (style > 2.5 ? 0.24 : 0.76) * smoothstep(0.03, 0.25, slope);
+      vec3 N = normalize(N0 + (T * bumpXY.x + B * bumpXY.y) * bumpAmt);
 
       float ndl = dot(N, L);
-      float ndv = clamp(dot(N, V), 0.0, 1.0);
-      float softLight = smoothstep(-0.35, 0.72, ndl);
+      float ndlSmooth = dot(N0, L);
+      float ndv = clamp(dot(N0, V), 0.0, 1.0);
+      float softLight = smoothstep(-0.36, 0.76, ndl);
+      float warmRim   = smoothstep(0.16, 0.80, ndlSmooth);
 
-      // Multi-scale domain-warped mineral fBm for smooth velvety transitions (zero blocky grid noise!)
-      float nMacro = fbm(vWorldPos.xz * 0.030 + vec2(3.1, 1.7));
-      float nMid   = fbm(vWorldPos.xz * 0.095 + vec2(-5.4, 2.3));
-      float nFine  = vnoise(vWorldPos.xz * 0.85 + vec2(elev * 0.25, -elev * 0.18));
-      float nCrystal = vnoise(vWorldPos.xz * 2.15 + vec2(-elev * 0.4, elev * 0.3));
-      float nGrain = nFine * 0.55 + nCrystal * 0.45;
-      float warp   = (nMacro - 0.5) * 18.0 + (nMid - 0.5) * 7.5;
+      // Rich organic painterly warp so pigment strata feel hand-washed along granite ridges, never striped!
+      float nWarp = (fbm(vWorldPos.xz * 0.042 + vec2(2.3, -1.7)) - 0.5) * 0.30
+                  + (fbm(vWorldPos.xy * 0.055 - vec2(1.1, 3.4)) - 0.5) * 0.16;
 
-      // === Authentic Northern Song Jewel Mineral Pigment Palette ===
-      vec3 silkInkPaper = uSilkBase;
-      vec3 inkDeep  = vec3(0.10, 0.08, 0.05);
-      vec3 inkMid   = vec3(0.24, 0.20, 0.14);
+      // === AUTHENTIC MUSEUM NORTHERN SONG MINERAL PALETTE (王希孟石青石绿赭石) ===
+      vec3 inkDeep    = vec3(0.10, 0.08, 0.055);
+      vec3 inkBrush   = vec3(0.24, 0.19, 0.13);
 
-      vec3 ochreLight = vec3(0.82, 0.64, 0.39);
-      vec3 ochreMid   = vec3(0.70, 0.50, 0.26);
-      vec3 ochreRich  = vec3(0.56, 0.36, 0.18);
+      // Sunlit golden-ochre foothills, sandy shores & sunlit crag buttresses (赭石 / 螺黄)
+      vec3 ochreHi    = vec3(0.86, 0.69, 0.41);
+      vec3 ochreMid   = vec3(0.74, 0.55, 0.29);
+      vec3 ochreDeep  = vec3(0.50, 0.34, 0.17);
 
-      vec3 greenPale  = vec3(0.50, 0.69, 0.52); // 四绿
-      vec3 greenMid   = vec3(0.20, 0.50, 0.38); // 二绿 / 三绿
-      vec3 greenDeep  = vec3(0.11, 0.36, 0.28); // 头绿
+      // Luminous Malachite Mineral Green (头绿 / 二绿 / 三绿)
+      vec3 greenHi    = vec3(0.56, 0.77, 0.50);
+      vec3 greenMid   = vec3(0.29, 0.60, 0.42);
+      vec3 greenDeep  = vec3(0.14, 0.38, 0.29);
 
-      vec3 bluePale   = vec3(0.32, 0.54, 0.58); // 远山青黛
-      vec3 blueMid    = vec3(0.10, 0.34, 0.46); // 二青
-      vec3 blueDeep   = vec3(0.05, 0.20, 0.32); // 头青
+      // Deep Mineral Lapis-Azurite (头青 / 二青 / 三青)
+      vec3 blueHi     = vec3(0.26, 0.56, 0.80);
+      vec3 blueMid    = vec3(0.14, 0.38, 0.68);
+      vec3 blueDeep   = vec3(0.08, 0.22, 0.46);
 
-      // Stage progression weights (smooth live painting wipe!)
+      // Stage progression weights
       float wOchre  = clamp(uStage - 1.0, 0.0, 1.0);
       float wGreen  = clamp(uStage - 2.0, 0.0, 1.0);
       float wBlue   = clamp(uStage - 3.0, 0.0, 1.0);
       float wFinish = clamp(uStage - 4.0, 0.0, 1.0);
 
-      // Directional hemp-fiber & axe-cut cunfa brush texture (披麻皴与斧劈皴 — smooth flowing strokes)
-      vec2 horiz = normalize(vec2(N.x, N.z) + vec2(0.001, 0.0));
-      float alongContour = dot(vWorldPos.xz, vec2(-horiz.y, horiz.x));
-      float cunfaNoise = vnoise(vec2(alongContour * 0.44 + nMacro * 3.8, elev * 0.11 + nMid * 1.1));
-      float cunfaFine  = vnoise(vec2(alongContour * 0.96 + 7.2, elev * 0.22));
-      float cunfaMask  = smoothstep(0.58, 0.84, cunfaNoise * 0.66 + cunfaFine * 0.34);
-      float cunfaStrength = cunfaMask * smoothstep(0.14, 0.44, slope) * (1.0 - farBias * 0.72);
+      // Crisp silhouette ink contour + deep eroded flute gully ink crevices (山壑墨韵)
+      float silInk   = (1.0 - smoothstep(0.09, 0.30, ndv)) * smoothstep(0.10, 0.35, slope) * (1.0 - farBias * 0.65);
+      float gullyInk = smoothstep(0.05, -0.78, flute) * 0.36 * (1.0 - farBias * 0.62);
 
-      // Crispy silhouette ink outline (外轮廓勾勒) & ridge crest crease accent
-      float silEdge = (1.0 - smoothstep(0.11, 0.36, ndv)) * smoothstep(0.08, 0.35, slope);
-      float ridgeLine = smoothstep(0.28, 0.72, ridge) * (0.45 + 0.55 * nMid);
+      // Stage 1: Aged Silk + Chiseled Hemp-Fiber Cunfa Ink Draft (素绢墨稿)
+      float inkStrength = strokeInk * (0.34 + 0.56 * smoothstep(0.06, 0.46, slope)) * (1.0 - farBias * 0.62);
+      vec3 col = uSilkBase;
+      col = mix(col, inkBrush, clamp(inkStrength * 0.72 + (1.0 - softLight) * 0.20 * slope + gullyInk * 0.85, 0.0, 0.88));
+      col = mix(col, inkDeep, silInk * 0.76);
 
-      // Stage 1: Raw Aged Silk + Ink Outlines & Cunfa Brushwork (素绢墨稿)
-      float shadowWash = (1.0 - softLight) * 0.22 * smoothstep(0.05, 0.35, slope);
-      vec3 col = silkInkPaper;
-      col = mix(col, inkMid, shadowWash + cunfaStrength * 0.46);
-      col = mix(col, inkDeep, silEdge * 0.78 + ridgeLine * 0.18 * (1.0 - farBias * 0.5));
+      // Stage 2: Warm Radiant Golden-Ochre Base & Winding Footpaths (赭石打底)
+      vec3 ochreCol = mix(ochreDeep, ochreHi, clamp(softLight * 0.76 + 0.20 + mineralGrain - gullyInk * 0.35, 0.0, 1.0));
+      float pathGlow = (style > 1.5 && style < 2.5) ? clamp(-flute, 0.0, 1.0) : 0.0;
+      vec3 pathCol = vec3(0.90, 0.79, 0.54);
+      ochreCol = mix(ochreCol, pathCol, pathGlow * 0.78);
+      // Warm sunlit ochre climbs boldly up sunlit crag ribs & lower mountain shoulders
+      float ochreReach = style > 1.5 && style < 2.5 ? 1.0 : (1.0 - smoothstep(0.28, 0.74, hFrac + nWarp));
+      float sunlitRock = warmRim * smoothstep(0.20, 0.55, slope) * 0.58 * (1.0 - hFrac * 0.55);
+      float ochreAmt = clamp(max(ochreReach, sunlitRock), 0.0, 1.0) * smoothstep(-0.6, 0.5, elev);
+      col = mix(col, ochreCol * (1.0 - inkStrength * 0.38 - gullyInk * 0.28), wOchre * ochreAmt);
 
-      // Stage 2: Warm Golden-Ochre Base & Sandy Spits (赭石打底)
-      vec3 ochreCol = mix(ochreRich, ochreLight, clamp(softLight * 0.75 + nMid * 0.35, 0.0, 1.0));
-      // Sunlit rock cheeks stay warmly ochre even higher up!
-      float ochreHeight = 1.0 - smoothstep(14.0, 52.0, elev + warp);
-      float sunlitCheek = smoothstep(0.32, 0.78, ndl) * smoothstep(0.22, 0.55, slope) * smoothstep(6.0, 42.0, elev) * 0.58;
-      float shoreMask   = smoothstep(-0.3, 0.9, elev);
-      float ochreAlpha  = clamp(max(ochreHeight * 0.92, sunlitCheek) + (1.0 - smoothstep(0.5, 6.0, elev)) * 0.95, 0.0, 1.0);
-      vec3 afterOchre = mix(col, mix(ochreCol, ochreMid, cunfaStrength * 0.35), wOchre * ochreAlpha * shoreMask);
-      col = mix(afterOchre, inkDeep, silEdge * 0.22 * wOchre);
+      // Stage 3: Luminous Malachite Mineral Wash (石绿赋彩)
+      vec3 malCol = mix(greenDeep, greenHi, clamp(softLight * 0.74 + 0.20 + mineralGrain + flute * 0.16 - gullyInk * 0.25, 0.0, 1.0));
+      float greenMask = 0.0;
+      if (style < 0.5) {
+        // Azurite Peak: painterly emerald shoulders bridging warm ochre foot -> lapis summit!
+        greenMask = smoothstep(0.16, 0.48, hFrac + nWarp) * (1.0 - smoothstep(0.56, 0.86, hFrac + nWarp) * 0.58);
+      } else if (style < 1.5) {
+        // Emerald Peak: sweeping sunlit ochre-to-malachite mineral wash!
+        greenMask = smoothstep(0.16, 0.46, hFrac + nWarp) * (0.94 - warmRim * 0.22 * (1.0 - hFrac));
+      } else if (style < 2.5) {
+        // Ground & village shores: lush soft meadow patches framing golden beaches & winding ochre paths!
+        float meadowN = fbm(vWorldPos.xz * 0.045 + vec2(4.2, -2.1));
+        float meadowPatch = smoothstep(0.36, 0.68, meadowN) * smoothstep(1.3, 3.6, elev) * (1.0 - pathGlow * 0.95) * 0.62;
+        greenMask = max(smoothstep(3.2, 9.0, elev + nWarp * 14.0) * (1.0 - pathGlow * 0.92) * 0.86, meadowPatch);
+      } else {
+        // Distant golden-silk back range: whisper of pale tea-celadon!
+        greenMask = smoothstep(0.24, 0.72, hFrac + nWarp) * 0.14;
+      }
+      col = mix(col, malCol * (1.0 - inkStrength * 0.36 - gullyInk * 0.25), wGreen * clamp(greenMask, 0.0, 0.92));
 
-      // Stage 3: Velvety Mineral Malachite Wash (石绿赋彩)
-      // Covers mid-elevation rolling slopes & tops of foothills while leaving warm ochre shores visible!
-      float greenLow = smoothstep(3.2, 13.5, elev + warp * 0.55);
-      // Reduce malachite slightly on bright exposed ochre cheeks
-      float greenMask = greenLow * (1.0 - sunlitCheek * 0.62) * (0.72 + 0.28 * nMacro);
-      vec3 malachite = mix(greenDeep, greenPale, clamp(softLight * 0.65 + nMid * 0.42, 0.0, 1.0));
-      // Subtle crystalline mineral grain sparkle
-      malachite += (nGrain - 0.5) * 0.075 * (1.0 - farBias * 0.6);
-      vec3 afterGreen = mix(col, malachite, wGreen * clamp(greenMask, 0.0, 0.92));
-      col = mix(afterGreen, inkDeep, cunfaStrength * 0.34 * wGreen * greenLow);
+      // Stage 4: Deep Mineral Lapis-Azurite Peak Crowns & Shadowed Crests (石青点染)
+      vec3 azCol = mix(blueDeep, blueHi, clamp(softLight * 0.70 + 0.22 + mineralGrain + flute * 0.18 - gullyInk * 0.22, 0.0, 1.0));
+      float blueMask = 0.0;
+      if (style < 0.5) {
+        // Azurite Peak: vibrant lapis-azurite crowning steep upper ridges & craggy summits!
+        blueMask = smoothstep(0.36, 0.70, hFrac + nWarp * 0.85 + flute * 0.10) * 0.94;
+      } else if (style < 1.5) {
+        // Emerald Peak: jewel teal-azurite accent on the very crest & shaded clefts
+        blueMask = smoothstep(0.68, 0.96, hFrac + nWarp * 0.65 - warmRim * 0.18) * 0.52;
+      } else if (style > 2.5) {
+        // Distant misty horizon peaks: warm aged golden-ochre silhouette dissolving softly into sky!
+        blueMask = 0.0;
+      }
+      col = mix(col, azCol * (1.0 - inkStrength * 0.32 - gullyInk * 0.22), wBlue * clamp(blueMask, 0.0, 0.95));
 
-      // Stage 4: Signature Intense Azurite Peak Crowns & Moss Dots (石青点染与苔点)
-      // Tallest peaks, sharp ridge spines, and distant ranges take jewel-like azurite!
-      float blueElev = smoothstep(20.0, 56.0, elev + warp * 0.65 + ridge * 16.0);
-      float blueSlope = smoothstep(0.28, 0.62, slope) * smoothstep(10.0, 26.0, elev) * 0.48;
-      float farAzurite = farBias * smoothstep(4.0, 28.0, elev) * 0.85;
-      float blueMask = clamp(max(max(blueElev, blueSlope), farAzurite), 0.0, 0.95);
-      vec3 azurite = mix(blueDeep, mix(blueMid, bluePale, farBias * 0.72), clamp(softLight * 0.58 + nMid * 0.3, 0.0, 1.0));
-      azurite += (nGrain - 0.5) * 0.065;
-      vec3 afterBlue = mix(col, azurite, wBlue * blueMask);
+      // Wet golden-brown shoreline contact band right at y ∈ [-0.4, 0.85]
+      float wetBank = (1.0 - smoothstep(0.0, 0.85, elev)) * smoothstep(-1.2, 0.0, elev);
+      col = mix(col, vec3(0.45, 0.31, 0.17), wetBank * 0.42 * wOchre);
 
-      // Northern Song moss dots (攒三聚五墨青苔点) scattered organically along upper ridges & rocky seams
-      float mossCluster = vnoise(vWorldPos.xz * 0.28 + vec2(12.3, -4.7));
-      float mossSpeck   = vnoise(vWorldPos.xz * 1.45 + vec2(2.7, 9.1));
-      float mossMask    = smoothstep(0.62, 0.78, mossCluster) * smoothstep(0.66, 0.82, mossSpeck) * smoothstep(0.18, 0.62, ridge + slope * 0.4) * smoothstep(5.0, 24.0, elev) * (1.0 - farBias * 0.7);
-      afterBlue = mix(afterBlue, vec3(0.06, 0.12, 0.10), mossMask * 0.75 * wBlue);
-      col = afterBlue;
+      // Re-outline silhouette contours cleanly over mineral pigments (复勾提神)
+      col = mix(col, inkDeep, silInk * 0.48 * (0.4 + 0.6 * wFinish));
 
-      // Wet dark-ochre shoreline edge right at y ∈ [-0.2, 0.75]
-      float wetShore = (1.0 - smoothstep(0.0, 0.85, elev)) * smoothstep(-1.5, 0.0, elev);
-      col = mix(col, vec3(0.32, 0.25, 0.17), wetShore * 0.48 * wOchre);
-
-      // Reinforce crisp Song contour ink outline over final mineral layers (复勾提神)
-      col = mix(col, inkDeep, silEdge * 0.58 * (0.4 + 0.6 * wFinish));
-
-      // Gentle Song directional tint & atmospheric warmth (no harsh 3D plastic lighting!)
-      vec3 lighting = mix(uShadowTint, uLightTint, softLight * 0.85 + 0.15);
+      // Warm Song gallery key/fill tinting
+      vec3 lighting = mix(uShadowTint, uLightTint, softLight * 0.80 + 0.20);
       col *= mix(vec3(1.0), lighting, 0.35 + 0.65 * wFinish);
 
-      // Cool moonlight shift when in Moonlit Indigo mode
+      // Moonlit Indigo mood transformation
       if (uNightMode > 0.01) {
-        vec3 moonCol = col * vec3(0.42, 0.56, 0.78);
-        float moonRim = smoothstep(0.35, 0.9, ndl) * 0.22;
-        col = mix(col, moonCol + vec3(0.08, 0.14, 0.22) * moonRim, uNightMode);
+        vec3 moonCol = col * vec3(0.38, 0.54, 0.82);
+        float moonRim = smoothstep(0.3, 0.9, ndl) * 0.24;
+        col = mix(col, moonCol + vec3(0.10, 0.17, 0.28) * moonRim, uNightMode);
       }
 
-      // Authentic layered valley mist & aerial perspective (烟岚云气与三远法)
-      float mistHeight = exp(-max(0.0, elev - 2.0) / (15.5 + farBias * 14.0));
-      float mistBand = mistHeight * (0.42 + 0.58 * fbm(vWorldPos.xz * 0.014 + vec2(uTime * 0.012, 0.0)));
-      float distFog = 1.0 - exp(-pow(dist / 255.0, 1.55));
-      float farSoften = farBias * 0.52 * (1.0 - smoothstep(18.0, 72.0, elev) * 0.48);
-      float totalMist = clamp(max(max(distFog * 0.82, farSoften), mistBand * 0.56) * uMistDensity * (0.28 + 0.72 * wGreen), 0.0, 0.92);
-      vec3 mistTarget = mix(uMistColor, uSkyHorizon, clamp(distFog * 0.65, 0.0, 0.85));
+      // Authentic layered silk mist & aerial perspective (烟岚云气与三远法)
+      float mistHeight = exp(-max(0.0, elev - 2.0) / (15.0 + farBias * 18.0));
+      float mistCloud = mistHeight * (0.36 + 0.64 * fbm(vWorldPos.xz * 0.015 + vec2(uTime * 0.012, 0.0)));
+      float distFog = 1.0 - exp(-pow(dist / 275.0, 1.55));
+      // Distant style=3 back-range peaks glow warmly in aged silk mist!
+      float distantVeil = style > 2.5 ? (0.56 + 0.28 * (1.0 - hFrac)) : farBias * 0.38;
+      float totalMist = clamp(max(max(distFog * 0.78, distantVeil), mistCloud * 0.38) * uMistDensity * (0.25 + 0.75 * wGreen), 0.0, 0.90);
+      vec3 mistTarget = style > 2.5
+        ? mix(uSilkBase * 1.04, uSkyHorizon, 0.55)
+        : mix(uMistColor, uSkyHorizon, clamp(distFog * 0.65, 0.0, 0.88));
       col = mix(col, mistTarget, totalMist);
 
-      // Subtle silk weave across close & mid painting
-      col += silkWeave(gl_FragCoord.xy) * (0.85 - distFog * 0.35);
-
+      col += silkWeave(gl_FragCoord.xy) * (0.8 - distFog * 0.35);
       fragColor = vec4(col, 1.0);
     }
   `;
 
-  // 3. Calm Northern Song River Water Shader (Shoreline foam, reflections, gongbi ripples!)
+  // 3. Shimmering Planar-Reflected Song River Water Shader (Live FBO Reflection + Golden Ripples + Foam!)
   const WATER_VS = /* glsl */ `#version 300 es
     precision highp float;
     layout(location = 0) in vec3 aPos;
     uniform mat4 uVP;
+    uniform mat4 uReflVP;
     uniform float uTime;
     out vec3 vWorldPos;
+    out vec4 vReflClip;
     void main() {
       vec3 p = aPos;
-      p.y += sin(p.x * 0.16 + uTime * 0.9) * 0.045 + cos(p.z * 0.21 + uTime * 0.75) * 0.04;
+      p.y += sin(p.x * 0.18 + uTime * 1.05) * 0.04 + cos(p.z * 0.24 + uTime * 0.85) * 0.035;
       vWorldPos = p;
+      vReflClip = uReflVP * vec4(p, 1.0);
       gl_Position = uVP * vec4(p, 1.0);
     }
   `;
@@ -284,17 +319,18 @@
   const WATER_FS = /* glsl */ `#version 300 es
     precision highp float;
     in vec3 vWorldPos;
+    in vec4 vReflClip;
     out vec4 fragColor;
 
+    uniform sampler2D uHeightMap;
+    uniform sampler2D uReflectTex;
+    uniform vec4 uHeightBounds;
     uniform vec3 uCamPos;
     uniform vec3 uSunDir;
     uniform vec3 uSkyHorizon;
-    uniform vec3 uSkyMid;
     uniform vec3 uMistColor;
     uniform vec3 uSunColor;
     uniform vec3 uSilkBase;
-    uniform sampler2D uHeightMap;
-    uniform vec4 uHeightBounds; // [xMin, xMax, zMin, zMax]
     uniform float uTime;
     uniform float uStage;
     uniform float uMistDensity;
@@ -308,104 +344,109 @@
       vec3 L = normalize(uSunDir);
       float dist = length(uCamPos - vWorldPos);
 
-      // Sample analytical shore height texture for shallow jade water & crisp shoreline ripples
-      vec2 uv = (xz - vec2(uHeightBounds.x, uHeightBounds.z)) / vec2(uHeightBounds.y - uHeightBounds.x, uHeightBounds.w - uHeightBounds.z);
-      float rawH = 0.0;
-      if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
-        rawH = texture(uHeightMap, uv).r * 12.0 - 4.0;
-      } else {
-        rawH = -3.4;
-      }
+      // Sample analytical shore height texture for shallow jade water & crisp shoreline foam
+      vec2 huv = (xz - vec2(uHeightBounds.x, uHeightBounds.z)) / vec2(uHeightBounds.y - uHeightBounds.x, uHeightBounds.w - uHeightBounds.z);
+      float rawH = (huv.x >= 0.0 && huv.x <= 1.0 && huv.y >= 0.0 && huv.y <= 1.0)
+        ? texture(uHeightMap, huv).r * 12.0 - 4.0
+        : -3.6;
       float depth = max(0.0, -rawH);
-      float shoreMask = 1.0 - smoothstep(0.0, 2.2, depth);
+      float shoreMask = 1.0 - smoothstep(0.0, 2.3, depth);
 
-      // Delicate animated Song horizontal water ripples (工笔细波纹)
-      float r1 = sin(xz.y * 0.72 + vnoise(xz * 0.14 + vec2(uTime * 0.16, 0.0)) * 5.0 - uTime * 0.45);
-      float r2 = sin(xz.x * 0.24 - xz.y * 0.48 + uTime * 0.28);
-      float rippleLine = smoothstep(0.76, 0.94, r1 * 0.65 + r2 * 0.35);
+      // Authentic Song fine horizontal animated water ripples (金波细水纹 — organic FBM, zero zebra striping!)
+      float wNoise = fbm(xz * 0.14 + vec2(uTime * 0.10, -uTime * 0.06));
+      float fineN  = vnoise(vec2(xz.x * 0.22, xz.y * 0.95) + vec2(uTime * 0.18, -uTime * 0.12));
+      float wave1 = sin(xz.y * 0.85 + wNoise * 6.5 - uTime * 0.55);
+      float wave2 = (fineN - 0.5) * 2.0;
+      float rippleRidge = smoothstep(0.58, 0.92, wave1 * 0.55 + fineN * 0.55);
 
-      // Gentle mineral jade-silk river base tone
+      // Sample REAL-TIME Planar Mirror Reflection FBO (exact projective uReflVP, gentle organic shimmer!)
+      vec2 reflUv = (vReflClip.xy / max(0.001, vReflClip.w)) * 0.5 + 0.5;
+      vec2 distort = vec2(wave2 * 0.0036, wave1 * 0.0052 + wave2 * 0.0024) * clamp(1.0 - dist / 240.0, 0.20, 1.0);
+      vec3 reflCol = texture(uReflectTex, clamp(reflUv + distort, 0.002, 0.998)).rgb;
+
+      // Translucent mineral jade-gold river base tone
       float wColor = clamp(uStage - 1.0, 0.0, 1.0);
-      vec3 shallowCol = mix(vec3(0.46, 0.56, 0.48), vec3(0.56, 0.54, 0.40), 0.38);
-      vec3 deepCol    = vec3(0.32, 0.46, 0.46);
-      vec3 waterCol   = mix(shallowCol, deepCol, smoothstep(0.2, 2.8, depth));
+      vec3 shallowCol = vec3(0.46, 0.56, 0.42);
+      vec3 deepCol    = vec3(0.24, 0.45, 0.42);
+      vec3 waterBase  = mix(shallowCol, deepCol, smoothstep(0.25, 2.6, depth));
 
-      // Fresnel sky reflection (mirror-calm Song river!)
-      float fresnel = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.8);
-      vec3 reflSky = mix(uSkyHorizon, uSkyMid, clamp(0.18 + (1.0 - V.y) * 0.25, 0.0, 1.0));
-      waterCol = mix(waterCol, reflSky, clamp(fresnel * 0.62 + 0.18, 0.0, 0.78));
+      // Blend rich real-time mirrored mountain & bridge reflections!
+      float fresnel = clamp(0.28 + 0.56 * pow(1.0 - clamp(V.y, 0.0, 1.0), 2.2), 0.28, 0.84);
+      vec3 waterCol = mix(waterBase, reflCol, fresnel);
 
-      // Stage 1: pure antique silk water expanse with fine ink ripple ticks
+      // Stage 1: pure antique silk river expanse with fine ink ripple strokes
       vec3 silkWater = uSilkBase * 0.985;
-      silkWater = mix(silkWater, vec3(0.28, 0.24, 0.18), rippleLine * 0.14);
+      silkWater = mix(silkWater, vec3(0.28, 0.23, 0.16), rippleRidge * 0.16);
+      vec3 col = mix(silkWater, waterCol, wColor * 0.94);
 
-      vec3 col = mix(silkWater, waterCol, wColor * 0.9);
+      // Sparkling golden silk wave crests catching the sun/moon!
+      vec3 wNorm = normalize(vec3(wave2 * 0.08, 1.0, wave1 * 0.10));
+      float sunGlint = pow(max(0.0, dot(reflect(-L, wNorm), V)), 64.0);
+      col += uSunColor * (rippleRidge * 0.14 + sunGlint * 0.34) * (0.25 + 0.75 * wColor);
 
-      // Crisp pale silk ripple shimmer lines catching soft sun/moon light (subtle, never harsh spotlight!)
-      float sunGlint = pow(max(0.0, dot(reflect(-L, normalize(vec3(r2 * 0.04, 1.0, r1 * 0.05))), V)), 72.0);
-      col += uSunColor * (rippleLine * 0.072 + sunGlint * 0.24) * (0.3 + 0.7 * wColor);
-
-      // Delicate lapping white shoreline foam & ripple rings right against sandbars & pilings
-      float lapWave = sin(depth * 9.0 - uTime * 1.4 + vnoise(xz * 0.6) * 2.0) * 0.5 + 0.5;
-      float foam = shoreMask * smoothstep(0.3, 0.85, lapWave) * (1.0 - smoothstep(0.95, 1.6, depth));
-      col = mix(col, uMistColor * 1.05, foam * 0.42 * wColor);
-
-      // Subtle teal mountain shadow reflection near north shore
-      float mountainShadow = smoothstep(-28.0, 18.0, -xz.y) * (1.0 - smoothstep(22.0, 95.0, abs(xz.x)));
-      col = mix(col, vec3(0.18, 0.34, 0.36), mountainShadow * 0.14 * wColor);
+      // Delicate foaming ripples lapping every sandy shore & boulder
+      float lapWave = sin(depth * 9.5 - uTime * 1.5 + vnoise(xz * 0.55) * 2.2) * 0.5 + 0.5;
+      float foam = shoreMask * smoothstep(0.25, 0.82, lapWave) * (1.0 - smoothstep(0.9, 1.65, depth));
+      col = mix(col, uMistColor * 1.08, foam * 0.48 * wColor);
 
       if (uNightMode > 0.01) {
-        col = mix(col, col * vec3(0.38, 0.52, 0.76) + uSunColor * sunGlint * 0.22, uNightMode);
+        col = mix(col, col * vec3(0.45, 0.60, 0.84) + uSunColor * sunGlint * 0.24, uNightMode * 0.55);
       }
 
-      // Distance haze dissolving river seamlessly into silk horizon
-      float distFog = 1.0 - exp(-pow(dist / 245.0, 1.55));
-      col = mix(col, mix(uMistColor, uSkyHorizon, 0.65), clamp(distFog * 0.92 * uMistDensity, 0.0, 0.95));
+      // Seamless horizon mist dissolve
+      float distFog = 1.0 - exp(-pow(dist / 260.0, 1.55));
+      col = mix(col, mix(uMistColor, uSkyHorizon, 0.68), clamp(distFog * 0.92 * uMistDensity, 0.0, 0.95));
 
-      col += silkWeave(gl_FragCoord.xy) * 0.75;
+      col += silkWeave(gl_FragCoord.xy) * 0.65;
       fragColor = vec4(col, 1.0);
     }
   `;
 
-  // 4. Painterly Northern Song Architecture, Bridge, Flora & Boats Shader
-  const PROP_VS = /* glsl */ `#version 300 es
+  // 4. Textured Gongbi Architecture, Bridge, Boat & Timber Shader
+  const ARCH_VS = /* glsl */ `#version 300 es
     precision highp float;
     layout(location = 0) in vec3 aPos;
     layout(location = 1) in vec3 aNorm;
     layout(location = 2) in vec3 aCol;
-    layout(location = 3) in vec2 aAux; // x = swayWeight, y = flag
+    layout(location = 3) in vec2 aUv;
+    layout(location = 4) in vec2 aAux; // x = swayWeight, y = flag (0=solid, 1=use uArchAtlas, 2=lantern/window glow)
 
     uniform mat4 uVP;
+    uniform mat4 uModel;
     uniform float uTime;
 
     out vec3 vWorldPos;
     out vec3 vNorm;
     out vec3 vCol;
+    out vec2 vUv;
     out float vFlag;
 
     void main() {
-      vec3 p = aPos;
+      vec3 p = (uModel * vec4(aPos, 1.0)).xyz;
       if (aAux.x > 0.001) {
         float ph = p.x * 0.35 + p.z * 0.27;
-        p.x += sin(uTime * 1.45 + ph) * 0.22 * aAux.x;
-        p.z += cos(uTime * 1.15 + ph * 0.8) * 0.16 * aAux.x;
+        p.x += sin(uTime * 1.55 + ph) * 0.24 * aAux.x;
+        p.z += cos(uTime * 1.2 + ph * 0.8) * 0.16 * aAux.x;
       }
       vWorldPos = p;
-      vNorm = normalize(aNorm);
+      vNorm = normalize(mat3(uModel) * aNorm);
       vCol = aCol;
+      vUv = aUv;
       vFlag = aAux.y;
       gl_Position = uVP * vec4(p, 1.0);
     }
   `;
 
-  const PROP_FS = /* glsl */ `#version 300 es
+  const ARCH_FS = /* glsl */ `#version 300 es
     precision highp float;
     in vec3 vWorldPos;
     in vec3 vNorm;
     in vec3 vCol;
+    in vec2 vUv;
     in float vFlag;
     out vec4 fragColor;
 
+    uniform sampler2D uArchAtlas;
     uniform vec3 uCamPos;
     uniform vec3 uSunDir;
     uniform vec3 uMistColor;
@@ -415,11 +456,10 @@
     uniform float uStage;
     uniform float uMistDensity;
     uniform float uNightMode;
-
-    ${NOISE_GLSL}
+    uniform float uClipY;
 
     void main() {
-      // Smoothly emerge from delicate ink ghosts during stage 4 -> stage 5 (工笔点景成画)
+      if (vWorldPos.y < uClipY) discard;
       float vis = smoothstep(3.2, 4.75, uStage);
       if (vis < 0.03) discard;
 
@@ -430,34 +470,129 @@
       float ndv = clamp(dot(N, V), 0.0, 1.0);
       float dist = length(uCamPos - vWorldPos);
 
-      // Soft gongbi two-tone painterly shade (zero plastic specular!)
-      float shade = smoothstep(-0.25, 0.55, ndl);
-      vec3 lit = vCol * mix(uShadowTint * 0.92, uLightTint * 1.08, shade * 0.72 + 0.28);
-
-      // Delicate Chinese ink outline around timber beams, eaves, sails & foliage crowns
-      float inkRim = (1.0 - smoothstep(0.08, 0.28, ndv)) * 0.34;
-      vec3 col = mix(lit, vec3(0.10, 0.08, 0.05), inkRim);
-
-      // Warm glowing paper lanterns / temple windows at dusk & moonlight!
-      if (vFlag > 0.5 && uNightMode > 0.2) {
-        col = mix(col, vec3(1.0, 0.76, 0.38) * 1.35, uNightMode * 0.9);
-      } else if (uNightMode > 0.01) {
-        col = mix(col, col * vec3(0.46, 0.58, 0.78), uNightMode);
+      vec3 baseCol = vCol;
+      if (vFlag > 0.5 && vFlag < 1.5) {
+        vec3 texCol = texture(uArchAtlas, vUv).rgb;
+        baseCol = texCol * vCol;
       }
 
-      // Soft height-mist blending
-      float mistH = exp(-max(0.0, vWorldPos.y - 2.0) / 16.0);
-      float distFog = 1.0 - exp(-pow(dist / 255.0, 1.55));
-      float totalFog = clamp(max(distFog * 0.85, mistH * 0.26) * uMistDensity, 0.0, 0.92);
-      col = mix(col, mix(uMistColor, uSkyHorizon, clamp(distFog * 0.7, 0.0, 0.88)), totalFog);
+      // Warm Song architectural diffuse + subtle wood sheen on horizontal sunlit planks
+      float shade = smoothstep(-0.28, 0.65, ndl);
+      vec3 lit = baseCol * mix(uShadowTint * 0.88, uLightTint * 1.10, shade * 0.74 + 0.26);
 
-      // Fade smoothly to pale ink wash before fully appearing in stage 5
+      // Subtle gongbi ink edge outlining timber joinery & roof eaves
+      float inkRim = (1.0 - smoothstep(0.06, 0.25, ndv)) * 0.30;
+      vec3 col = mix(lit, vec3(0.11, 0.08, 0.05), inkRim);
+
+      // Warm glowing paper lanterns & automatic warm interior lattice-pane glow at Dusk & Moonlight!
+      if (vFlag > 1.5) {
+        float glow = 0.28 + uNightMode * 0.95;
+        col = mix(col, vec3(1.0, 0.80, 0.42) * 1.38, clamp(glow * (uNightMode > 0.1 ? 1.0 : 0.26), 0.0, 1.0));
+      } else if (uNightMode > 0.01) {
+        // Detect bright warm silk-paper panes inside UV.LATTICE (u < 0.5, v > 0.5) so windows glow from within at night!
+        float isLatticeUv = step(vUv.x, 0.49) * step(0.51, vUv.y) * step(0.5, vFlag);
+        float paperBright = smoothstep(0.68, 0.84, baseCol.r) * smoothstep(0.62, 0.80, baseCol.g);
+        float paneGlow = isLatticeUv * paperBright * smoothstep(0.18, 0.85, uNightMode);
+        vec3 moonArch = mix(col, col * vec3(0.45, 0.58, 0.80), uNightMode);
+        col = mix(moonArch, vec3(1.0, 0.76, 0.36) * 1.18, paneGlow * 0.88);
+      }
+
+      float mistH = exp(-max(0.0, vWorldPos.y - 2.0) / 16.0);
+      float distFog = 1.0 - exp(-pow(dist / 260.0, 1.55));
+      float totalFog = clamp(max(distFog * 0.84, mistH * 0.22) * uMistDensity, 0.0, 0.92);
+      col = mix(col, mix(uMistColor, uSkyHorizon, clamp(distFog * 0.68, 0.0, 0.88)), totalFog);
+
       col = mix(uMistColor * 0.92, col, vis);
       fragColor = vec4(col, vis);
     }
   `;
 
-  // 5. Animated Waterfall & Mountain Brook Silk Threads Shader
+  // 5. Crisp Alpha-Cutout Gongbi Botanical Foliage, Plaque & Song Traveller Sprite Shader!
+  const FOLIAGE_VS = /* glsl */ `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec3 aPos;
+    layout(location = 1) in vec3 aNorm;
+    layout(location = 2) in vec3 aCol;
+    layout(location = 3) in vec2 aUv;
+    layout(location = 4) in vec2 aAux; // x = swayWeight, y = flag (0=foliage, 1=plaque/figure no-sway)
+
+    uniform mat4 uVP;
+    uniform float uTime;
+
+    out vec3 vWorldPos;
+    out vec3 vNorm;
+    out vec3 vCol;
+    out vec2 vUv;
+    out float vFlag;
+
+    void main() {
+      vec3 p = aPos;
+      if (aAux.x > 0.001) {
+        float ph = p.x * 0.42 + p.z * 0.35 + p.y * 0.2;
+        p.x += sin(uTime * 1.6 + ph) * 0.28 * aAux.x;
+        p.z += cos(uTime * 1.25 + ph * 0.75) * 0.20 * aAux.x;
+      }
+      vWorldPos = p;
+      vNorm = normalize(aNorm);
+      vCol = aCol;
+      vUv = aUv;
+      vFlag = aAux.y;
+      gl_Position = uVP * vec4(p, 1.0);
+    }
+  `;
+
+  const FOLIAGE_FS = /* glsl */ `#version 300 es
+    precision highp float;
+    in vec3 vWorldPos;
+    in vec3 vNorm;
+    in vec3 vCol;
+    in vec2 vUv;
+    in float vFlag;
+    out vec4 fragColor;
+
+    uniform sampler2D uFoliageAtlas;
+    uniform vec3 uCamPos;
+    uniform vec3 uSunDir;
+    uniform vec3 uMistColor;
+    uniform vec3 uSkyHorizon;
+    uniform vec3 uLightTint;
+    uniform vec3 uShadowTint;
+    uniform float uStage;
+    uniform float uMistDensity;
+    uniform float uNightMode;
+    uniform float uClipY;
+
+    void main() {
+      if (vWorldPos.y < uClipY) discard;
+      float vis = vFlag > 1.5 ? smoothstep(2.8, 4.1, uStage) : smoothstep(3.2, 4.75, uStage);
+      if (vis < 0.05) discard;
+
+      vec4 tex = texture(uFoliageAtlas, vUv);
+      if (tex.a < 0.42) discard;
+
+      vec3 V = normalize(uCamPos - vWorldPos);
+      vec3 L = normalize(uSunDir);
+      float dist = length(uCamPos - vWorldPos);
+
+      // Soft backlit botanical shading + gentle sun illumination (never harsh black backfaces!)
+      float twoSided = abs(dot(normalize(vNorm), L)) * 0.45 + 0.55;
+      float backlit = pow(max(0.0, dot(-L, V)), 2.5) * 0.22 * (vFlag < 0.5 ? 1.0 : 0.0);
+      vec3 col = tex.rgb * vCol * mix(uShadowTint * 0.92, uLightTint * 1.08, twoSided) + vec3(0.28, 0.25, 0.14) * backlit;
+
+      if (uNightMode > 0.01) {
+        col = mix(col, col * vec3(0.42, 0.56, 0.80), uNightMode);
+      }
+
+      float mistH = exp(-max(0.0, vWorldPos.y - 2.0) / 16.0);
+      float distFog = 1.0 - exp(-pow(dist / 260.0, 1.55));
+      float totalFog = clamp(max(distFog * 0.84, mistH * 0.22) * uMistDensity, 0.0, 0.92);
+      col = mix(col, mix(uMistColor, uSkyHorizon, clamp(distFog * 0.68, 0.0, 0.88)), totalFog);
+
+      fragColor = vec4(col, 1.0);
+    }
+  `;
+
+  // 6. Animated Multi-Strand Waterfall, Stepped Weir Rapids & Brook Shader
   const WATERFALL_VS = /* glsl */ `#version 300 es
     precision highp float;
     layout(location = 0) in vec3 aPos;
@@ -481,31 +616,31 @@
     uniform float uTime;
     uniform float uStage;
     uniform vec3 uMistColor;
-    uniform vec3 uCamPos;
     uniform float uNightMode;
+    uniform float uClipY;
 
     ${NOISE_GLSL}
 
     void main() {
-      float vis = smoothstep(3.6, 4.9, uStage);
+      if (vWorldPos.y < uClipY) discard;
+      float vis = smoothstep(3.5, 4.85, uStage);
       if (vis < 0.02) discard;
 
-      // Flowing parallel gongbi mineral-white water threads
-      float s1 = vnoise(vec2(vUv.x * 16.0, vUv.y * 5.0 - uTime * 2.4));
-      float s2 = vnoise(vec2(vUv.x * 28.0 + 3.7, vUv.y * 9.0 - uTime * 3.8));
-      float strands = smoothstep(0.28, 0.78, s1 * 0.62 + s2 * 0.38);
+      float s1 = vnoise(vec2(vUv.x * 20.0, vUv.y * 6.0 - uTime * 2.8));
+      float s2 = vnoise(vec2(vUv.x * 36.0 + 4.1, vUv.y * 11.0 - uTime * 4.4));
+      float strands = smoothstep(0.24, 0.78, s1 * 0.6 + s2 * 0.4);
 
       float edgeFade = sin(vUv.x * 3.14159265);
-      float topBot = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.85, vUv.y);
-      float alpha = (0.34 + 0.56 * strands) * smoothstep(0.05, 0.35, edgeFade) * topBot * vis;
+      float topBot = smoothstep(0.0, 0.09, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
+      float alpha = (0.38 + 0.58 * strands) * smoothstep(0.04, 0.30, edgeFade) * topBot * vis;
 
-      vec3 foamCol = mix(vec3(0.95, 0.92, 0.84), vec3(0.76, 0.86, 0.94), uNightMode * 0.7);
-      vec3 col = mix(uMistColor * 0.95, foamCol, 0.55 + 0.45 * strands);
+      vec3 foamCol = mix(vec3(0.97, 0.94, 0.86), vec3(0.76, 0.87, 0.96), uNightMode * 0.72);
+      vec3 col = mix(uMistColor * 0.95, foamCol, 0.58 + 0.42 * strands);
       fragColor = vec4(col, alpha);
     }
   `;
 
-  // 6. Layered Drifting Silk Valley Mist Ribbons Shader
+  // 7. Layered Drifting Silk Valley Mist Ribbons
   const MIST_VS = /* glsl */ `#version 300 es
     precision highp float;
     layout(location = 0) in vec3 aPos;
@@ -538,41 +673,36 @@
     uniform vec3 uMistColor;
     uniform vec3 uCamPos;
     uniform float uMistDensity;
+    uniform float uClipY;
 
     ${NOISE_GLSL}
 
     void main() {
+      if (vWorldPos.y < uClipY) discard;
       float vis = smoothstep(1.8, 3.6, uStage);
       if (vis < 0.02) discard;
 
       float dist = length(uCamPos - vWorldPos);
-      // Softly fade mist right around the camera so flying through clouds feels dreamy, never jarring
       float camFade = smoothstep(8.0, 28.0, dist);
-
       vec2 centered = vUv * 2.0 - 1.0;
       float radial = clamp(1.0 - dot(centered, centered), 0.0, 1.0);
       radial = radial * radial;
 
       float wisp = fbm(vec2(vUv.x * 3.8 + uTime * 0.035, vUv.y * 2.4 - uTime * 0.012));
-      float a = radial * smoothstep(0.26, 0.78, wisp) * vAlpha * uMistDensity * vis * camFade;
+      float a = radial * smoothstep(0.28, 0.78, wisp) * vAlpha * uMistDensity * vis * camFade;
       if (a < 0.005) discard;
-      fragColor = vec4(uMistColor * 1.03, a);
+      fragColor = vec4(uMistColor * 1.04, a);
     }
   `;
 
   global.QLJS3D = global.QLJS3D || {};
   global.QLJS3D.shaders = {
-    SKY_VS,
-    SKY_FS,
-    TERRAIN_VS,
-    TERRAIN_FS,
-    WATER_VS,
-    WATER_FS,
-    PROP_VS,
-    PROP_FS,
-    WATERFALL_VS,
-    WATERFALL_FS,
-    MIST_VS,
-    MIST_FS,
+    SKY_VS, SKY_FS,
+    MOUNTAIN_VS, MOUNTAIN_FS,
+    WATER_VS, WATER_FS,
+    ARCH_VS, ARCH_FS,
+    FOLIAGE_VS, FOLIAGE_FS,
+    WATERFALL_VS, WATERFALL_FS,
+    MIST_VS, MIST_FS,
   };
 })(window);
