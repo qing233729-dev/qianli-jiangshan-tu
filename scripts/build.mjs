@@ -41,7 +41,7 @@ fs.writeFileSync(outPath, html, 'utf8');
 const siteStyles = fs.readFileSync(path.join(srcDir, 'site.css'), 'utf8');
 const site = html
   .replace('</style>', siteStyles + '</style>')
-  .replace('</h1>', ' <a href="./cascade.html">双瀑溪桥 ↗</a></h1>');
+  .replace('</h1>', ' <a href="./cascade.html">双瀑溪桥</a> <a href="./cascade.html#tour">入画 ↗</a></h1>');
 fs.writeFileSync(path.join(rootDir, 'index.html'), site, 'utf8');
 
 const kb = (Buffer.byteLength(html, 'utf8') / 1024).toFixed(1);

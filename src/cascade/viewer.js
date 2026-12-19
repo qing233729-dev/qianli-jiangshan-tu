@@ -6,6 +6,7 @@
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const cameras=[[640,400,1],[688,185,2.44],[580,540,4.28],[641,689,4.21],[182,681,5.1],[412,720,3.9]];
   const cam={x:640,y:400,z:1};
+  let touring=false,started=false,flat=false,flatPlaying=false,flatRaf=0,flatAt=0,flatLast=0,nextSpot=0;
   let vw,vh,fit,frame=0,selected=0,dimensions=0;
   const zoomMax=()=>Math.max(8,Math.min(18,4/fit));
   function limit(c) {
@@ -37,6 +38,7 @@
     draw();
   }
   function set(target,id=-1,duration=0){
+    if(flat)stopFlat();
     selected=id;
     limit(target);
     cancelAnimationFrame(frame);
@@ -138,9 +140,12 @@
   locator.onpointerdown=e=>{locator.setPointerCapture(e.pointerId);moveTo(e)};
   locator.onpointermove=e=>{if(locator.hasPointerCapture(e.pointerId))moveTo(e)};
   window.addEventListener('keydown',e=>{
-    if($('info').open||e.ctrlKey||e.metaKey||e.altKey) return;
+    if(touring||$('info').open||e.ctrlKey||e.metaKey||e.altKey) return;
     const key=e.key.toLowerCase();
-    if(key==='h') quiet(!document.body.classList.contains('quiet'));
+    if(key==='t') $('enter').click();
+    else if(flat&&key==='escape')stopFlat();
+    else if(flat&&key===' ')$('flatPlay').click();
+    else if(key==='h') quiet(!document.body.classList.contains('quiet'));
     else if(key==='escape') quiet(false);
     else if(/^[0-5]$/.test(key)) locate(Number(key));
     else if(key==='+'||key==='=') zoom(cam.z*1.22);
@@ -201,6 +206,8 @@
     }
   }
   function start(){
+    if(started)return;
+    started=true;
     if(!window.Worker||!window.OffscreenCanvas) return fallback();
     const blob=new Blob([$('painter').textContent],{type:'text/javascript'});
     const url=URL.createObjectURL(blob);
@@ -211,9 +218,54 @@
         else report(data.step,data.s);
       };
       worker.onerror=()=>{worker.terminate();fallback()};
-      worker.postMessage(scale);;
+      worker.postMessage(scale);
     }catch{fallback()}
     finally{URL.revokeObjectURL(url)}
   }
-  start();
+  // 浏览器不具备三维上下文时，在原作上连续游览，所有静态操作仍保留。
+  const flatRoute=[[640,400,1],[706,165,2.79],[643,348,3.19],[574,557,4.4],
+    [641,682,5],[615,741,5.8],[403,721,4.12],[181,680,5],[238,626,3.2],[640,400,1]];
+  function flatTick(now){
+    if(!flat)return;
+    if(flatPlaying&&didShow&&flatLast&&!document.hidden)flatAt+=clamp((now-flatLast)/8500,0,.02);
+    flatLast=now;
+    const step=flatAt%(flatRoute.length-1),i=Math.floor(step),t=ease(step-i);
+    const [x,y,z]=flatRoute[i].map((n,k)=>mix(n,flatRoute[i+1][k],t));
+    Object.assign(cam,{x,y,z});draw();
+    if(flatPlaying)flatRaf=requestAnimationFrame(flatTick);
+  }
+  function stopFlat(){
+    flat=flatPlaying=false;$('flatTrip').hidden=true;cancelAnimationFrame(flatRaf);
+  }
+  $('flatPlay').onclick=()=>{
+    flatPlaying=!flatPlaying;flatLast=0;cancelAnimationFrame(flatRaf);
+    $('flatPlay').textContent=flatPlaying?'暂停':'继续';
+    if(flatPlaying)flatRaf=requestAnimationFrame(flatTick);
+  };
+  $('flatStop').onclick=stopFlat;
+  function exit(){
+    if(location.hash==='#tour')history.replaceState(null,'',location.href.split('#')[0]);
+    tour.close();touring=false;resize();start();$('enter').focus({preventScroll:true});
+  }
+  const tour=createTour($,exit,()=>{
+    exit();
+    flat=true;flatPlaying=!reduced.matches;flatAt=flatLast=0;selected=-1;
+    $('flatTrip').hidden=false;$('flatPlay').textContent=flatPlaying?'暂停':'继续';
+    flatRaf=requestAnimationFrame(flatTick);
+  });
+  function navigate(){
+    if(location.hash==='#tour'){
+      if(touring)return;
+      if($('info').open)$('info').close();
+      stopFlat();cancelAnimationFrame(frame);
+      touring=true;tour.open(nextSpot);nextSpot=0;
+    }else if(touring)exit();
+    else start();
+  }
+  $('enter').onclick=()=>{
+    nextSpot=Math.max(0,selected);
+    location.hash='tour';
+  };
+  addEventListener('hashchange',navigate);
+  navigate();
 })();

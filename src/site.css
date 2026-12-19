@@ -8,7 +8,13 @@
   white-space: nowrap;
 }
 .plaque-text a:hover { color: var(--gold-bright); }
-@media (max-width: 990px) {
+.plaque-text a[href$="#tour"] {
+  color: #f8d9a0;
+  padding: 3px 5px;
+  background: #883d2d;
+  text-decoration: none;
+}
+@media (max-width: 1070px) {
   .top-actions {
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -25,5 +31,10 @@
   .plaque-text a { display: inline-block; padding: 5px 1px; }
 }
 @media (max-width: 760px) and (max-height: 490px) {
-  .top-actions { left: 264px; top: 12px; justify-content: flex-end; }
+  .top-actions { left: 298px; top: 12px; justify-content: flex-end; }
+  .top-actions .pill-btn { padding: 4px 5px; }
+  .bottom-dock { padding: 7px 10px; gap: 5px; bottom: 7px; }
+  .dock-row { gap: 4px; }
+  .chip { padding: 2px 5px; font-size: 11px; }
+  .minimap-wrap { height: 24px; }
 }

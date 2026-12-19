@@ -403,7 +403,13 @@ body.ui-hidden #show-ui-btn:hover {
   white-space: nowrap;
 }
 .plaque-text a:hover { color: var(--gold-bright); }
-@media (max-width: 990px) {
+.plaque-text a[href$="#tour"] {
+  color: #f8d9a0;
+  padding: 3px 5px;
+  background: #883d2d;
+  text-decoration: none;
+}
+@media (max-width: 1070px) {
   .top-actions {
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -420,7 +426,12 @@ body.ui-hidden #show-ui-btn:hover {
   .plaque-text a { display: inline-block; padding: 5px 1px; }
 }
 @media (max-width: 760px) and (max-height: 490px) {
-  .top-actions { left: 264px; top: 12px; justify-content: flex-end; }
+  .top-actions { left: 298px; top: 12px; justify-content: flex-end; }
+  .top-actions .pill-btn { padding: 4px 5px; }
+  .bottom-dock { padding: 7px 10px; gap: 5px; bottom: 7px; }
+  .dock-row { gap: 4px; }
+  .chip { padding: 2px 5px; font-size: 11px; }
+  .minimap-wrap { height: 24px; }
 }
 </style>
 </head>
@@ -437,7 +448,7 @@ body.ui-hidden #show-ui-btn:hover {
   <div class="title-plaque ui-chrome">
     <div class="plaque-seal">青绿<br />数绘</div>
     <div class="plaque-text">
-      <h1>千里江山图 <a href="./cascade.html">双瀑溪桥 ↗</a></h1>
+      <h1>千里江山图 <a href="./cascade.html">双瀑溪桥</a> <a href="./cascade.html#tour">入画 ↗</a></h1>
       <p>北宋 · 王希孟意象选段 · 长桥水亭与主峰叠翠</p>
     </div>
   </div>

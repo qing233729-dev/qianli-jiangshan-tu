@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <link rel="icon" href="data:,">
   <meta name="theme-color" content="#161b19">
-  <title>千里江山图 · 双瀑溪桥｜局部临摹</title>
+  <title>千里江山图 · 双瀑溪桥｜局部临摹与实时游览</title>
   <style>/* STYLE */</style>
 </head>
 <body>
@@ -20,6 +20,7 @@
       <h1>千里江山图</h1><span class="divider"></span><span class="section">双瀑溪桥</span>
     </div>
     <div class="tools">
+      <button id="enter" title="进入实时山水游览 (T)"><svg viewBox="0 0 24 24"><path d="M2 19 9 6l5 8 3-5 5 10H2zM6 12l3-1 2 1"/><circle cx="16" cy="5" r="2"/></svg><span>入画</span></button>
       <button id="notes" title="画记与操作" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 3v18M12 7h4m-4 4h4"/></svg><span>画记</span></button>
       <button id="save" title="保存完整画心 PNG" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>存画</span></button>
       <button id="hide" title="隐藏工具栏 (H)"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg><span>净览</span></button>
@@ -31,6 +32,8 @@
     </div>
     <div id="loading" role="status"><b>双瀑溪桥</b><span id="wash">铺绢</span><progress max="6" value="0"></progress></div>
   </main>
+  <div id="flatTrip" hidden><span>WebGL 2 不可用 · 平面导览</span><button id="flatPlay">暂停</button><button id="flatStop">结束</button></div>
+  <!-- TOUR -->
   <button id="show" title="显示工具栏 (H)" aria-label="显示工具栏"><svg viewBox="0 0 24 24"><path d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"/></svg></button>
   <footer>
     <div class="zoom">
@@ -60,6 +63,7 @@
     <p>顺着峰顶的石青往下看，山腰隐进了雾里。两线瀑水在林间露面，过了木桥，又从叠石间跌进江中。沿岸往左，能在屋檐下找到一轮水车。</p>
     <p>这幅局部临摹依照原卷的山形和景物布局，以代码绘出皴笔、点叶、界画和绢纹。色彩略作提亮。双瀑溪桥是为这段画面所取的名字。</p>
     <hr>
+    <p class="guide">点「入画」实时游览。全景从江面启程，看局部时可直接进入对应的景点。按 Esc 回到画卷。</p>
     <p class="guide">滚轮或双指缩放，拖动画面移卷。双击可放大或回到全景。按 1 至 5 看局部，按 0 复位，H 隐藏工具栏。存画可导出不含界面的整幅 PNG。</p>
   </dialog>
   <noscript>请启用 JavaScript 以绘制画卷。</noscript>
