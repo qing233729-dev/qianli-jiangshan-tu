@@ -4,7 +4,7 @@
   'use strict';
 
   const { createRNG, hexRGB } = global.QLJS3D.math;
-  const { getTerrainHeight, SCULPTED_PEAKS } = global.QLJS3D.terrain;
+  const { getTerrainHeight } = global.QLJS3D.terrain;
   const { createMeshBuilder } = global.QLJS3D.gl;
 
   const BARK_DARK = hexRGB('#362618');
@@ -97,7 +97,7 @@
   }
 
   // Build trunks (rendered with ARCH shader) + alpha-cutout botanical cards (rendered with FOLIAGE shader!)
-  function buildFloraAndCards(gl, foliageBuilder) {
+  function buildFloraAndCards(gl, foliageBuilder, crests, navigation) {
     const rng = createRNG(111322);
     const trunkB = createMeshBuilder();
 
@@ -169,30 +169,12 @@
       addGongbiWillow(trunkB, foliageBuilder, wx, wz, rng.range(0.92, 1.12), rng);
     }
 
-    // Authentic clustered Northern Song `攒三聚五` ridge-crest moss/shrub tufts hugging peak summits & shoulders (never isolated mid-face dots!)
-    for (let i = 0; i < SCULPTED_PEAKS.length; i++) {
-      const [cx, cz, baseY, height, rx, rz, style, leanX, leanZ] = SCULPTED_PEAKS[i];
-      if (style === 3 || height < 24) continue;
-      const clusterCount = Math.min(5, Math.floor(height * 0.065));
-      for (let c = 0; c < clusterCount; c++) {
-        const baseV = rng.range(0.68, 0.90);
-        const baseAng = rng.range(0, Math.PI * 2);
-        const dotsInGroup = rng.int(3, 5);
-        for (let d = 0; d < dotsInGroup; d++) {
-          const v = Math.min(0.95, Math.max(0.58, baseV + rng.range(-0.07, 0.07)));
-          const ang = baseAng + rng.range(-0.32, 0.32);
-          const domeTop = Math.pow(Math.cos(v * Math.PI * 0.492), 0.56);
-          const skirtFlare = 0.56 + 0.74 * Math.pow(1.0 - v, 2.25);
-          const profileR = domeTop * skirtFlare * 0.93;
-          const px = cx + Math.cos(ang) * rx * profileR + leanX * Math.pow(v, 1.3);
-          const pz = cz + Math.sin(ang) * rz * profileR + leanZ * Math.pow(v, 1.3);
-          const py = baseY - 2.4 + (height + 2.4) * Math.pow(v, 0.84);
-          const sz = rng.range(1.9, 3.3);
-          foliageBuilder.addFoliageCardCluster(px, py + sz * 0.12, pz, sz, sz * 0.78, 6, [0.95, 1.0, 0.96], {
-            cards: 2, tilt: 0.1, rotOffset: ang, swayBot: 0.04, swayTop: 0.14, flag: 2.0,
-          });
-        }
-      }
+    for (const [x,y,z,h,angle,crown] of crests) {
+      const tile=rng.chance(crown?.87:.57)?14:6;
+      const width=h*(tile===6?1.34:1.14);
+      foliageBuilder.addFoliageCardCluster(x,y+h*(tile===6?.21:.34),z,width,h,tile,[1.06,1.14,.94],{
+        cards:2, tilt:.04, rotOffset:angle+.3, swayBot:0, swayTop:.06, flag:2,
+      });
     }
 
     // Lush low riverside shrub bushes along village beaches, paths & cottage edges!
@@ -221,6 +203,42 @@
           cards: 2, tilt: 0.05, rotOffset: rng.range(0, Math.PI), swayBot: 0.0, swayTop: 0.85,
         });
       }
+    }
+
+    // Bare winter branches, willows and gravel follow the projected mesh,
+    // including the rocks that overhang the analytical shoreline.
+    const bank=createRNG(111345);
+    for(const [cx,cz] of [[-43,1],[-54,-3],[-39,20],[-67,23],[41,-1],[52,1],
+                           [44,19],[63,20],[81,56],[-74,58],[129,20],[159,21]]){
+      for(let i=0;i<16;i++){
+        const x=cx+bank.range(-7,7),z=cz+bank.range(-3.7,3.7);
+        const y=navigation.ground(x,z);
+        if(y<.39||y>6.4||navigation.surface(x,z)>y+1.1||!isTreeClear(x,z))continue;
+        const h=bank.range(1.7,5.6),lean=bank.range(-.27,.25)*h;
+        const bend=[x+lean*.26,y+h*.31,z+.12];
+        const top=[x+lean,y+h*.67,z];
+        trunkB.addTaperedCyl([x,y-.21,z],bend,h*.031,h*.02,BARK_DARK,4);
+        trunkB.addTaperedCyl(bend,top,h*.02,h*.007,BARK_MID,3);
+        const willow=bank.chance(.21);
+        foliageBuilder.addFoliageCardCluster(top[0],y+h*.65,z,h*.95,h*.84,willow?5:14,
+          [1.12,1.14,.97],{cards:2,tilt:.06,rotOffset:bank.range(0,Math.PI),swayBot:0,swayTop:.11});
+      }
+    }
+    const stones=['#275869','#417069','#4c5948','#485138'].map(c=>hexRGB(c));
+    for(let i=0;i<2800;i++){
+      const x=bank.range(-117,169),z=bank.range(-6,70);
+      const y=navigation.ground(x,z);
+      if(y<-.46||y>.78||navigation.surface(x,z)>y+1.25)continue;
+      const r=bank.range(.34,1.24);
+      for(let j=0;j<3;j++){
+        const u=x+r*bank.range(-.88,.88),v=z+r*bank.range(-.65,.65);
+        const b=navigation.ground(u,v),s=r*(1-j*.25);
+        if(b<-.61||b>1.13)continue;
+        trunkB.addEllipsoid(u,b-.06,v,s,s*bank.range(.48,.88),s*.76,stones[i%4],7,4,0,-1);
+      }
+      if(y>-.19&&bank.chance(.74))
+        foliageBuilder.addFoliageCardCluster(x,y+r*.73,z,r*2.34,r*2.13,7,[.89,.98,.91],
+          {cards:2,tilt:.13,rotOffset:bank.range(0,Math.PI),swayBot:0,swayTop:.39});
     }
 
     return {

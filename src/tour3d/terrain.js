@@ -293,7 +293,7 @@
   }
 
   // Build ALL 42+ sculpted fluted Song peaks + 12 azurite river boulders + 360° distant silk horizon peaks!
-  function buildSculptedPeaksMesh(gl, record) {
+  function buildSculptedPeaksMesh(gl, record, crests) {
     const pos = [];
     const norm = [];
     const uv = [];
@@ -311,24 +311,36 @@
       const ribs2 = rng.int(8, 13);
       const farBias = style === 3 ? 0.82 : smoothstep(-85, -150, cz) * 0.62;
 
-      // Precompute grid points so we compute true crisp faceted vertex normals!
+      // Vary the leaning spine, upper shelves and crown separately. Preserve
+      // the measured summit, spillway mouths and the footprint at water level.
+      const form = smoothstep(10,32,height);
+      const lean = rng.range(-.31,.31)*form;
+      const shoulder = rng.range(.38,.83);
+      const capWidth = rng.range(-.32,1.26)*form;
+      const knee = rng.range(.10,.36)*form;
+      const cliff = rng.range(.06,.19)*form;
+      const rise = t => 1-Math.pow(1-t,1.36);
       const grid = [];
       const flutes = [];
       for (let r = 0; r <= rings; r++) {
-        const v = r / rings; // 0 = wide flared base skirt, 1 = craggy summit crest
+        const v = rise(r/rings);
         const row = [];
         const fRow = [];
         // Authentic Northern Song concave talus skirt flaring into foothills + weathered rounded granite dome crest (矾头)!
-        const domeTop = r === rings ? 0 : Math.pow(Math.cos(v * Math.PI * 0.492), 0.56);
-        const skirtFlare = 0.56 + 0.74 * Math.pow(1.0 - v, 2.25);
-        const profileR = domeTop * skirtFlare;
+        const run = Math.sin(v*Math.PI);
+        const ledge = Math.exp(-Math.pow((v-shoulder)/.135,2));
+        const shoulder2 = Math.exp(-Math.pow((v-.91)/.085,2));
+        const domeTop = r===rings ? 0 : Math.pow(Math.cos(v*Math.PI*.5),.48-.115*form);
+        const skirtFlare = .56 + .74*Math.pow(1-v,2.25);
+        const profileR = domeTop * (skirtFlare + knee*ledge + .19*capWidth*shoulder2 + .10*form*run);
+        const curl=run*(lean+.115*Math.cos(v*8+phase2)) + cliff*ledge*run;
         for (let s = 0; s <= segs; s++) {
           const u = s / segs;
           const ang = u * Math.PI * 2;
           const ca = Math.cos(ang), sa = Math.sin(ang);
 
           // Sharp faceted Northern Song rock ribs (棱角竖壑) & deep eroded gullies!
-          const twist = v * 0.35 * (seed % 2 === 0 ? 1 : -1);
+          const twist = v * 0.56 * (seed % 2 === 0 ? 1 : -1)+.18*run*Math.sin(12*v+phase1);
           const ridge1 = (1.0 - 2.0 * Math.abs(Math.sin(ang * ribs1 * 0.5 + phase1 + twist))) * 0.21;
           const ridge2 = (1.0 - 2.0 * Math.abs(Math.cos(ang * ribs2 * 0.5 + phase2 - twist * 1.3))) * 0.095;
           // Asymmetric secondary crag shoulder bulge so no two peaks share a symmetric egg outline!
@@ -339,15 +351,16 @@
 
           const fluteVal = (ridge1 + ridge2) * 3.6 + cragN * 1.6;
           const midWeight = 0.32 + 0.68 * Math.sin(Math.pow(v, 0.75) * Math.PI);
-          const radMod = Math.max(0.45, 1.0 + (ridge1 + ridge2 + cragN) * midWeight + shoulderOut);
+          const shelf = Math.cos(ang+phase1)*form*(.22*ledge-.31*shoulder2);
+          const radMod = Math.max(.45,1+(ridge1+ridge2+cragN)*midWeight+shoulderOut+shelf);
 
           // Jagged asymmetric rocky skyline silhouette
-          const px = cx + ca * rx * profileR * radMod + leanX * Math.pow(v, 1.3);
-          const pz = cz + sa * rz * profileR * radMod + leanZ * Math.pow(v, 1.3);
-          const ledgeStep = Math.sin(v * 14.0 + phase1 + ca * 2.2) * height * 0.015 * Math.sin(v * Math.PI);
+          const px = cx + rx * (ca*profileR*radMod + curl*form) + leanX * Math.pow(v, 1.3);
+          const pz = cz + rz * (sa*profileR*radMod + .1*form*run*Math.sin(7*v+phase1)) + leanZ * Math.pow(v, 1.3);
+          const ledgeStep = (Math.sin(v*16+phase1+ca*2.2)*.022+cragN*.15)*height*run;
           const shoulderLift = shoulderAlign * shoulderEnv * height * 0.09;
-          const py = r === rings ? baseY + height :
-            baseY - 2.8 + (height + 2.8) * Math.pow(v, 0.84) + ledgeStep + shoulderLift;
+          const py = r===rings ? baseY+height : Math.min(baseY+height-.02,
+            baseY-2.8 + (height+2.8)*Math.pow(v,.84) + ledgeStep + shoulderLift);
 
           row.push([px, py, pz]);
           fRow.push(clamp(fluteVal, -1, 1));
@@ -356,10 +369,25 @@
         flutes.push(fRow);
       }
 
-      // Compute smooth vertex normals from adjacent grid edges
+      // Small trees are rooted directly on this mesh. Interpolate adjacent
+      // vertices along the same contour, even when a shoulder juts out.
+      if(crests && style!==3 && height>15){
+        for(let k=0;k<9;k++){
+          const ring=k<2?rings-1:rng.int(Math.floor(rings*.32),rings-2);
+          const start=rng.int(0,segs-1);
+          const count=rng.int(3,9);
+          for(let j=0;j<count;j++){
+            const u=(start+j*.61)%segs, a=Math.floor(u), t=u-a;
+            const p=grid[ring][a],q=grid[ring][a+1];
+            const point=p.map((v,i)=>v+(q[i]-v)*t);
+            const size=Math.min(1.75,height*.044)*rng.range(.29,1.18);
+            crests.push([...point,size,(u/segs)*Math.PI*2,k<2]);
+          }
+        }
+      }
       const baseIndex = vc;
       for (let r = 0; r <= rings; r++) {
-        const v = r / rings;
+        const v = rise(r/rings);
         for (let s = 0; s <= segs; s++) {
           const u = s / segs;
           const p = grid[r][s];
@@ -379,7 +407,9 @@
           pos.push(p[0], p[1], p[2]);
           norm.push(n[0], n[1], n[2]);
           // Cylindrical UV aligned tightly with vertical height -> cunfa brushstrokes cascade naturally down every peak!
-          uv.push(u * Math.max(2, Math.round((rx + rz) * 0.11)), (1 - v) * Math.max(1.5, height * 0.045));
+          const side=1-v;
+          uv.push(u*Math.max(2,Math.round((rx+rz)*.087))+.071*Math.sin(phase1+v*7),
+            side*Math.max(1,height*.038)+.14*Math.sin(u*Math.PI*6+phase2+v*7)*Math.sin(v*Math.PI));
           meta.push(v, style, flutes[r][s], farBias);
           vc++;
         }
@@ -434,6 +464,7 @@
   }
 
   function uploadPeakLikeMesh(gl, pos, norm, uv, meta, idx) {
+    const batch = SceneChunks.partition(pos,idx,3,36);
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const bind = (loc, data, size) => {
@@ -452,28 +483,27 @@
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, count: idx.length, idxType: gl.UNSIGNED_INT, buffers: [b0, b1, b2, b3, ebo] };
+    return { vao, ...batch, idxType: gl.UNSIGNED_INT, buffers: [b0, b1, b2, b3, ebo] };
   }
 
-  // Bake 512×512 high-precision shore height texture for velvety water shoreline & foam ripples
-  function buildShoreHeightTexture(gl) {
+  // Reuse the navigation surface for the shore. One byte per texel is enough
+  // to distinguish successive ink strokes in the shallows.
+  function buildShoreHeightTexture(gl, ground) {
     const size = 512;
     const xMin = -235, xMax = 235, zMin = -185, zMax = 130;
-    const data = new Uint8Array(size * size * 4);
+    const data = new Uint8Array(size * size);
     for (let j = 0; j < size; j++) {
-      const z = zMin + (zMax - zMin) * (j / (size - 1));
+      const z = zMin + (zMax - zMin) * ((j + .5) / size);
       for (let i = 0; i < size; i++) {
-        const x = xMin + (xMax - xMin) * (i / (size - 1));
-        const h = getTerrainHeight(x, z);
+        const x = xMin + (xMax - xMin) * ((i + .5) / size);
+        const h = Math.abs(x) < 210 && z > -165 ? ground(x,z) : getTerrainHeight(x,z);
         const enc = clamp((h + 4) / 12, 0, 1);
-        const k = (j * size + i) * 4;
-        const b = Math.round(enc * 255);
-        data[k] = b; data[k + 1] = b; data[k + 2] = b; data[k + 3] = 255;
+        data[j * size + i] = Math.round(enc * 255);
       }
     }
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, size, size, 0, gl.RED, gl.UNSIGNED_BYTE, data);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);

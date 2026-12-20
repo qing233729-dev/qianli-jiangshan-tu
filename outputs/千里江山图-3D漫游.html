@@ -522,6 +522,231 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
 })();
 
 
+/* ===== ../scene-chunks.js ===== */
+// Both viewers draw the land twice, with different view frusta. Partition the
+// *index* stream only. Neighbouring tiles keep shared vertices and normals.
+const SceneChunks = (() => {
+  function partition(points, indices, stride, size) {
+    const cells = new Map();
+    for (let i=0; i<indices.length; i+=3) {
+      const a = indices[i]*stride, b = indices[i+1]*stride, c = indices[i+2]*stride;
+      const kind = stride===10 ? points[a+8] : 0;
+      const x = points[a], z = points[a+2];
+      const key = kind===8 ? Infinity : Math.floor(z/size)*8192 + Math.floor(x/size);
+      if (points[a+1]<-.38 && points[b+1]<-.38 && points[c+1]<-.38 &&
+          (kind===0 || kind===1 || kind===2)) continue;
+      let cell = cells.get(key);
+      if (!cell) {
+        cell = { key, lo:[Infinity,Infinity,Infinity], hi:[-Infinity,-Infinity,-Infinity], ids:[] };
+        cells.set(key,cell);
+      }
+      // Include all three vertices, including any which cross a tile boundary.
+      for(let j=i; j<i+3; j++) {
+        const v=indices[j]*stride;
+        const pad=kind===3 ? Math.hypot(points[v+6],points[v+7])+.18 :
+          kind===6 ? 6 : kind===8 ? 64 : .24;
+        for(let k=0;k<3;k++) {
+          cell.lo[k]=Math.min(cell.lo[k],points[v+k]-pad);
+          cell.hi[k]=Math.max(cell.hi[k],points[v+k]+pad);
+        }
+        cell.ids.push(indices[j]);
+      }
+    }
+    // The approach from the river faces north. Submit nearby banks before
+    // the overlapping ranges so depth rejection can save fragment work.
+    const tiles = [...cells.values()].sort((a,b)=>b.key-a.key);
+    let end=0;
+    for(const tile of tiles) {
+      tile.first=end;
+      for(let i=0;i<tile.ids.length;i++) indices[end++]=tile.ids[i];
+      tile.end=end;
+      tile.ids=null;
+    }
+    return {tiles,count:end};
+  }
+
+  // Homogeneous clip half-spaces w ± x, w ± y and w. Near/far are left to GL.
+  function planes(w,x,y) {
+    const out=[w];
+    for(const row of [x,y]) for(const sign of [-1,1])
+      out.push(w.map((v,i)=>v+sign*row[i]));
+    return out;
+  }
+  function fromMatrix(m) {
+    const row=i=>[m[i],m[4+i],m[8+i],m[12+i]];
+    return planes(row(3),row(0),row(1));
+  }
+  function fromCamera(eye,dir,right,up,hx,hy,mirror) {
+    function row([a,b,c],scale) {
+      return [scale*a,scale*(mirror?-b:b),scale*c,-scale*(eye[0]*a+eye[1]*b+eye[2]*c)];
+    }
+    return planes(row(dir,1),row(right,hx),row(up,hy));
+  }
+  function visible(tile,frustum) {
+    const {lo,hi}=tile;
+    for(let i=0;i<frustum.length;i++){
+      const p=frustum[i];
+      const d=p[0]*(p[0]<0?lo[0]:hi[0])+p[1]*(p[1]<0?lo[1]:hi[1])
+        +p[2]*(p[2]<0?lo[2]:hi[2])+p[3];
+      if (d<-.001) return false;
+    }
+    return true;
+  }
+  function draw(gl,mesh,frustum) {
+    gl.bindVertexArray(mesh.vao);
+    if (!mesh.tiles || !frustum) {
+      gl.drawElements(gl.TRIANGLES,mesh.count,mesh.idxType,0);
+      return;
+    }
+    const bytes=mesh.idxType===gl.UNSIGNED_INT ? 4 : 2;
+    let start=0,end=0;
+    for(const tile of mesh.tiles) {
+      if(!visible(tile,frustum)) continue;
+      // A very small hidden strip costs less than another driver call.
+      if(tile.first-end>540) {
+        if(end>start) gl.drawElements(gl.TRIANGLES,end-start,mesh.idxType,start*bytes);
+        start=tile.first;
+      }
+      end=tile.end;
+    }
+    if(end>start) gl.drawElements(gl.TRIANGLES,end-start,mesh.idxType,start*bytes);
+  }
+  return {partition, fromMatrix, fromCamera, draw};
+})();
+
+
+/* ===== ../brushwork.js ===== */
+// One repeating, seed-stable set of washes for both landscapes. Channels
+// are data, not opacity. Upload the bytes directly to avoid premultiplication.
+// R: pigment pooling, G: tapered rock strokes, B: paired ripples, A: silk.
+function makeBrushwork(gl) {
+  const N=1024, tau=2*Math.PI, bytes=new Uint8ClampedArray(N*N*4);
+  let seed=111312;
+  const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+  const range=(a,b)=>a+(b-a)*random();
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=N;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  function clear() {
+    ctx.globalAlpha=1;
+    ctx.fillStyle='#888';
+    ctx.fillRect(0,0,N,N);
+  }
+  function store(channel) {
+    const pixels=ctx.getImageData(0,0,N,N).data;
+    for(let i=0;i<pixels.length;i+=4)bytes[i+channel]=pixels[i];
+  }
+  // Narrow at both ends. All wrapped copies share the same sampled path.
+  function stroke(path, width, ink, strength, horizontal=false) {
+    ctx.fillStyle=ink;
+    ctx.globalAlpha=strength;
+    const mid=path.length-1;
+    ctx.beginPath();
+    let left=N,right=0,top=N,bottom=0;
+    for(const [x,y] of path) {
+      left=Math.min(left,x-width);right=Math.max(right,x+width);
+      top=Math.min(top,y-width);bottom=Math.max(bottom,y+width);
+    }
+    for(let ox=right>N?-N:0;ox<=(left<0?N:0);ox+=N) {
+      for(let oy=bottom>N?-N:0;oy<=(top<0?N:0);oy+=N) {
+        for(let i=0;i<=2*mid;i++) {
+          const j=mid-Math.abs(mid-i), p=path[j];
+          const v=j/mid, d=(i<mid?1:-1)*width*2*v*(1-v);
+          const x=p[0]+ox+(horizontal?0:d), y=p[1]+oy+(horizontal?d:0);
+          if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+        }
+        ctx.closePath();
+      }
+    }
+    ctx.fill();
+  }
+  clear();
+  for(let i=0;i<1650;i++){
+    const x=range(0,N), y=range(0,N), bend=range(-32,32), h=range(42,358);
+    const path=Array.from({length:11},(_,j)=>{
+      const t=j/10;
+      return [x+bend*(.4*Math.sin(t*6)+t)+range(-2,2),y+t*h];
+    });
+    stroke(path,range(1.1,22),random()<.58?'#231c18':'#ffefd0',range(.06,.28));
+  }
+  // Successive rock shoulders. Dark double hooks on one side, a broken light
+  // edge on the other, with pooled dots at occasional junctions.
+  for(let i=0;i<112;i++) {
+    const x=range(0,N), y=range(0,N), reach=range(24,87), fall=range(56,243);
+    const wind=range(-33,29);
+    for (let n=0;n<5;n++) {
+      for (const side of [-1,1]){
+        const w=side*reach*range(.27,.94),h=fall*range(.37,1.2);
+        const line=Array.from({length:13},(_,j)=>{
+          const t=j/12;
+          return [x+wind*t+w*(1-(1-t)**3)+range(-1.4,1.4),
+                  y+n*range(8,10)+h*(t**1.45)+range(-1.7,1.7)];
+        });
+        stroke(line,range(4.6,17),'#120e0b',.23);
+        stroke(line,range(1,3.8),'#100e0a',range(.45,.91));
+        stroke(line.map(([u,v])=>[u+side*2.7,v-1.6]),range(.8,3),'#fff5ca',.68);
+      }
+    }
+    for(let j=0;j<range(6,23);j++){
+      ctx.fillStyle=j%4?'#16130c':'#fff';
+      ctx.globalAlpha=range(.39,.91);
+      ctx.beginPath();
+      ctx.ellipse(x+range(-23,23),y+range(-11,10),range(1,4),range(.9,3),range(-1,1),0,tau);
+      ctx.fill();
+    }
+  }
+  store(1);
+  clear();
+  for(let i=0;i<1440;i++){
+    const x=range(0,N),y=range(0,N),span=range(36,188);
+    const phase=range(0,tau),drift=range(-7,7);
+    const p=Array.from({length:16},(_,j)=>{
+      const t=j/15;
+      return [x+t*span,y+Math.sin(t*6+phase)*2.4+t*drift+range(-.35,.35)];
+    });
+    stroke(p,range(1.1,4.4),'#221a11',range(.34,.81),true);
+    stroke(p.map(([a,b])=>[a,b-2.6]),range(.9,3.3),'#fff',range(.38,.9),true);
+  }
+  store(2);
+
+  // Periodic interpolated dye pools, from a few large bleeds down to flecks.
+  const wash=new Float32Array(N*N).fill(128);
+  for(let grid=8, amplitude=68;grid<=512;grid*=2,amplitude*=.74){
+    const samples=Float32Array.from({length:grid*grid},()=>range(-amplitude,amplitude));
+    const step=N/grid;
+    for(let y=0;y<N;y++) {
+      const row=Math.floor(y/step), a=row*grid,b=((row+1)%grid)*grid;
+      const v=(y%step)/step, t=v*v*(3-2*v);
+      for(let x=0;x<grid;x++) {
+        const next=(x+1)%grid;
+        const l=samples[a+x]*(1-t)+samples[b+x]*t;
+        const r=samples[a+next]*(1-t)+samples[b+next]*t;
+        for(let i=0;i<step;i++){
+          const u=i/step;
+          wash[y*N+x*step+i]+=l+(r-l)*u*u*(3-2*u);
+        }
+      }
+    }
+  }
+  const warp=Float32Array.from({length:N},()=>range(-17,17));
+  const weft=Float32Array.from({length:N},()=>range(-19,19));
+  for(let y=0;y<N;y++) for(let x=0;x<N;x++) {
+    const i=y*N+x;
+    const raised=(x^y)&1;
+    const yarn=raised?warp[x]+8:weft[y]-8;
+    bytes[4*i]=wash[i]+range(-11,11);
+    bytes[4*i+3]=128+yarn+warp[x]*.42+weft[y]*.47+(wash[i]-128)*.25+range(-42,42);
+  }
+  const tex=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,N,N,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(bytes.buffer));
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  return tex;
+}
+
+
 /* ===== math.js ===== */
 // Lightweight 3D math, deterministic PRNG, value/ridged fBm noise & Catmull-Rom splines
 (function (global) {
@@ -800,9 +1025,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
 
 
 /* ===== textures.js ===== */
-// High-resolution procedural Canvas 2D texture & bump-map generator for 《千里江山图》 3D
-// Zero external images — generates authentic Song brushwork, wood grain, roof tiles,
-// lattice screens, gongbi ink-outlined foliage cards, and Song traveller sprites!
+// Procedural Canvas 2D atlases for timber, tiles, lattice screens, foliage and figures.
 (function (global) {
   'use strict';
 
@@ -847,102 +1070,8 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     return tex;
   }
 
-  // 1. Tileable 512×512 Northern Song Hemp-Fiber & Axe-Cut Cunfa (披麻皴 / 斧劈皴) + Bump Map
-  // Channels: R = ink stroke darkness, G = bump dX, B = bump dY, A = mineral crystal grain
-  function createCunfaTexture(gl) {
-    const S = 512;
-    const hCanvas = makeCanvas(S, S);
-    const hctx = hCanvas.getContext('2d');
-    const rng = createRNG(111301);
-
-    hctx.fillStyle = '#808080';
-    hctx.fillRect(0, 0, S, S);
-
-    // Tileable vertical/curved hemp-fiber brushwork grooves (披麻皴)
-    for (let i = 0; i < 620; i++) {
-      const x = rng.range(0, S);
-      const y = rng.range(0, S);
-      const len = rng.range(48, 165);
-      const sway = rng.range(-18, 18);
-      const w = rng.range(1.1, 3.6);
-      const dark = rng.chance(0.68);
-      const val = dark ? Math.floor(rng.range(24, 92)) : Math.floor(rng.range(148, 212));
-      const a = rng.range(0.18, 0.56);
-
-      // Draw wrapped across tile edges for seamless tiling
-      for (const ox of [-S, 0, S]) {
-        for (const oy of [-S, 0, S]) {
-          const sx = x + ox, sy = y + oy;
-          if (sx + 40 < 0 || sx - 40 > S || sy + len + 20 < 0 || sy - 20 > S) continue;
-          hctx.strokeStyle = `rgba(${val},${val},${val},${a.toFixed(3)})`;
-          hctx.lineWidth = w;
-          hctx.lineCap = 'round';
-          hctx.beginPath();
-          hctx.moveTo(sx, sy);
-          hctx.bezierCurveTo(
-            sx + sway * 0.45, sy + len * 0.32,
-            sx - sway * 0.35, sy + len * 0.68,
-            sx + sway * 0.25, sy + len
-          );
-          hctx.stroke();
-        }
-      }
-    }
-
-    // Crisp fine dark ink scratch lines (干笔皴擦)
-    for (let i = 0; i < 480; i++) {
-      const x = rng.range(0, S);
-      const y = rng.range(0, S);
-      const len = rng.range(22, 85);
-      const tilt = rng.range(-14, 14);
-      const a = rng.range(0.16, 0.44);
-      for (const ox of [-S, 0, S]) {
-        for (const oy of [-S, 0, S]) {
-          const sx = x + ox, sy = y + oy;
-          if (sx + 25 < 0 || sx - 25 > S || sy + len < 0 || sy > S) continue;
-          hctx.strokeStyle = `rgba(18,16,12,${a.toFixed(3)})`;
-          hctx.lineWidth = rng.range(0.7, 1.6);
-          hctx.beginPath();
-          hctx.moveTo(sx, sy);
-          hctx.quadraticCurveTo(sx + tilt * 0.5, sy + len * 0.5, sx + tilt, sy + len);
-          hctx.stroke();
-        }
-      }
-    }
-
-    // Convert height canvas into packed [strokeInk, bumpDX, bumpDY, mineralGrain]
-    const src = hctx.getImageData(0, 0, S, S).data;
-    const outCanvas = makeCanvas(S, S);
-    const octx = outCanvas.getContext('2d');
-    const outImg = octx.createImageData(S, S);
-    const dst = outImg.data;
-    const noise = createNoise(111302);
-
-    const getH = (x, y) => src[(((y & (S - 1)) * S + (x & (S - 1))) << 2)] / 255;
-
-    for (let y = 0; y < S; y++) {
-      for (let x = 0; x < S; x++) {
-        const c = getH(x, y);
-        const hL = getH(x - 1, y);
-        const hR = getH(x + 1, y);
-        const hU = getH(x, y - 1);
-        const hD = getH(x, y + 1);
-        const dx = Math.max(-1, Math.min(1, (hL - hR) * 3.8));
-        const dy = Math.max(-1, Math.min(1, (hU - hD) * 3.8));
-        // Dark ink strokes correspond to low height creases
-        const ink = Math.max(0, Math.min(1, (0.52 - c) * 2.4));
-        const grain = Math.max(0, Math.min(1, 0.5 + noise.noise2(x * 0.35, y * 0.35) * 0.32 + (rng.next() - 0.5) * 0.25));
-
-        const idx = (y * S + x) << 2;
-        dst[idx] = Math.round(ink * 255);
-        dst[idx + 1] = Math.round((dx * 0.5 + 0.5) * 255);
-        dst[idx + 2] = Math.round((dy * 0.5 + 0.5) * 255);
-        dst[idx + 3] = Math.round(grain * 255);
-      }
-    }
-    octx.putImageData(outImg, 0, 0);
-    return uploadTexture(gl, outCanvas, { repeat: true, mipmap: true });
-  }
+  // The same packed brushwork is used on both 3D routes.
+  const createCunfaTexture = makeBrushwork;
 
   // 2. Architectural Material Atlas (512×512 — 2×2 quadrants):
   //   [0,0] Top-Left:     Warm Cedar Bridge Planks + Bevel Seams + Iron Nail Studs
@@ -1457,6 +1586,32 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       ctx.fillText('千里江山', ox + 128, oy + 130);
     }
 
+    // Ridge thickets. Thin forked trunks and small ink dots stay readable
+    // against the sky even after mip filtering.
+    {
+      const [x,y]=tileOrigin(14);
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.beginPath();ctx.rect(7,7,242,242);ctx.clip();
+      ctx.lineCap='round';
+      function twig(u,v,angle,len,order) {
+        const e=u+len*Math.sin(angle),f=v-len*Math.cos(angle);
+        ctx.beginPath();ctx.moveTo(u,v);
+        ctx.quadraticCurveTo((u+e)*.5+rng.range(-7,7),(v+f)*.5,e,f);
+        ctx.strokeStyle='#231e11';ctx.lineWidth=1.9+order*1.22;ctx.stroke();
+        if(order>0){
+          twig(e,f,angle+rng.range(-.42,.28),len*.72,order-1);
+          twig(e,f,angle+rng.range(.24,.84),len*.65,order-1);
+          if(order>1)twig(e,f,angle-rng.range(.47,.95),len*.68,order-1);
+        } else for(let j=0;j<6;j++){
+          const a=e+rng.range(-14,14),b=f+rng.range(-8,7);
+          ctx.fillStyle=rng.chance(.62)?'#181c14':'#384524';
+          ctx.beginPath();ctx.ellipse(a,b,rng.range(3,9),rng.range(2,6),-.23,0,Math.PI*2);ctx.fill();
+        }
+      }
+      for(const [u,h] of [[35,39],[74,65],[124,83],[177,53],[213,39]])twig(u,233,rng.range(-.23,.21),h,3);
+      ctx.restore();
+    }
     return uploadTexture(gl, c, { repeat: false, mipmap: true });
   }
 
@@ -1702,12 +1857,14 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
         const p1 = [cx + ca * hw, cy - hh, cz + sa * hw];
         const p2 = [cx + ca * hw + tx, cy + hh, cz + sa * hw + tz];
         const p3 = [cx - ca * hw + tx, cy + hh, cz - sa * hw + tz];
-        addFlatQuad(p0, p1, p2, p3, tint, { uvRect, sway: swayBot, swayTop, flag, doubleSided: true });
+        // Foliage uses absolute lighting and GL face culling is disabled.
+        addFlatQuad(p0, p1, p2, p3, tint, { uvRect, sway: swayBot, swayTop, flag });
       }
     }
 
     function upload(gl, record) {
       if (record) record(pos, idx);
+      const batch = idx.length>6000 ? SceneChunks.partition(pos,idx,3,24) : {count:idx.length};
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
       const bindAttr = (loc, data, size) => {
@@ -1733,7 +1890,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
         gl.STATIC_DRAW
       );
       gl.bindVertexArray(null);
-      return { vao, count: idx.length, idxType, buffers: [b0, b1, b2, b3, b4, ebo] };
+      return { vao, ...batch, idxType, buffers: [b0, b1, b2, b3, b4, ebo] };
     }
 
     return {
@@ -1752,10 +1909,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     };
   }
 
-  function drawMesh(gl, mesh) {
-    gl.bindVertexArray(mesh.vao);
-    gl.drawElements(gl.TRIANGLES, mesh.count, mesh.idxType, 0);
-  }
+  const drawMesh = SceneChunks.draw;
 
   global.QLJS3D = global.QLJS3D || {};
   global.QLJS3D.gl = {
@@ -2063,7 +2217,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
   }
 
   // Build ALL 42+ sculpted fluted Song peaks + 12 azurite river boulders + 360° distant silk horizon peaks!
-  function buildSculptedPeaksMesh(gl, record) {
+  function buildSculptedPeaksMesh(gl, record, crests) {
     const pos = [];
     const norm = [];
     const uv = [];
@@ -2081,24 +2235,36 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       const ribs2 = rng.int(8, 13);
       const farBias = style === 3 ? 0.82 : smoothstep(-85, -150, cz) * 0.62;
 
-      // Precompute grid points so we compute true crisp faceted vertex normals!
+      // Vary the leaning spine, upper shelves and crown separately. Preserve
+      // the measured summit, spillway mouths and the footprint at water level.
+      const form = smoothstep(10,32,height);
+      const lean = rng.range(-.31,.31)*form;
+      const shoulder = rng.range(.38,.83);
+      const capWidth = rng.range(-.32,1.26)*form;
+      const knee = rng.range(.10,.36)*form;
+      const cliff = rng.range(.06,.19)*form;
+      const rise = t => 1-Math.pow(1-t,1.36);
       const grid = [];
       const flutes = [];
       for (let r = 0; r <= rings; r++) {
-        const v = r / rings; // 0 = wide flared base skirt, 1 = craggy summit crest
+        const v = rise(r/rings);
         const row = [];
         const fRow = [];
         // Authentic Northern Song concave talus skirt flaring into foothills + weathered rounded granite dome crest (矾头)!
-        const domeTop = r === rings ? 0 : Math.pow(Math.cos(v * Math.PI * 0.492), 0.56);
-        const skirtFlare = 0.56 + 0.74 * Math.pow(1.0 - v, 2.25);
-        const profileR = domeTop * skirtFlare;
+        const run = Math.sin(v*Math.PI);
+        const ledge = Math.exp(-Math.pow((v-shoulder)/.135,2));
+        const shoulder2 = Math.exp(-Math.pow((v-.91)/.085,2));
+        const domeTop = r===rings ? 0 : Math.pow(Math.cos(v*Math.PI*.5),.48-.115*form);
+        const skirtFlare = .56 + .74*Math.pow(1-v,2.25);
+        const profileR = domeTop * (skirtFlare + knee*ledge + .19*capWidth*shoulder2 + .10*form*run);
+        const curl=run*(lean+.115*Math.cos(v*8+phase2)) + cliff*ledge*run;
         for (let s = 0; s <= segs; s++) {
           const u = s / segs;
           const ang = u * Math.PI * 2;
           const ca = Math.cos(ang), sa = Math.sin(ang);
 
           // Sharp faceted Northern Song rock ribs (棱角竖壑) & deep eroded gullies!
-          const twist = v * 0.35 * (seed % 2 === 0 ? 1 : -1);
+          const twist = v * 0.56 * (seed % 2 === 0 ? 1 : -1)+.18*run*Math.sin(12*v+phase1);
           const ridge1 = (1.0 - 2.0 * Math.abs(Math.sin(ang * ribs1 * 0.5 + phase1 + twist))) * 0.21;
           const ridge2 = (1.0 - 2.0 * Math.abs(Math.cos(ang * ribs2 * 0.5 + phase2 - twist * 1.3))) * 0.095;
           // Asymmetric secondary crag shoulder bulge so no two peaks share a symmetric egg outline!
@@ -2109,15 +2275,16 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
 
           const fluteVal = (ridge1 + ridge2) * 3.6 + cragN * 1.6;
           const midWeight = 0.32 + 0.68 * Math.sin(Math.pow(v, 0.75) * Math.PI);
-          const radMod = Math.max(0.45, 1.0 + (ridge1 + ridge2 + cragN) * midWeight + shoulderOut);
+          const shelf = Math.cos(ang+phase1)*form*(.22*ledge-.31*shoulder2);
+          const radMod = Math.max(.45,1+(ridge1+ridge2+cragN)*midWeight+shoulderOut+shelf);
 
           // Jagged asymmetric rocky skyline silhouette
-          const px = cx + ca * rx * profileR * radMod + leanX * Math.pow(v, 1.3);
-          const pz = cz + sa * rz * profileR * radMod + leanZ * Math.pow(v, 1.3);
-          const ledgeStep = Math.sin(v * 14.0 + phase1 + ca * 2.2) * height * 0.015 * Math.sin(v * Math.PI);
+          const px = cx + rx * (ca*profileR*radMod + curl*form) + leanX * Math.pow(v, 1.3);
+          const pz = cz + rz * (sa*profileR*radMod + .1*form*run*Math.sin(7*v+phase1)) + leanZ * Math.pow(v, 1.3);
+          const ledgeStep = (Math.sin(v*16+phase1+ca*2.2)*.022+cragN*.15)*height*run;
           const shoulderLift = shoulderAlign * shoulderEnv * height * 0.09;
-          const py = r === rings ? baseY + height :
-            baseY - 2.8 + (height + 2.8) * Math.pow(v, 0.84) + ledgeStep + shoulderLift;
+          const py = r===rings ? baseY+height : Math.min(baseY+height-.02,
+            baseY-2.8 + (height+2.8)*Math.pow(v,.84) + ledgeStep + shoulderLift);
 
           row.push([px, py, pz]);
           fRow.push(clamp(fluteVal, -1, 1));
@@ -2126,10 +2293,25 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
         flutes.push(fRow);
       }
 
-      // Compute smooth vertex normals from adjacent grid edges
+      // Small trees are rooted directly on this mesh. Interpolate adjacent
+      // vertices along the same contour, even when a shoulder juts out.
+      if(crests && style!==3 && height>15){
+        for(let k=0;k<9;k++){
+          const ring=k<2?rings-1:rng.int(Math.floor(rings*.32),rings-2);
+          const start=rng.int(0,segs-1);
+          const count=rng.int(3,9);
+          for(let j=0;j<count;j++){
+            const u=(start+j*.61)%segs, a=Math.floor(u), t=u-a;
+            const p=grid[ring][a],q=grid[ring][a+1];
+            const point=p.map((v,i)=>v+(q[i]-v)*t);
+            const size=Math.min(1.75,height*.044)*rng.range(.29,1.18);
+            crests.push([...point,size,(u/segs)*Math.PI*2,k<2]);
+          }
+        }
+      }
       const baseIndex = vc;
       for (let r = 0; r <= rings; r++) {
-        const v = r / rings;
+        const v = rise(r/rings);
         for (let s = 0; s <= segs; s++) {
           const u = s / segs;
           const p = grid[r][s];
@@ -2149,7 +2331,9 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
           pos.push(p[0], p[1], p[2]);
           norm.push(n[0], n[1], n[2]);
           // Cylindrical UV aligned tightly with vertical height -> cunfa brushstrokes cascade naturally down every peak!
-          uv.push(u * Math.max(2, Math.round((rx + rz) * 0.11)), (1 - v) * Math.max(1.5, height * 0.045));
+          const side=1-v;
+          uv.push(u*Math.max(2,Math.round((rx+rz)*.087))+.071*Math.sin(phase1+v*7),
+            side*Math.max(1,height*.038)+.14*Math.sin(u*Math.PI*6+phase2+v*7)*Math.sin(v*Math.PI));
           meta.push(v, style, flutes[r][s], farBias);
           vc++;
         }
@@ -2204,6 +2388,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
   }
 
   function uploadPeakLikeMesh(gl, pos, norm, uv, meta, idx) {
+    const batch = SceneChunks.partition(pos,idx,3,36);
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const bind = (loc, data, size) => {
@@ -2222,28 +2407,27 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, count: idx.length, idxType: gl.UNSIGNED_INT, buffers: [b0, b1, b2, b3, ebo] };
+    return { vao, ...batch, idxType: gl.UNSIGNED_INT, buffers: [b0, b1, b2, b3, ebo] };
   }
 
-  // Bake 512×512 high-precision shore height texture for velvety water shoreline & foam ripples
-  function buildShoreHeightTexture(gl) {
+  // Reuse the navigation surface for the shore. One byte per texel is enough
+  // to distinguish successive ink strokes in the shallows.
+  function buildShoreHeightTexture(gl, ground) {
     const size = 512;
     const xMin = -235, xMax = 235, zMin = -185, zMax = 130;
-    const data = new Uint8Array(size * size * 4);
+    const data = new Uint8Array(size * size);
     for (let j = 0; j < size; j++) {
-      const z = zMin + (zMax - zMin) * (j / (size - 1));
+      const z = zMin + (zMax - zMin) * ((j + .5) / size);
       for (let i = 0; i < size; i++) {
-        const x = xMin + (xMax - xMin) * (i / (size - 1));
-        const h = getTerrainHeight(x, z);
+        const x = xMin + (xMax - xMin) * ((i + .5) / size);
+        const h = Math.abs(x) < 210 && z > -165 ? ground(x,z) : getTerrainHeight(x,z);
         const enc = clamp((h + 4) / 12, 0, 1);
-        const k = (j * size + i) * 4;
-        const b = Math.round(enc * 255);
-        data[k] = b; data[k + 1] = b; data[k + 2] = b; data[k + 3] = 255;
+        data[j * size + i] = Math.round(enc * 255);
       }
     }
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, size, size, 0, gl.RED, gl.UNSIGNED_BYTE, data);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -2408,48 +2592,15 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
 
 
 /* ===== shaders.js ===== */
-// Overhauled Northern Song GLSL Shaders (v4):
-//  - Radiant Aged Silk Sky + Glowing Antique Sun/Moon Disk
-//  - Bump-Mapped Cunfa Mountain & Peak Shader (Jewel Lapis-Azurite + Luminous Malachite + Golden Ochre + Clip Plane + Live 5-Stage!)
-//  - Planar-Reflected Mirror-Jade Song River Water with Golden Ripples & Shoreline Foam
-//  - Textured Gongbi Architecture Shader (Cedar Planks, Nail Studs, Roof Tiles, Lattice Screens, Stone, Thatch, Lantern Glow)
-//  - Alpha-Cutout Gongbi Botanical Foliage & Traveller Sprite Shader (Backlit Translucency + Wind Sway)
-//  - Animated Multi-Strand Waterfall, Stepped Weir Rapids & Silky Valley Mist
+// Mineral pigments, ink contours and glazes for the riverside scene.
 (function (global) {
   'use strict';
-
   const NOISE_GLSL = /* glsl */ `
-    float hash21(vec2 p) {
-      p = fract(p * vec2(123.34, 456.21));
-      p += dot(p, p + 45.32);
-      return fract(p.x * p.y);
-    }
-    float vnoise(vec2 p) {
-      vec2 i = floor(p);
-      vec2 f = fract(p);
-      vec2 u = f * f * (3.0 - 2.0 * f);
-      return mix(
-        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-        u.y
-      );
-    }
-    float fbm(vec2 p) {
-      float v = 0.0;
-      float a = 0.5;
-      mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-      for (int i = 0; i < 4; i++) {
-        v += a * vnoise(p);
-        p = rot * p * 2.05;
-        a *= 0.5;
-      }
-      return v;
-    }
-    float silkWeave(vec2 sc) {
-      float wx = sin(sc.x * 1.45) * 0.5 + 0.5;
-      float wy = sin(sc.y * 1.45) * 0.5 + 0.5;
-      float pat = mix(wx, wy, mod(floor(sc.x * 0.45) + floor(sc.y * 0.45), 2.0));
-      return (pat - 0.5) * 0.026;
+    uniform sampler2D uBrush;
+    float wash(vec2 p){ return texture(uBrush,p).r; }
+    float silk() {
+      vec4 cloth=texelFetch(uBrush,ivec2(gl_FragCoord.xy)&ivec2(1023),0);
+      return (cloth.a-.50)*.148+(cloth.r-.5)*.044;
     }
   `;
 
@@ -2488,24 +2639,21 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       vec3 col = mix(uSkyHorizon, uSkyMid, smoothstep(-0.02, 0.26, h));
       col = mix(col, uSkyTop, smoothstep(0.22, 0.78, h));
 
-      // Subtle golden tea-patina silk sky clouds
-      float cloud = fbm(dir.xz * 2.1 / max(0.22, h + 0.28) + vec2(uTime * 0.003, 0.0));
-      col = mix(col, uSkyHorizon * 1.06, smoothstep(0.44, 0.86, cloud) * smoothstep(0.02, 0.25, h) * 0.24);
-
-      // Crisp antique golden Song sun / moon orb hovering gently in the aged silk sky (never blown-out white!)
-      float sd = max(0.0, dot(dir, normalize(uSunDir)));
-      col += uSunColor * pow(sd, 14.0) * 0.11;
-      col += uSunColor * pow(sd, 64.0) * 0.10;
-      float disk = smoothstep(0.9966, 0.9975, sd);
-      vec3 orbCol = mix(vec3(0.99, 0.94, 0.75), uSunColor * 1.06, 0.5);
-      col = mix(col, orbCol, disk * 0.92);
-
-      col += silkWeave(gl_FragCoord.xy);
-      fragColor = vec4(col, 1.0);
+      vec2 p = dir.xz / max(.16, h+.32);
+      float stain = wash(p*.081+vec2(.00018*uTime,0.))-.5;
+      col += stain*vec3(.085,.076,.05);
+      // Keep the noon horizon as unpainted ochre silk. Retain the moon and
+      // the angled dusk/dawn light when the visitor changes the mood.
+      float sd = max(0.0,dot(dir,normalize(uSunDir)));
+      float lowSun = 1.-smoothstep(.19,.285,uSunDir.y);
+      float disk = smoothstep(.9985,.99885,sd)*max(lowSun,1.-smoothstep(.45,.84,uSkyHorizon.r));
+      col+=uSunColor*pow(sd,29.)*.07;
+      col=mix(col,mix(vec3(.97,.87,.65),uSunColor,.62),disk*.78);
+      fragColor=vec4(col+silk(),1.);
     }
   `;
 
-  // 2. Sculpted Bump-Mapped Northern Song Mountain & Peak Shader (Jewel Lapis-Azurite + Malachite + Ochre!)
+  // 2. Overlapping mineral washes, drawn folds and granular pigment.
   const MOUNTAIN_VS = /* glsl */ `#version 300 es
     precision highp float;
     layout(location = 0) in vec3 aPos;
@@ -2537,7 +2685,6 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     in vec4 vMeta;
     out vec4 fragColor;
 
-    uniform sampler2D uCunfaTex;
     uniform vec3 uCamPos;
     uniform vec3 uSunDir;
     uniform vec3 uSilkBase;
@@ -2546,7 +2693,6 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     uniform vec3 uLightTint;
     uniform vec3 uShadowTint;
     uniform float uStage;
-    uniform float uTime;
     uniform float uMistDensity;
     uniform float uNightMode;
     uniform float uClipY; // > -100 during planar reflection pass!
@@ -2556,155 +2702,68 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     void main() {
       if (vWorldPos.y < uClipY) discard;
 
-      float hFrac   = clamp(vMeta.x, 0.0, 1.0);
-      float style   = vMeta.y;
-      float flute   = vMeta.z;
-      float farBias = clamp(vMeta.w, 0.0, 1.0);
-
-      vec3 N0 = normalize(vNorm);
-      vec3 V  = normalize(uCamPos - vWorldPos);
-      vec3 L  = normalize(uSunDir);
-      float dist = length(uCamPos - vWorldPos);
-      float elev = vWorldPos.y;
-      float slope = 1.0 - clamp(N0.y, 0.0, 1.0);
-
-      // Sample our high-res tileable Canvas-2D Cunfa brushwork + bump normal map!
-      vec4 cf1 = texture(uCunfaTex, vUv);
-      vec4 cf2 = texture(uCunfaTex, vUv * 2.15 + vec2(0.37, 0.19));
-      float strokeInk = clamp(cf1.r * 0.68 + cf2.r * 0.45, 0.0, 1.0);
-      vec2 bumpXY = ((cf1.gb * 2.0 - 1.0) * 0.72 + (cf2.gb * 2.0 - 1.0) * 0.38);
-      float mineralGrain = (cf1.a * 0.6 + cf2.a * 0.4 - 0.5) * 0.11;
-
-      // Perturb world normal along tangent plane for real tactile brushwork & rocky crag relief!
-      vec3 upRef = abs(N0.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-      vec3 T = normalize(cross(upRef, N0));
-      vec3 B = cross(N0, T);
-      float bumpAmt = (style > 2.5 ? 0.24 : 0.76) * smoothstep(0.03, 0.25, slope);
-      vec3 N = normalize(N0 + (T * bumpXY.x + B * bumpXY.y) * bumpAmt);
-
-      float ndl = dot(N, L);
-      float ndlSmooth = dot(N0, L);
-      float ndv = clamp(dot(N0, V), 0.0, 1.0);
-      float softLight = smoothstep(-0.36, 0.76, ndl);
-      float warmRim   = smoothstep(0.16, 0.80, ndlSmooth);
-
-      // Rich organic painterly warp so pigment strata feel hand-washed along granite ridges, never striped!
-      float nWarp = (fbm(vWorldPos.xz * 0.042 + vec2(2.3, -1.7)) - 0.5) * 0.30
-                  + (fbm(vWorldPos.xy * 0.055 - vec2(1.1, 3.4)) - 0.5) * 0.16;
-
-      // === AUTHENTIC MUSEUM NORTHERN SONG MINERAL PALETTE (王希孟石青石绿赭石) ===
-      vec3 inkDeep    = vec3(0.10, 0.08, 0.055);
-      vec3 inkBrush   = vec3(0.24, 0.19, 0.13);
-
-      // Sunlit golden-ochre foothills, sandy shores & sunlit crag buttresses (赭石 / 螺黄)
-      vec3 ochreHi    = vec3(0.86, 0.69, 0.41);
-      vec3 ochreMid   = vec3(0.74, 0.55, 0.29);
-      vec3 ochreDeep  = vec3(0.50, 0.34, 0.17);
-
-      // Luminous Malachite Mineral Green (头绿 / 二绿 / 三绿)
-      vec3 greenHi    = vec3(0.56, 0.77, 0.50);
-      vec3 greenMid   = vec3(0.29, 0.60, 0.42);
-      vec3 greenDeep  = vec3(0.14, 0.38, 0.29);
-
-      // Deep Mineral Lapis-Azurite (头青 / 二青 / 三青)
-      vec3 blueHi     = vec3(0.26, 0.56, 0.80);
-      vec3 blueMid    = vec3(0.14, 0.38, 0.68);
-      vec3 blueDeep   = vec3(0.08, 0.22, 0.46);
-
-      // Stage progression weights
-      float wOchre  = clamp(uStage - 1.0, 0.0, 1.0);
-      float wGreen  = clamp(uStage - 2.0, 0.0, 1.0);
-      float wBlue   = clamp(uStage - 3.0, 0.0, 1.0);
-      float wFinish = clamp(uStage - 4.0, 0.0, 1.0);
-
-      // Crisp silhouette ink contour + deep eroded flute gully ink crevices (山壑墨韵)
-      float silInk   = (1.0 - smoothstep(0.09, 0.30, ndv)) * smoothstep(0.10, 0.35, slope) * (1.0 - farBias * 0.65);
-      float gullyInk = smoothstep(0.05, -0.78, flute) * 0.36 * (1.0 - farBias * 0.62);
-
-      // Stage 1: Aged Silk + Chiseled Hemp-Fiber Cunfa Ink Draft (素绢墨稿)
-      float inkStrength = strokeInk * (0.34 + 0.56 * smoothstep(0.06, 0.46, slope)) * (1.0 - farBias * 0.62);
-      vec3 col = uSilkBase;
-      col = mix(col, inkBrush, clamp(inkStrength * 0.72 + (1.0 - softLight) * 0.20 * slope + gullyInk * 0.85, 0.0, 0.88));
-      col = mix(col, inkDeep, silInk * 0.76);
-
-      // Stage 2: Warm Radiant Golden-Ochre Base & Winding Footpaths (赭石打底)
-      vec3 ochreCol = mix(ochreDeep, ochreHi, clamp(softLight * 0.76 + 0.20 + mineralGrain - gullyInk * 0.35, 0.0, 1.0));
-      float pathGlow = (style > 1.5 && style < 2.5) ? clamp(-flute, 0.0, 1.0) : 0.0;
-      vec3 pathCol = vec3(0.90, 0.79, 0.54);
-      ochreCol = mix(ochreCol, pathCol, pathGlow * 0.78);
-      // Warm sunlit ochre climbs boldly up sunlit crag ribs & lower mountain shoulders
-      float ochreReach = style > 1.5 && style < 2.5 ? 1.0 : (1.0 - smoothstep(0.28, 0.74, hFrac + nWarp));
-      float sunlitRock = warmRim * smoothstep(0.20, 0.55, slope) * 0.58 * (1.0 - hFrac * 0.55);
-      float ochreAmt = clamp(max(ochreReach, sunlitRock), 0.0, 1.0) * smoothstep(-0.6, 0.5, elev);
-      col = mix(col, ochreCol * (1.0 - inkStrength * 0.38 - gullyInk * 0.28), wOchre * ochreAmt);
-
-      // Stage 3: Luminous Malachite Mineral Wash (石绿赋彩)
-      vec3 malCol = mix(greenDeep, greenHi, clamp(softLight * 0.74 + 0.20 + mineralGrain + flute * 0.16 - gullyInk * 0.25, 0.0, 1.0));
-      float greenMask = 0.0;
-      if (style < 0.5) {
-        // Azurite Peak: painterly emerald shoulders bridging warm ochre foot -> lapis summit!
-        greenMask = smoothstep(0.16, 0.48, hFrac + nWarp) * (1.0 - smoothstep(0.56, 0.86, hFrac + nWarp) * 0.58);
-      } else if (style < 1.5) {
-        // Emerald Peak: sweeping sunlit ochre-to-malachite mineral wash!
-        greenMask = smoothstep(0.16, 0.46, hFrac + nWarp) * (0.94 - warmRim * 0.22 * (1.0 - hFrac));
-      } else if (style < 2.5) {
-        // Ground & village shores: lush soft meadow patches framing golden beaches & winding ochre paths!
-        float meadowN = fbm(vWorldPos.xz * 0.045 + vec2(4.2, -2.1));
-        float meadowPatch = smoothstep(0.36, 0.68, meadowN) * smoothstep(1.3, 3.6, elev) * (1.0 - pathGlow * 0.95) * 0.62;
-        greenMask = max(smoothstep(3.2, 9.0, elev + nWarp * 14.0) * (1.0 - pathGlow * 0.92) * 0.86, meadowPatch);
-      } else {
-        // Distant golden-silk back range: whisper of pale tea-celadon!
-        greenMask = smoothstep(0.24, 0.72, hFrac + nWarp) * 0.14;
+      float height=clamp(vMeta.x,0.,1.), style=vMeta.y, ridge=vMeta.z;
+      vec3 normal=normalize(vNorm);
+      vec3 delta=uCamPos-vWorldPos;
+      float d=max(.01,length(delta)), y=vWorldPos.y;
+      float steep=1.-clamp(normal.y,0.,1.);
+      float view=abs(dot(normal,delta/d));
+      float sun=dot(normal,normalize(uSunDir));
+      float key=smoothstep(-.72,.8,sun);
+      float edge=(1.-smoothstep(.015,.18,view))*smoothstep(.08,.41,steep);
+      bool ground=style>1.5 && style<2.5;
+      bool farRange=style>2.5;
+      vec2 place=vWorldPos.xz+vec2(.24,-.11)*y;
+      vec4 rock=texture(uBrush,vUv*vec2(.86,.55));
+      vec4 detail=texture(uBrush,vUv*vec2(2.31,1.52)+vec2(.317,.214));
+      vec4 strata=texture(uBrush,place*.018+vec2(.0,.005*y));
+      float pool=strata.r-.5;
+      float warp=pool*.217+(rock.r-.5)*.163+(detail.r-.5)*.068;
+      float line=(rock.g-.51)*1.1+(detail.g-.51)*.39;
+      float grain=(rock.a-.5)*.45+(detail.a-.5)*.37+(strata.g-.5)*.64;
+      float groove=1.-smoothstep(-.93,-.05,ridge);
+      float value=clamp(.43+key*.31+pool*.19+.125*ridge+.1*line+grain*.19,0.,1.);
+      float layer=height+warp+ridge*.056;
+      float contour=edge*.73+groove*.25+max(-line,0.)*.8;
+      vec3 ink=vec3(.133,.103,.067);
+      vec3 under=mix(uSilkBase,ink,clamp(contour+.11*(1.-key),0.,.92));
+      vec4 layers=clamp(uStage-vec4(1.,2.,3.,4.),0.,1.);
+      vec3 earth=mix(vec3(.41,.253,.109),vec3(.854,.691,.371),value);
+      vec3 green=mix(vec3(.148,.363,.286),vec3(.619,.793,.547),value);
+      vec3 blue=mix(vec3(.053,.215,.388),vec3(.216,.60,.758),value);
+      float path=ground ? clamp(-ridge,0.,1.) : 0.;
+      float greenCover=smoothstep(.14,.47,layer);
+      float lapis=style<.5 ? smoothstep(.43,.78,layer) : smoothstep(.79,1.08,layer)*.44;
+      if(ground){
+        float bank=smoothstep(.51,2.8,y+pool*2.6);
+        greenCover=bank*clamp(.61+.9*pool+.27*steep,.04,.84)*(1.-path*.92);
+        lapis=smoothstep(8.,29.,y)*( .26+pool*.4);
+        earth=mix(earth,vec3(.83,.683,.407),path*.86);
+        earth=mix(earth,vec3(.27,.173,.089),.58*(1.-smoothstep(.1,.93,y)));
       }
-      col = mix(col, malCol * (1.0 - inkStrength * 0.36 - gullyInk * 0.25), wGreen * clamp(greenMask, 0.0, 0.92));
-
-      // Stage 4: Deep Mineral Lapis-Azurite Peak Crowns & Shadowed Crests (石青点染)
-      vec3 azCol = mix(blueDeep, blueHi, clamp(softLight * 0.70 + 0.22 + mineralGrain + flute * 0.18 - gullyInk * 0.22, 0.0, 1.0));
-      float blueMask = 0.0;
-      if (style < 0.5) {
-        // Azurite Peak: vibrant lapis-azurite crowning steep upper ridges & craggy summits!
-        blueMask = smoothstep(0.36, 0.70, hFrac + nWarp * 0.85 + flute * 0.10) * 0.94;
-      } else if (style < 1.5) {
-        // Emerald Peak: jewel teal-azurite accent on the very crest & shaded clefts
-        blueMask = smoothstep(0.68, 0.96, hFrac + nWarp * 0.65 - warmRim * 0.18) * 0.52;
-      } else if (style > 2.5) {
-        // Distant misty horizon peaks: warm aged golden-ochre silhouette dissolving softly into sky!
-        blueMask = 0.0;
+      if(farRange){
+        greenCover=.62*smoothstep(.23,.77,layer);
+        lapis=.73*smoothstep(.52,.94,layer);
       }
-      col = mix(col, azCol * (1.0 - inkStrength * 0.32 - gullyInk * 0.22), wBlue * clamp(blueMask, 0.0, 0.95));
-
-      // Wet golden-brown shoreline contact band right at y ∈ [-0.4, 0.85]
-      float wetBank = (1.0 - smoothstep(0.0, 0.85, elev)) * smoothstep(-1.2, 0.0, elev);
-      col = mix(col, vec3(0.45, 0.31, 0.17), wetBank * 0.42 * wOchre);
-
-      // Re-outline silhouette contours cleanly over mineral pigments (复勾提神)
-      col = mix(col, inkDeep, silInk * 0.48 * (0.4 + 0.6 * wFinish));
-
-      // Warm Song gallery key/fill tinting
-      vec3 lighting = mix(uShadowTint, uLightTint, softLight * 0.80 + 0.20);
-      col *= mix(vec3(1.0), lighting, 0.35 + 0.65 * wFinish);
-
-      // Moonlit Indigo mood transformation
-      if (uNightMode > 0.01) {
-        vec3 moonCol = col * vec3(0.38, 0.54, 0.82);
-        float moonRim = smoothstep(0.3, 0.9, ndl) * 0.24;
-        col = mix(col, moonCol + vec3(0.10, 0.17, 0.28) * moonRim, uNightMode);
-      }
-
-      // Authentic layered silk mist & aerial perspective (烟岚云气与三远法)
-      float mistHeight = exp(-max(0.0, elev - 2.0) / (15.0 + farBias * 18.0));
-      float mistCloud = mistHeight * (0.36 + 0.64 * fbm(vWorldPos.xz * 0.015 + vec2(uTime * 0.012, 0.0)));
-      float distFog = 1.0 - exp(-pow(dist / 275.0, 1.55));
-      // Distant style=3 back-range peaks glow warmly in aged silk mist!
-      float distantVeil = style > 2.5 ? (0.56 + 0.28 * (1.0 - hFrac)) : farBias * 0.38;
-      float totalMist = clamp(max(max(distFog * 0.78, distantVeil), mistCloud * 0.38) * uMistDensity * (0.25 + 0.75 * wGreen), 0.0, 0.90);
-      vec3 mistTarget = style > 2.5
-        ? mix(uSilkBase * 1.04, uSkyHorizon, 0.55)
-        : mix(uMistColor, uSkyHorizon, clamp(distFog * 0.65, 0.0, 0.88));
-      col = mix(col, mistTarget, totalMist);
-
-      col += silkWeave(gl_FragCoord.xy) * (0.8 - distFog * 0.35);
-      fragColor = vec4(col, 1.0);
+      // Dark underdrawing, layered ochre, malachite, azurite, then broken
+      // ink at the ridges. Vary pigment coverage independently of lighting.
+      vec3 col=mix(under,earth,layers.x*.98);
+      col=mix(col,green,greenCover*layers.y);
+      col=mix(col,blue,lapis*layers.z);
+      float fissure=(ground?.36:1.)*groove;
+      float dry=clamp(.98+line*(ground?.24:.55)+grain*.22-.13*fissure+warp*.19,.48,1.39);
+      col*=mix(1.,dry,layers.x);
+      col=mix(col,ink,clamp(edge*.61+max(-line-.15,0.)*.43+fissure*.082,0.,.8)*layers.w);
+      col+=vec3(.14,.158,.09)*layers.w*max(0.,line+pool-.23);
+      col*=mix(vec3(1.),mix(uShadowTint,uLightTint,key),.54);
+      col=mix(col,col*vec3(.44,.59,.85)+vec3(.013,.032,.063)*key,uNightMode);
+      float skyDist=smoothstep(33.,388.,d);
+      float cloud=exp(-max(y-2.,0.)*.04)*(.50+.67*pool);
+      float haze=(.39*skyDist+.31*cloud*smoothstep(12.,137.,d)+vMeta.w*.31)*uMistDensity;
+      if(farRange) haze=min(.91,.50+haze*.69+.13*(1.-height));
+      vec3 air=mix(uMistColor,uSkyHorizon,skyDist);
+      col=mix(col,air,clamp(haze,0.,.93));
+      fragColor=vec4(col+silk()*(.95-.38*uNightMode),1.);
     }
   `;
 
@@ -2733,6 +2792,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     out vec4 fragColor;
 
     uniform sampler2D uHeightMap;
+    uniform vec4 uBoats[5]; // xz position, unit tangent
     uniform sampler2D uReflectTex;
     uniform vec4 uHeightBounds;
     uniform vec3 uCamPos;
@@ -2754,7 +2814,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       vec3 L = normalize(uSunDir);
       float dist = length(uCamPos - vWorldPos);
 
-      // Sample analytical shore height texture for shallow jade water & crisp shoreline foam
+      // Water depth follows the rendered shore and the sculpted rock faces.
       vec2 huv = (xz - vec2(uHeightBounds.x, uHeightBounds.z)) / vec2(uHeightBounds.y - uHeightBounds.x, uHeightBounds.w - uHeightBounds.z);
       float rawH = (huv.x >= 0.0 && huv.x <= 1.0 && huv.y >= 0.0 && huv.y <= 1.0)
         ? texture(uHeightMap, huv).r * 12.0 - 4.0
@@ -2762,53 +2822,49 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       float depth = max(0.0, -rawH);
       float shoreMask = 1.0 - smoothstep(0.0, 2.3, depth);
 
-      // Authentic Song fine horizontal animated water ripples (金波细水纹 — organic FBM, zero zebra striping!)
-      float wNoise = fbm(xz * 0.14 + vec2(uTime * 0.10, -uTime * 0.06));
-      float fineN  = vnoise(vec2(xz.x * 0.22, xz.y * 0.95) + vec2(uTime * 0.18, -uTime * 0.12));
-      float wave1 = sin(xz.y * 0.85 + wNoise * 6.5 - uTime * 0.55);
-      float wave2 = (fineN - 0.5) * 2.0;
-      float rippleRidge = smoothstep(0.58, 0.92, wave1 * 0.55 + fineN * 0.55);
-
-      // Sample REAL-TIME Planar Mirror Reflection FBO (exact projective uReflVP, gentle organic shimmer!)
-      vec2 reflUv = (vReflClip.xy / max(0.001, vReflClip.w)) * 0.5 + 0.5;
-      vec2 distort = vec2(wave2 * 0.0036, wave1 * 0.0052 + wave2 * 0.0024) * clamp(1.0 - dist / 240.0, 0.20, 1.0);
-      vec3 reflCol = texture(uReflectTex, clamp(reflUv + distort, 0.002, 0.998)).rgb;
-
-      // Translucent mineral jade-gold river base tone
-      float wColor = clamp(uStage - 1.0, 0.0, 1.0);
-      vec3 shallowCol = vec3(0.46, 0.56, 0.42);
-      vec3 deepCol    = vec3(0.24, 0.45, 0.42);
-      vec3 waterBase  = mix(shallowCol, deepCol, smoothstep(0.25, 2.6, depth));
-
-      // Blend rich real-time mirrored mountain & bridge reflections!
-      float fresnel = clamp(0.28 + 0.56 * pow(1.0 - clamp(V.y, 0.0, 1.0), 2.2), 0.28, 0.84);
-      vec3 waterCol = mix(waterBase, reflCol, fresnel);
-
-      // Stage 1: pure antique silk river expanse with fine ink ripple strokes
-      vec3 silkWater = uSilkBase * 0.985;
-      silkWater = mix(silkWater, vec3(0.28, 0.23, 0.16), rippleRidge * 0.16);
-      vec3 col = mix(silkWater, waterCol, wColor * 0.94);
-
-      // Sparkling golden silk wave crests catching the sun/moon!
-      vec3 wNorm = normalize(vec3(wave2 * 0.08, 1.0, wave1 * 0.10));
-      float sunGlint = pow(max(0.0, dot(reflect(-L, wNorm), V)), 64.0);
-      col += uSunColor * (rippleRidge * 0.14 + sunGlint * 0.34) * (0.25 + 0.75 * wColor);
-
-      // Delicate foaming ripples lapping every sandy shore & boulder
-      float lapWave = sin(depth * 9.5 - uTime * 1.5 + vnoise(xz * 0.55) * 2.2) * 0.5 + 0.5;
-      float foam = shoreMask * smoothstep(0.25, 0.82, lapWave) * (1.0 - smoothstep(0.9, 1.65, depth));
-      col = mix(col, uMistColor * 1.08, foam * 0.48 * wColor);
-
-      if (uNightMode > 0.01) {
-        col = mix(col, col * vec3(0.45, 0.60, 0.84) + uSunColor * sunGlint * 0.24, uNightMode * 0.55);
+      // Pairs of drawn strokes are advected in two currents. Their mipmaps
+      // merge the fine lines into a wash at long range.
+      vec2 flow=xz*vec2(.021,.037);
+      vec4 wide=texture(uBrush,flow*.57+vec2(.002,-.0026)*uTime);
+      vec4 fine=texture(uBrush,flow+vec2(-.0038,.006)*uTime+.008*wide.rr);
+      vec4 small=texture(uBrush,flow*2.63-vec2(.011,.0067)*uTime);
+      float wave=wide.r-.5;
+      float brush=(fine.b-.52)*.87+(small.b-.52)*.56+(wide.b-.52)*.46;
+      vec2 uv=(vReflClip.xy/max(.001,vReflClip.w))*.5+.5;
+      vec2 off=vec2(wave,brush+fine.r-.5)*vec2(.009,.019);
+      vec3 reflection=texture(uReflectTex,clamp(uv+off,.002,.998)).rgb;
+      float color=clamp(uStage-1.,0.,1.);
+      vec3 river=mix(vec3(.572,.553,.318),vec3(.316,.413,.321),smoothstep(.04,3.9,depth));
+      river+=vec3(.084,.076,.043)*(wave+fine.r-.5);
+      float grazing=1.-clamp(V.y,0.,1.);
+      float strength=.16+.37*grazing*grazing;
+      vec3 col=mix(uSilkBase*.97,mix(river,reflection,strength),color);
+      col+=vec3(.388,.361,.181)*brush;
+      float edge=1.-smoothstep(.06,.54,depth+wave*.22);
+      float foam=1.-smoothstep(.0,.14,abs(depth-.47+wave*.39+.08*sin(uTime*1.2+xz.x*.51)));
+      col*=1.-.16*edge;
+      col+=vec3(.17,.153,.078)*foam*shoreMask;
+      // Two broken silk-white lines split at the prow and dissolve into the current.
+      float feather=clamp(.09+fwidth(xz.x)+fwidth(xz.y),.09,.56);
+      for(int i=0;i<5;i++){
+        vec4 boat=uBoats[i];
+        vec2 p=xz-boat.xy;
+        if(dot(p,p)<145.){
+          float tail=-dot(p,boat.zw);
+          float side=abs(dot(p,vec2(boat.w,-boat.z)));
+          float delta=side-(.97+.22*tail+wave*.28+brush*.15);
+          float lines=1.-smoothstep(.0,feather,min(abs(delta),abs(delta-.36)*1.6));
+          float fade=smoothstep(-2.5,.24,tail)*(1.-smoothstep(1.,10.,tail));
+          col+=vec3(.26,.24,.135)*lines*fade*clamp(.72+brush*2.,0.,1.);
+          col*=1.-.23*(1.-smoothstep(.48,1.37,length(vec2(tail*.38,side))));
+        }
       }
-
-      // Seamless horizon mist dissolve
-      float distFog = 1.0 - exp(-pow(dist / 260.0, 1.55));
-      col = mix(col, mix(uMistColor, uSkyHorizon, 0.68), clamp(distFog * 0.92 * uMistDensity, 0.0, 0.95));
-
-      col += silkWeave(gl_FragCoord.xy) * 0.65;
-      fragColor = vec4(col, 1.0);
+      float glint=pow(max(0.,dot(reflect(-L,vec3(0.,1.,0.)),V)),68.);
+      col+=uSunColor*glint*(.09+max(brush,0.)*.6);
+      col=mix(col,col*vec3(.35,.49,.72)+glint*uSunColor*.16,uNightMode*.78);
+      col=mix(col,mix(uMistColor,uSkyHorizon,.63),min(1.,smoothstep(70.,300.,dist)*uMistDensity));
+      col=mix(col,uSkyHorizon,smoothstep(196.,292.,dist));
+      fragColor=vec4(col+silk()*.84,1.);
     }
   `;
 
@@ -2857,6 +2913,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     out vec4 fragColor;
 
     uniform sampler2D uArchAtlas;
+    ${NOISE_GLSL}
     uniform vec3 uCamPos;
     uniform vec3 uSunDir;
     uniform vec3 uMistColor;
@@ -2884,14 +2941,19 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       if (vFlag > 0.5 && vFlag < 1.5) {
         vec3 texCol = texture(uArchAtlas, vUv).rgb;
         baseCol = texCol * vCol;
+      } else if (vFlag < -.5) {
+        vec2 stone=vec2(vWorldPos.x+.7*vWorldPos.z,-vWorldPos.y+.17*vWorldPos.z);
+        vec4 vein=texture(uBrush,stone*vec2(.21,.36));
+        baseCol=mix(baseCol,vec3(.64,.55,.26),smoothstep(.48,1.,N.y+vein.r-.55)*.75);
+        baseCol*=clamp(.81+.43*N.y+(vein.g-.52)*1.12+(vein.r-.5)*.77,.49,1.54);
       }
 
       // Warm Song architectural diffuse + subtle wood sheen on horizontal sunlit planks
       float shade = smoothstep(-0.28, 0.65, ndl);
-      vec3 lit = baseCol * mix(uShadowTint * 0.88, uLightTint * 1.10, shade * 0.74 + 0.26);
+      vec3 lit = baseCol * mix(uShadowTint * .80, uLightTint * .92, shade * .68 + .31);
 
       // Subtle gongbi ink edge outlining timber joinery & roof eaves
-      float inkRim = (1.0 - smoothstep(0.06, 0.25, ndv)) * 0.30;
+      float inkRim = (1.0 - smoothstep(.04, .27, ndv)) * .53;
       vec3 col = mix(lit, vec3(0.11, 0.08, 0.05), inkRim);
 
       // Warm glowing paper lanterns & automatic warm interior lattice-pane glow at Dusk & Moonlight!
@@ -2913,7 +2975,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       col = mix(col, mix(uMistColor, uSkyHorizon, clamp(distFog * 0.68, 0.0, 0.88)), totalFog);
 
       col = mix(uMistColor * 0.92, col, vis);
-      fragColor = vec4(col, vis);
+      fragColor = vec4(col+silk()*.71, vis);
     }
   `;
 
@@ -2961,6 +3023,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     out vec4 fragColor;
 
     uniform sampler2D uFoliageAtlas;
+    ${NOISE_GLSL}
     uniform vec3 uCamPos;
     uniform vec3 uSunDir;
     uniform vec3 uMistColor;
@@ -2998,7 +3061,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       float totalFog = clamp(max(distFog * 0.84, mistH * 0.22) * uMistDensity, 0.0, 0.92);
       col = mix(col, mix(uMistColor, uSkyHorizon, clamp(distFog * 0.68, 0.0, 0.88)), totalFog);
 
-      fragColor = vec4(col, 1.0);
+      fragColor = vec4(col*vec3(.89,.88,.75)+silk()*.58,1.);
     }
   `;
 
@@ -3036,13 +3099,13 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       float vis = smoothstep(3.5, 4.85, uStage);
       if (vis < 0.02) discard;
 
-      float s1 = vnoise(vec2(vUv.x * 20.0, vUv.y * 6.0 - uTime * 2.8));
-      float s2 = vnoise(vec2(vUv.x * 36.0 + 4.1, vUv.y * 11.0 - uTime * 4.4));
+      float s1 = wash(vec2(vUv.x*1.8,vUv.y*.72-uTime*.27));
+      float s2 = texture(uBrush,vec2(vUv.x*.46,vUv.y*2.2-uTime*.42)).g;
       float strands = smoothstep(0.24, 0.78, s1 * 0.6 + s2 * 0.4);
 
       float edgeFade = sin(vUv.x * 3.14159265);
-      float topBot = smoothstep(0.0, 0.09, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
-      float alpha = (0.38 + 0.58 * strands) * smoothstep(0.04, 0.30, edgeFade) * topBot * vis;
+      float topBot = smoothstep(.0,.047,vUv.y)*(1.-smoothstep(.87,1.,vUv.y));
+      float alpha = (.50+.47*strands)*smoothstep(.05,.18,edgeFade) * topBot * vis;
 
       vec3 foamCol = mix(vec3(0.97, 0.94, 0.86), vec3(0.76, 0.87, 0.96), uNightMode * 0.72);
       vec3 col = mix(uMistColor * 0.95, foamCol, 0.58 + 0.42 * strands);
@@ -3098,7 +3161,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       float radial = clamp(1.0 - dot(centered, centered), 0.0, 1.0);
       radial = radial * radial;
 
-      float wisp = fbm(vec2(vUv.x * 3.8 + uTime * 0.035, vUv.y * 2.4 - uTime * 0.012));
+      float wisp = wash(vec2(vUv.x*.98 + uTime*.005,vUv.y*.37-uTime*.001));
       float a = radial * smoothstep(0.28, 0.78, wisp) * vAlpha * uMistDensity * vis * camFade;
       if (a < 0.005) discard;
       fragColor = vec4(uMistColor * 1.04, a);
@@ -3224,24 +3287,33 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
           b.addBeam([inner[0], inner[1] - 0.22, inner[2]], [e0[0], e0[1] - 0.12, e0[2]], 0.055, C.cedarDark, 4);
         }
       }
+      return grid;
     }
 
-    buildSlope(1);
-    buildSlope(-1);
-
-    // End hip triangles closing gables
-    for (const signX of [-1, 1]) {
-      const topP = xf(signX * rx, height, 0);
-      const eF = xf(signX * hx, lift * 1.68, hz);
-      const eB = xf(signX * hx, lift * 1.68, -hz);
-      const eM = xf(signX * hx, lift * 0.45, 0);
-      const triUv = { uvPts: [[uvBox[0] + 0.2, uvBox[1]], [uvBox[0], uvBox[3]], [uvBox[2], uvBox[3]]], flag: 1 };
-      if (signX > 0) {
-        b.addFlatTri(topP, eM, eF, tintCol, triUv);
-        b.addFlatTri(topP, eB, eM, tintCol, triUv);
-      } else {
-        b.addFlatTri(topP, eF, eM, tintCol, triUv);
-        b.addFlatTri(topP, eM, eB, tintCol, triUv);
+    // End hips share their edges with the curved eaves, including the last
+    // upturn. A straight triangle left visible sky through the old roof.
+    const front=buildSlope(1), rear=buildSlope(-1);
+    b.addFlatQuad(front[0][0],front[0][segX],rear[0][segX],rear[0][0],C.roofDark);
+    for(const end of [0,segX]){
+      const sign=end ? 1 : -1;
+      function at(j,t) {
+        const a=front[j][end],q=rear[j][end],w=j/segZ;
+        const p=a.map((v,i)=>v+(q[i]-v)*t);
+        p[1]-=(1-Math.pow(Math.abs(2*t-1),2.35))*Math.pow(w,1.85)*lift*1.48;
+        return p;
+      }
+      const n=6;
+      for(let j=0;j<segZ;j++){
+        for(let i=0;i<n;i++) {
+          const s=sign>0?1-i/n:i/n, t=s-sign/n;
+          const a=at(j,s),q=at(j,t),r=at(j+1,t),p=at(j+1,s);
+          const du=(uvBox[2]-uvBox[0])/n, dv=(uvBox[3]-uvBox[1])/segZ;
+          b.addFlatQuad(a,q,r,p,tintCol,{flag:1,uvRect:[uvBox[0]+du*i,uvBox[1]+dv*j,
+            uvBox[0]+du*(i+1),uvBox[1]+dv*(j+1)]});
+          if(j===segZ-1)b.addFlatQuad(p,r,[r[0],r[1]-.18,r[2]],[p[0],p[1]-.18,p[2]],C.roofDark);
+        }
+        if(sx>8)for(const face of [front,rear])
+          b.addBeam(face[j][end],face[j+1][end],.075,C.roofDark,4);
       }
     }
 
@@ -3710,12 +3782,33 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
 
   function buildBoatMesh(gl, type = 'awning') {
     const b = createMeshBuilder();
-    b.addBox(0, 0.25, 0, 5.4, 0.56, 1.65, C.deckTint, 0, { uvRect: UV.WOOD, topUvRect: UV.WOOD, flag: 1 });
-    b.addBeam([2.5, 0.35, 0], [3.7, 1.05, 0], 0.36, C.cedarDark, 6);
-    b.addBeam([-2.5, 0.35, 0], [-3.5, 0.96, 0], 0.36, C.cedarDark, 6);
-    if (type === 'awning') {
-      b.addEllipsoid(0.15, 0.72, 0, 1.5, 1.08, 0.92, C.bamboo, 8, 5);
-      b.addEllipsoid(0.15, 0.86, 0, 0.28, 0.3, 0.28, C.lantern, 6, 4, 0, 2.0);
+    // A shallow crescent hull with slim gunwales, exposed ribs and a
+    // ribbed bamboo awning. The two open ends remain visible from the bank.
+    const station=(t,side,top)=>{
+      const w=.82*(1-.94*Math.pow(Math.abs(t),3));
+      return [3.58*t,.49*Math.pow(Math.abs(t),4)+(top?.53:-.12),side*w*(top?1:.64)];
+    };
+    for(let i=0;i<16;i++){
+      const u=i/8-1,v=u+.125;
+      const l=station(u,1,true),r=station(v,1,true),a=station(u,-1,true),c=station(v,-1,true);
+      b.addFlatQuad(l,r,c,a,C.deckTint,{uvRect:UV.WOOD,flag:1});
+      for(const side of [1,-1]){
+        const p=station(u,side,true),q=station(v,side,true);
+        b.addFlatQuad(p,q,station(v,side,false),station(u,side,false),C.cedar);
+        b.addBeam(p,q,.055,C.cedarDark,4);
+      }
+      if(i%2===1)b.addBeam(l,a,.038,C.cedarDark,4);
+    }
+    if(type==='awning'){
+      function hoop(x,j){
+        const a=j*Math.PI/10;
+        return [x,.5+Math.sin(a)*1.22,Math.cos(a)*.79];
+      }
+      for(let j=0;j<10;j++){
+        b.addFlatQuad(hoop(-1.27,j),hoop(-1.27,j+1),hoop(1.6,j+1),hoop(1.6,j),C.bamboo,
+          {uvRect:UV.THATCH,flag:1});
+        for(const x of [-1.27,-.42,.69,1.6]) b.addBeam(hoop(x,j),hoop(x,j+1),.033,C.cedarDark,4);
+      }
       // Refined Song bamboo-hatted boatman silhouette
       b.addTaperedCyl([-1.95, 0.48, 0], [-1.95, 1.58, 0], 0.24, 0.14, hexRGB('#ece2ca'), 7);
       b.addEllipsoid(-1.95, 1.72, 0, 0.13, 0.14, 0.13, hexRGB('#e2c79d'), 6, 4);
@@ -3774,7 +3867,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
   'use strict';
 
   const { createRNG, hexRGB } = global.QLJS3D.math;
-  const { getTerrainHeight, SCULPTED_PEAKS } = global.QLJS3D.terrain;
+  const { getTerrainHeight } = global.QLJS3D.terrain;
   const { createMeshBuilder } = global.QLJS3D.gl;
 
   const BARK_DARK = hexRGB('#362618');
@@ -3867,7 +3960,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
   }
 
   // Build trunks (rendered with ARCH shader) + alpha-cutout botanical cards (rendered with FOLIAGE shader!)
-  function buildFloraAndCards(gl, foliageBuilder) {
+  function buildFloraAndCards(gl, foliageBuilder, crests, navigation) {
     const rng = createRNG(111322);
     const trunkB = createMeshBuilder();
 
@@ -3939,30 +4032,12 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       addGongbiWillow(trunkB, foliageBuilder, wx, wz, rng.range(0.92, 1.12), rng);
     }
 
-    // Authentic clustered Northern Song `攒三聚五` ridge-crest moss/shrub tufts hugging peak summits & shoulders (never isolated mid-face dots!)
-    for (let i = 0; i < SCULPTED_PEAKS.length; i++) {
-      const [cx, cz, baseY, height, rx, rz, style, leanX, leanZ] = SCULPTED_PEAKS[i];
-      if (style === 3 || height < 24) continue;
-      const clusterCount = Math.min(5, Math.floor(height * 0.065));
-      for (let c = 0; c < clusterCount; c++) {
-        const baseV = rng.range(0.68, 0.90);
-        const baseAng = rng.range(0, Math.PI * 2);
-        const dotsInGroup = rng.int(3, 5);
-        for (let d = 0; d < dotsInGroup; d++) {
-          const v = Math.min(0.95, Math.max(0.58, baseV + rng.range(-0.07, 0.07)));
-          const ang = baseAng + rng.range(-0.32, 0.32);
-          const domeTop = Math.pow(Math.cos(v * Math.PI * 0.492), 0.56);
-          const skirtFlare = 0.56 + 0.74 * Math.pow(1.0 - v, 2.25);
-          const profileR = domeTop * skirtFlare * 0.93;
-          const px = cx + Math.cos(ang) * rx * profileR + leanX * Math.pow(v, 1.3);
-          const pz = cz + Math.sin(ang) * rz * profileR + leanZ * Math.pow(v, 1.3);
-          const py = baseY - 2.4 + (height + 2.4) * Math.pow(v, 0.84);
-          const sz = rng.range(1.9, 3.3);
-          foliageBuilder.addFoliageCardCluster(px, py + sz * 0.12, pz, sz, sz * 0.78, 6, [0.95, 1.0, 0.96], {
-            cards: 2, tilt: 0.1, rotOffset: ang, swayBot: 0.04, swayTop: 0.14, flag: 2.0,
-          });
-        }
-      }
+    for (const [x,y,z,h,angle,crown] of crests) {
+      const tile=rng.chance(crown?.87:.57)?14:6;
+      const width=h*(tile===6?1.34:1.14);
+      foliageBuilder.addFoliageCardCluster(x,y+h*(tile===6?.21:.34),z,width,h,tile,[1.06,1.14,.94],{
+        cards:2, tilt:.04, rotOffset:angle+.3, swayBot:0, swayTop:.06, flag:2,
+      });
     }
 
     // Lush low riverside shrub bushes along village beaches, paths & cottage edges!
@@ -3991,6 +4066,42 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
           cards: 2, tilt: 0.05, rotOffset: rng.range(0, Math.PI), swayBot: 0.0, swayTop: 0.85,
         });
       }
+    }
+
+    // Bare winter branches, willows and gravel follow the projected mesh,
+    // including the rocks that overhang the analytical shoreline.
+    const bank=createRNG(111345);
+    for(const [cx,cz] of [[-43,1],[-54,-3],[-39,20],[-67,23],[41,-1],[52,1],
+                           [44,19],[63,20],[81,56],[-74,58],[129,20],[159,21]]){
+      for(let i=0;i<16;i++){
+        const x=cx+bank.range(-7,7),z=cz+bank.range(-3.7,3.7);
+        const y=navigation.ground(x,z);
+        if(y<.39||y>6.4||navigation.surface(x,z)>y+1.1||!isTreeClear(x,z))continue;
+        const h=bank.range(1.7,5.6),lean=bank.range(-.27,.25)*h;
+        const bend=[x+lean*.26,y+h*.31,z+.12];
+        const top=[x+lean,y+h*.67,z];
+        trunkB.addTaperedCyl([x,y-.21,z],bend,h*.031,h*.02,BARK_DARK,4);
+        trunkB.addTaperedCyl(bend,top,h*.02,h*.007,BARK_MID,3);
+        const willow=bank.chance(.21);
+        foliageBuilder.addFoliageCardCluster(top[0],y+h*.65,z,h*.95,h*.84,willow?5:14,
+          [1.12,1.14,.97],{cards:2,tilt:.06,rotOffset:bank.range(0,Math.PI),swayBot:0,swayTop:.11});
+      }
+    }
+    const stones=['#275869','#417069','#4c5948','#485138'].map(c=>hexRGB(c));
+    for(let i=0;i<2800;i++){
+      const x=bank.range(-117,169),z=bank.range(-6,70);
+      const y=navigation.ground(x,z);
+      if(y<-.46||y>.78||navigation.surface(x,z)>y+1.25)continue;
+      const r=bank.range(.34,1.24);
+      for(let j=0;j<3;j++){
+        const u=x+r*bank.range(-.88,.88),v=z+r*bank.range(-.65,.65);
+        const b=navigation.ground(u,v),s=r*(1-j*.25);
+        if(b<-.61||b>1.13)continue;
+        trunkB.addEllipsoid(u,b-.06,v,s,s*bank.range(.48,.88),s*.76,stones[i%4],7,4,0,-1);
+      }
+      if(y>-.19&&bank.chance(.74))
+        foliageBuilder.addFoliageCardCluster(x,y+r*.73,z,r*2.34,r*2.13,7,[.89,.98,.91],
+          {cards:2,tilt:.13,rotOffset:bank.range(0,Math.PI),swayBot:0,swayTop:.39});
     }
 
     return {
@@ -4338,16 +4449,16 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     {
       id: 'classic',
       name: '青绿正午',
-      skyTop: hexRGB('#be9f66'),
-      skyMid: hexRGB('#d5bc86'),
-      skyHorizon: hexRGB('#ebe0be'),
-      silkBase: hexRGB('#d2b782'),
-      mistColor: hexRGB('#eae0c2'),
+      skyTop: hexRGB('#99805a'),
+      skyMid: hexRGB('#c59e61'),
+      skyHorizon: hexRGB('#dec38a'),
+      silkBase: hexRGB('#c9a361'),
+      mistColor: hexRGB('#d6be88'),
       sunColor: hexRGB('#fff3cf'),
       skySunDir: [-0.36, 0.29, -0.89],
       sunDir: [-0.66, 0.50, 0.55],
-      lightTint: [1.08, 1.02, 0.92],
-      shadowTint: [0.70, 0.76, 0.80],
+      lightTint: [1.01, .99, .949],
+      shadowTint: [0.74, 0.79, 0.83],
       mistDensity: 0.82,
       nightMode: 0.0,
     },
@@ -4452,6 +4563,14 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       pos: [-136, 17, 72],
       target: [-96, 18, -32],
       caption: '平远收束西岸：江面豁然开阔，石青远岫倒映镜湖，风帆点点驶向烟波深处。',
+    },
+    {
+      id: 'handscroll',
+      name: '平远望桥',
+      pos: [1.5, 44, -30],
+      target: [-1, 7, 18],
+      fov: 62,
+      caption: '平远望桥 — 从双瀑前回望江心，桥亭横卧水上，远岸低缓，轻舟从桥后驶过。',
     },
   ];
 
@@ -4578,8 +4697,8 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     const pWaterfall = createProgram(gl, shaders.WATERFALL_VS, shaders.WATERFALL_FS, 'waterfall');
     const pMist = createProgram(gl, shaders.MIST_VS, shaders.MIST_FS, 'mist');
 
-    // 2. Generate procedural high-res Canvas 2D bump, architectural & gongbi foliage atlases + reflection FBO
-    setProgress(32, '工笔绘纹 · 生成披麻皴凹凸与宋式界画图集…');
+    // 2. Generate brushwork, architectural & foliage atlases and the reflection FBO.
+    setProgress(32, '工笔绘纹 · 绘制山石皴线、水纹、绢丝与宋式界画…');
     await tick();
     const cunfaTex = createCunfaTexture(gl);
     const archAtlas = createArchAtlas(gl);
@@ -4602,8 +4721,9 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     const { bounds, createNavigation } = global.QLJS3D.navigation;
     const navigation = createNavigation();
     const terrainMesh = buildTerrainMesh(gl, navigation.terrain);
-    const peaksMesh = buildSculptedPeaksMesh(gl, navigation.terrain);
-    const shoreTex = buildShoreHeightTexture(gl);
+    const crests=[];
+    const peaksMesh = buildSculptedPeaksMesh(gl, navigation.terrain, crests);
+    const shoreTex = buildShoreHeightTexture(gl, navigation.ground);
     const waterMesh = buildWaterMesh(gl);
 
     // 4. Build 3D Song architecture + shared gongbi foliage/plaque/traveller card builder
@@ -4615,10 +4735,18 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     // 5. Build 3D Song gnarled trees, crossed gongbi foliage cards, ridge moss, twin waterfall & mist
     setProgress(90, '点缀松柳 · 烟岚飞瀑、苔点草木与归雁扁舟…');
     await tick();
-    const flora = buildFloraAndCards(gl, foliageBuilder);
+    const flora = buildFloraAndCards(gl, foliageBuilder, crests, navigation);
     const waterfallMesh = buildWaterfallMesh(gl);
     const mistMesh = buildMistRibbons(gl);
     const birdMesh = buildBirdMesh(gl);
+    // Bind the shared silk and mineral texture once, outside the render loop.
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D,cunfaTex);
+    for (const program of [pSky,pMountain,pWater,pArch,pFoliage,pWaterfall,pMist]) {
+      gl.useProgram(program.program);
+      gl.uniform1i(program.uniforms.uBrush,4);
+    }
+    gl.activeTexture(gl.TEXTURE0);
 
     // Same projection for the relief, radar, and picking. Include the overview at z=132.
     const mapDepth = 315;
@@ -4660,6 +4788,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     ];
 
     // Soaring wild geese flocks
+    const wakes = new Float32Array(boats.length * 4);
     const birdFlocks = [
       { cx: 18, y: 66, cz: -46, radius: 52, speed: 0.14, count: 7 },
       { cx: -76, y: 58, cz: -38, radius: 44, speed: -0.11, count: 5 },
@@ -4677,6 +4806,8 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
     const cam = {
       pos: [0, 32, 132],
       yaw: 0,
+      fov: 50,
+      lens: 50,
       pitch: -0.05,
       flyTargetPos: null,
       flyTargetYaw: null,
@@ -4694,7 +4825,9 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
 
     function applyVista(vista, instant = false) {
       const ang = lookToward(vista.pos, vista.target);
+      cam.lens = vista.fov || 50;
       if (instant) {
+        cam.fov = cam.lens;
         cam.pos = vista.pos.slice();
         cam.yaw = ang.yaw;
         cam.pitch = ang.pitch;
@@ -4718,6 +4851,8 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       if (!['fly','walk','boat','tour'].includes(mode)) mode = 'fly';
       if (mode !== navMode) clearInput();
       navMode = document.body.dataset.nav = mode;
+      // Free-look takes over the current lens, even halfway through a vista change.
+      cam.lens = mode === 'fly' ? cam.fov : 50;
       cam.flyTargetPos = null;
       document.querySelectorAll('.vista-chip.active').forEach(el => el.classList.remove('active'));
       document.querySelectorAll('.mode-chip').forEach((el) => el.classList.toggle('active', el.dataset.mode === mode));
@@ -5030,7 +5165,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       },
       getStats() {
         return { navMode, mood: MOODS[moodIdx].id, stage: currentStage, pos: cam.pos.slice(),
-          yaw: cam.yaw, pitch: cam.pitch, flying: !!cam.flyTargetPos, tourT, boatT, quality,
+          yaw: cam.yaw, pitch: cam.pitch, fov: cam.fov, flying: !!cam.flyTargetPos, tourT, boatT, quality,
           surface: navigation.surface(cam.pos[0], cam.pos[2]) };
       },
     };
@@ -5063,6 +5198,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
 
     // Unified world rendering helper — called for BOTH Planar Water Reflection Pass & Main Screen Pass!
     function renderWorldPass(vp, invVP, eyePos, clipY, tSec, boatMats, birdMats, wheelMat, drawTransparent) {
+      const frustum = SceneChunks.fromMatrix(vp);
       gl.clearColor(curMood.skyHorizon[0], curMood.skyHorizon[1], curMood.skyHorizon[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
@@ -5095,15 +5231,11 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       gl.uniform3fv(pMountain.uniforms.uLightTint, curMood.lightTint);
       gl.uniform3fv(pMountain.uniforms.uShadowTint, curMood.shadowTint);
       gl.uniform1f(pMountain.uniforms.uStage, stageValue);
-      gl.uniform1f(pMountain.uniforms.uTime, tSec);
       gl.uniform1f(pMountain.uniforms.uMistDensity, curMood.mistDensity);
       gl.uniform1f(pMountain.uniforms.uNightMode, curMood.nightMode);
       gl.uniform1f(pMountain.uniforms.uClipY, clipY);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, cunfaTex);
-      gl.uniform1i(pMountain.uniforms.uCunfaTex, 0);
-      drawMesh(gl, terrainMesh);
-      drawMesh(gl, peaksMesh);
+      drawMesh(gl, terrainMesh, frustum);
+      drawMesh(gl, peaksMesh, frustum);
 
       // 3. Textured Gongbi Song Architecture, Gnarled Tree Trunks, Spinning Waterwheel, Boats & Birds
       gl.enable(gl.BLEND);
@@ -5126,8 +5258,8 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       gl.bindTexture(gl.TEXTURE_2D, archAtlas);
       gl.uniform1i(pArch.uniforms.uArchAtlas, 0);
 
-      drawMesh(gl, arch.staticMesh);
-      drawMesh(gl, flora.trunksMesh);
+      drawMesh(gl, arch.staticMesh, frustum);
+      drawMesh(gl, flora.trunksMesh, frustum);
 
       // 24-Spoke Spinning Waterwheel
       gl.uniformMatrix4fv(pArch.uniforms.uModel, false, wheelMat);
@@ -5163,7 +5295,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, foliageAtlas);
       gl.uniform1i(pFoliage.uniforms.uFoliageAtlas, 0);
-      drawMesh(gl, flora.foliageMesh);
+      drawMesh(gl, flora.foliageMesh, frustum);
 
       // Optional Waterfall & Mist ribbons inside the reflection pass too!
       if (drawTransparent) {
@@ -5273,8 +5405,11 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
         const bt = boats[i];
         const u = (bt.t + tSec * bt.speed) % 1;
         const p = sampleSpline(bt.path, u, true);
-        const p2 = sampleSpline(bt.path, u + 0.015, true);
-        const heading = Math.atan2(-(p2[2] - p[2]), p2[0] - p[0]);
+        const p1 = sampleSpline(bt.path, (u + .997) % 1, true);
+        const p2 = sampleSpline(bt.path, (u + .003) % 1, true);
+        const heading = Math.atan2(-(p2[2] - p1[2]), p2[0] - p1[0]);
+        wakes[4*i]=p[0]; wakes[4*i+1]=p[2];
+        wakes[4*i+2]=Math.cos(heading); wakes[4*i+3]=-Math.sin(heading);
         const bob = Math.sin(tSec * 1.6 + i * 2.1) * 0.08;
         boatMats.push({ type: bt.type, mat: buildModelMatrix(p[0], bob, p[2], heading, bt.scale) });
       }
@@ -5301,24 +5436,26 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       ];
       const target = v3.add(cam.pos, lookDir);
       const aspect = viewW / Math.max(1, viewH);
-      const proj = m4.perspective(50 * Math.PI / 180, aspect, 0.4, 860);
+      cam.fov = lerp(cam.fov,cam.lens,1-Math.exp(-4.2*dt));
+      const fov = cam.fov / Math.min(1,Math.max(.782,Math.sqrt(aspect)));
+      const proj = m4.perspective(fov * Math.PI / 180, aspect, 0.4, 860);
       const view = m4.lookAt(cam.pos, target, [0, 1, 0]);
       const vp = m4.multiply(proj, view);
       const invVP = m4.invert(vp);
 
-      // On slow devices reproject one reflection for up to two frames. Always
+      // Reproject the last mirror view between updates. Always
       // use the matrix belonging to the texture. Refresh on a turn or teleport.
-      if (still || quality > .71 || !reflection || reflection.age >= 2 ||
-          Math.abs(cam.yaw-reflection.yaw)+Math.abs(cam.pitch-reflection.pitch) > .1 ||
-          v3.len(v3.sub(cam.pos,reflection.pos)) > 5) {
+      if (still || !reflection || tSec-reflection.time >= (quality>.71?.028:.15) ||
+          Math.abs(cam.yaw-reflection.yaw)+Math.abs(cam.pitch-reflection.pitch) > .042 ||
+          Math.abs(cam.fov-reflection.fov)>.55 || v3.len(v3.sub(cam.pos,reflection.pos)) > 1.8) {
         const eye = [cam.pos[0], -cam.pos[1], cam.pos[2]];
         const aim = [target[0], -target[1], target[2]];
         const mirror = m4.multiply(proj,m4.lookAt(eye,aim,[0,1,0]));
         gl.bindFramebuffer(gl.FRAMEBUFFER, reflFbo.fbo);
         gl.viewport(0, 0, reflFbo.width, reflFbo.height);
         renderWorldPass(mirror,m4.invert(mirror),eye,-.15,tSec,boatMats,birdMats,wheelMat,true);
-        reflection = {vp:mirror,pos:cam.pos.slice(),yaw:cam.yaw,pitch:cam.pitch,age:0};
-      } else reflection.age++;
+        reflection = {vp:mirror,pos:cam.pos.slice(),yaw:cam.yaw,pitch:cam.pitch,fov:cam.fov,time:tSec};
+      }
 
       // === PASS 2: Render Full-Resolution Main Viewport ===
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -5330,6 +5467,7 @@ body.ui-hidden #show-ui-btn { visibility: visible; }
       gl.depthMask(true);
       gl.disable(gl.BLEND);
       gl.useProgram(pWater.program);
+      gl.uniform4fv(pWater.uniforms['uBoats[0]'],wakes);
       gl.uniformMatrix4fv(pWater.uniforms.uVP, false, vp);
       gl.uniformMatrix4fv(pWater.uniforms.uReflVP, false, reflection.vp);
       gl.uniform3fv(pWater.uniforms.uCamPos, cam.pos);

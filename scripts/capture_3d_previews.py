@@ -50,6 +50,10 @@ def main() -> int:
         # Clean mode for scenic renders
         page.evaluate("() => window.__QLJS3D__.setUiHidden(true, true)")
 
+        page.evaluate("() => window.__QLJS3D__.setVista('handscroll')")
+        wait_frames(page, 8)
+        save_jpg(page.screenshot(), "tour3d-handscroll.jpg")
+
         # 2. Long Bridge close scenic view
         page.evaluate("() => window.__QLJS3D__.setVista('long-bridge')")
         wait_frames(page, 8)

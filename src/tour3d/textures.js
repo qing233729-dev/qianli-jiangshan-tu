@@ -1,6 +1,4 @@
-// High-resolution procedural Canvas 2D texture & bump-map generator for 《千里江山图》 3D
-// Zero external images — generates authentic Song brushwork, wood grain, roof tiles,
-// lattice screens, gongbi ink-outlined foliage cards, and Song traveller sprites!
+// Procedural Canvas 2D atlases for timber, tiles, lattice screens, foliage and figures.
 (function (global) {
   'use strict';
 
@@ -45,102 +43,8 @@
     return tex;
   }
 
-  // 1. Tileable 512×512 Northern Song Hemp-Fiber & Axe-Cut Cunfa (披麻皴 / 斧劈皴) + Bump Map
-  // Channels: R = ink stroke darkness, G = bump dX, B = bump dY, A = mineral crystal grain
-  function createCunfaTexture(gl) {
-    const S = 512;
-    const hCanvas = makeCanvas(S, S);
-    const hctx = hCanvas.getContext('2d');
-    const rng = createRNG(111301);
-
-    hctx.fillStyle = '#808080';
-    hctx.fillRect(0, 0, S, S);
-
-    // Tileable vertical/curved hemp-fiber brushwork grooves (披麻皴)
-    for (let i = 0; i < 620; i++) {
-      const x = rng.range(0, S);
-      const y = rng.range(0, S);
-      const len = rng.range(48, 165);
-      const sway = rng.range(-18, 18);
-      const w = rng.range(1.1, 3.6);
-      const dark = rng.chance(0.68);
-      const val = dark ? Math.floor(rng.range(24, 92)) : Math.floor(rng.range(148, 212));
-      const a = rng.range(0.18, 0.56);
-
-      // Draw wrapped across tile edges for seamless tiling
-      for (const ox of [-S, 0, S]) {
-        for (const oy of [-S, 0, S]) {
-          const sx = x + ox, sy = y + oy;
-          if (sx + 40 < 0 || sx - 40 > S || sy + len + 20 < 0 || sy - 20 > S) continue;
-          hctx.strokeStyle = `rgba(${val},${val},${val},${a.toFixed(3)})`;
-          hctx.lineWidth = w;
-          hctx.lineCap = 'round';
-          hctx.beginPath();
-          hctx.moveTo(sx, sy);
-          hctx.bezierCurveTo(
-            sx + sway * 0.45, sy + len * 0.32,
-            sx - sway * 0.35, sy + len * 0.68,
-            sx + sway * 0.25, sy + len
-          );
-          hctx.stroke();
-        }
-      }
-    }
-
-    // Crisp fine dark ink scratch lines (干笔皴擦)
-    for (let i = 0; i < 480; i++) {
-      const x = rng.range(0, S);
-      const y = rng.range(0, S);
-      const len = rng.range(22, 85);
-      const tilt = rng.range(-14, 14);
-      const a = rng.range(0.16, 0.44);
-      for (const ox of [-S, 0, S]) {
-        for (const oy of [-S, 0, S]) {
-          const sx = x + ox, sy = y + oy;
-          if (sx + 25 < 0 || sx - 25 > S || sy + len < 0 || sy > S) continue;
-          hctx.strokeStyle = `rgba(18,16,12,${a.toFixed(3)})`;
-          hctx.lineWidth = rng.range(0.7, 1.6);
-          hctx.beginPath();
-          hctx.moveTo(sx, sy);
-          hctx.quadraticCurveTo(sx + tilt * 0.5, sy + len * 0.5, sx + tilt, sy + len);
-          hctx.stroke();
-        }
-      }
-    }
-
-    // Convert height canvas into packed [strokeInk, bumpDX, bumpDY, mineralGrain]
-    const src = hctx.getImageData(0, 0, S, S).data;
-    const outCanvas = makeCanvas(S, S);
-    const octx = outCanvas.getContext('2d');
-    const outImg = octx.createImageData(S, S);
-    const dst = outImg.data;
-    const noise = createNoise(111302);
-
-    const getH = (x, y) => src[(((y & (S - 1)) * S + (x & (S - 1))) << 2)] / 255;
-
-    for (let y = 0; y < S; y++) {
-      for (let x = 0; x < S; x++) {
-        const c = getH(x, y);
-        const hL = getH(x - 1, y);
-        const hR = getH(x + 1, y);
-        const hU = getH(x, y - 1);
-        const hD = getH(x, y + 1);
-        const dx = Math.max(-1, Math.min(1, (hL - hR) * 3.8));
-        const dy = Math.max(-1, Math.min(1, (hU - hD) * 3.8));
-        // Dark ink strokes correspond to low height creases
-        const ink = Math.max(0, Math.min(1, (0.52 - c) * 2.4));
-        const grain = Math.max(0, Math.min(1, 0.5 + noise.noise2(x * 0.35, y * 0.35) * 0.32 + (rng.next() - 0.5) * 0.25));
-
-        const idx = (y * S + x) << 2;
-        dst[idx] = Math.round(ink * 255);
-        dst[idx + 1] = Math.round((dx * 0.5 + 0.5) * 255);
-        dst[idx + 2] = Math.round((dy * 0.5 + 0.5) * 255);
-        dst[idx + 3] = Math.round(grain * 255);
-      }
-    }
-    octx.putImageData(outImg, 0, 0);
-    return uploadTexture(gl, outCanvas, { repeat: true, mipmap: true });
-  }
+  // The same packed brushwork is used on both 3D routes.
+  const createCunfaTexture = makeBrushwork;
 
   // 2. Architectural Material Atlas (512×512 — 2×2 quadrants):
   //   [0,0] Top-Left:     Warm Cedar Bridge Planks + Bevel Seams + Iron Nail Studs
@@ -655,6 +559,32 @@
       ctx.fillText('千里江山', ox + 128, oy + 130);
     }
 
+    // Ridge thickets. Thin forked trunks and small ink dots stay readable
+    // against the sky even after mip filtering.
+    {
+      const [x,y]=tileOrigin(14);
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.beginPath();ctx.rect(7,7,242,242);ctx.clip();
+      ctx.lineCap='round';
+      function twig(u,v,angle,len,order) {
+        const e=u+len*Math.sin(angle),f=v-len*Math.cos(angle);
+        ctx.beginPath();ctx.moveTo(u,v);
+        ctx.quadraticCurveTo((u+e)*.5+rng.range(-7,7),(v+f)*.5,e,f);
+        ctx.strokeStyle='#231e11';ctx.lineWidth=1.9+order*1.22;ctx.stroke();
+        if(order>0){
+          twig(e,f,angle+rng.range(-.42,.28),len*.72,order-1);
+          twig(e,f,angle+rng.range(.24,.84),len*.65,order-1);
+          if(order>1)twig(e,f,angle-rng.range(.47,.95),len*.68,order-1);
+        } else for(let j=0;j<6;j++){
+          const a=e+rng.range(-14,14),b=f+rng.range(-8,7);
+          ctx.fillStyle=rng.chance(.62)?'#181c14':'#384524';
+          ctx.beginPath();ctx.ellipse(a,b,rng.range(3,9),rng.range(2,6),-.23,0,Math.PI*2);ctx.fill();
+        }
+      }
+      for(const [u,h] of [[35,39],[74,65],[124,83],[177,53],[213,39]])twig(u,233,rng.range(-.23,.21),h,3);
+      ctx.restore();
+    }
     return uploadTexture(gl, c, { repeat: false, mipmap: true });
   }
 

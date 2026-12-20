@@ -34,16 +34,16 @@
     {
       id: 'classic',
       name: '青绿正午',
-      skyTop: hexRGB('#be9f66'),
-      skyMid: hexRGB('#d5bc86'),
-      skyHorizon: hexRGB('#ebe0be'),
-      silkBase: hexRGB('#d2b782'),
-      mistColor: hexRGB('#eae0c2'),
+      skyTop: hexRGB('#99805a'),
+      skyMid: hexRGB('#c59e61'),
+      skyHorizon: hexRGB('#dec38a'),
+      silkBase: hexRGB('#c9a361'),
+      mistColor: hexRGB('#d6be88'),
       sunColor: hexRGB('#fff3cf'),
       skySunDir: [-0.36, 0.29, -0.89],
       sunDir: [-0.66, 0.50, 0.55],
-      lightTint: [1.08, 1.02, 0.92],
-      shadowTint: [0.70, 0.76, 0.80],
+      lightTint: [1.01, .99, .949],
+      shadowTint: [0.74, 0.79, 0.83],
       mistDensity: 0.82,
       nightMode: 0.0,
     },
@@ -148,6 +148,14 @@
       pos: [-136, 17, 72],
       target: [-96, 18, -32],
       caption: '平远收束西岸：江面豁然开阔，石青远岫倒映镜湖，风帆点点驶向烟波深处。',
+    },
+    {
+      id: 'handscroll',
+      name: '平远望桥',
+      pos: [1.5, 44, -30],
+      target: [-1, 7, 18],
+      fov: 62,
+      caption: '平远望桥 — 从双瀑前回望江心，桥亭横卧水上，远岸低缓，轻舟从桥后驶过。',
     },
   ];
 
@@ -274,8 +282,8 @@
     const pWaterfall = createProgram(gl, shaders.WATERFALL_VS, shaders.WATERFALL_FS, 'waterfall');
     const pMist = createProgram(gl, shaders.MIST_VS, shaders.MIST_FS, 'mist');
 
-    // 2. Generate procedural high-res Canvas 2D bump, architectural & gongbi foliage atlases + reflection FBO
-    setProgress(32, '工笔绘纹 · 生成披麻皴凹凸与宋式界画图集…');
+    // 2. Generate brushwork, architectural & foliage atlases and the reflection FBO.
+    setProgress(32, '工笔绘纹 · 绘制山石皴线、水纹、绢丝与宋式界画…');
     await tick();
     const cunfaTex = createCunfaTexture(gl);
     const archAtlas = createArchAtlas(gl);
@@ -298,8 +306,9 @@
     const { bounds, createNavigation } = global.QLJS3D.navigation;
     const navigation = createNavigation();
     const terrainMesh = buildTerrainMesh(gl, navigation.terrain);
-    const peaksMesh = buildSculptedPeaksMesh(gl, navigation.terrain);
-    const shoreTex = buildShoreHeightTexture(gl);
+    const crests=[];
+    const peaksMesh = buildSculptedPeaksMesh(gl, navigation.terrain, crests);
+    const shoreTex = buildShoreHeightTexture(gl, navigation.ground);
     const waterMesh = buildWaterMesh(gl);
 
     // 4. Build 3D Song architecture + shared gongbi foliage/plaque/traveller card builder
@@ -311,10 +320,18 @@
     // 5. Build 3D Song gnarled trees, crossed gongbi foliage cards, ridge moss, twin waterfall & mist
     setProgress(90, '点缀松柳 · 烟岚飞瀑、苔点草木与归雁扁舟…');
     await tick();
-    const flora = buildFloraAndCards(gl, foliageBuilder);
+    const flora = buildFloraAndCards(gl, foliageBuilder, crests, navigation);
     const waterfallMesh = buildWaterfallMesh(gl);
     const mistMesh = buildMistRibbons(gl);
     const birdMesh = buildBirdMesh(gl);
+    // Bind the shared silk and mineral texture once, outside the render loop.
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D,cunfaTex);
+    for (const program of [pSky,pMountain,pWater,pArch,pFoliage,pWaterfall,pMist]) {
+      gl.useProgram(program.program);
+      gl.uniform1i(program.uniforms.uBrush,4);
+    }
+    gl.activeTexture(gl.TEXTURE0);
 
     // Same projection for the relief, radar, and picking. Include the overview at z=132.
     const mapDepth = 315;
@@ -356,6 +373,7 @@
     ];
 
     // Soaring wild geese flocks
+    const wakes = new Float32Array(boats.length * 4);
     const birdFlocks = [
       { cx: 18, y: 66, cz: -46, radius: 52, speed: 0.14, count: 7 },
       { cx: -76, y: 58, cz: -38, radius: 44, speed: -0.11, count: 5 },
@@ -373,6 +391,8 @@
     const cam = {
       pos: [0, 32, 132],
       yaw: 0,
+      fov: 50,
+      lens: 50,
       pitch: -0.05,
       flyTargetPos: null,
       flyTargetYaw: null,
@@ -390,7 +410,9 @@
 
     function applyVista(vista, instant = false) {
       const ang = lookToward(vista.pos, vista.target);
+      cam.lens = vista.fov || 50;
       if (instant) {
+        cam.fov = cam.lens;
         cam.pos = vista.pos.slice();
         cam.yaw = ang.yaw;
         cam.pitch = ang.pitch;
@@ -414,6 +436,8 @@
       if (!['fly','walk','boat','tour'].includes(mode)) mode = 'fly';
       if (mode !== navMode) clearInput();
       navMode = document.body.dataset.nav = mode;
+      // Free-look takes over the current lens, even halfway through a vista change.
+      cam.lens = mode === 'fly' ? cam.fov : 50;
       cam.flyTargetPos = null;
       document.querySelectorAll('.vista-chip.active').forEach(el => el.classList.remove('active'));
       document.querySelectorAll('.mode-chip').forEach((el) => el.classList.toggle('active', el.dataset.mode === mode));
@@ -726,7 +750,7 @@
       },
       getStats() {
         return { navMode, mood: MOODS[moodIdx].id, stage: currentStage, pos: cam.pos.slice(),
-          yaw: cam.yaw, pitch: cam.pitch, flying: !!cam.flyTargetPos, tourT, boatT, quality,
+          yaw: cam.yaw, pitch: cam.pitch, fov: cam.fov, flying: !!cam.flyTargetPos, tourT, boatT, quality,
           surface: navigation.surface(cam.pos[0], cam.pos[2]) };
       },
     };
@@ -759,6 +783,7 @@
 
     // Unified world rendering helper — called for BOTH Planar Water Reflection Pass & Main Screen Pass!
     function renderWorldPass(vp, invVP, eyePos, clipY, tSec, boatMats, birdMats, wheelMat, drawTransparent) {
+      const frustum = SceneChunks.fromMatrix(vp);
       gl.clearColor(curMood.skyHorizon[0], curMood.skyHorizon[1], curMood.skyHorizon[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
@@ -791,15 +816,11 @@
       gl.uniform3fv(pMountain.uniforms.uLightTint, curMood.lightTint);
       gl.uniform3fv(pMountain.uniforms.uShadowTint, curMood.shadowTint);
       gl.uniform1f(pMountain.uniforms.uStage, stageValue);
-      gl.uniform1f(pMountain.uniforms.uTime, tSec);
       gl.uniform1f(pMountain.uniforms.uMistDensity, curMood.mistDensity);
       gl.uniform1f(pMountain.uniforms.uNightMode, curMood.nightMode);
       gl.uniform1f(pMountain.uniforms.uClipY, clipY);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, cunfaTex);
-      gl.uniform1i(pMountain.uniforms.uCunfaTex, 0);
-      drawMesh(gl, terrainMesh);
-      drawMesh(gl, peaksMesh);
+      drawMesh(gl, terrainMesh, frustum);
+      drawMesh(gl, peaksMesh, frustum);
 
       // 3. Textured Gongbi Song Architecture, Gnarled Tree Trunks, Spinning Waterwheel, Boats & Birds
       gl.enable(gl.BLEND);
@@ -822,8 +843,8 @@
       gl.bindTexture(gl.TEXTURE_2D, archAtlas);
       gl.uniform1i(pArch.uniforms.uArchAtlas, 0);
 
-      drawMesh(gl, arch.staticMesh);
-      drawMesh(gl, flora.trunksMesh);
+      drawMesh(gl, arch.staticMesh, frustum);
+      drawMesh(gl, flora.trunksMesh, frustum);
 
       // 24-Spoke Spinning Waterwheel
       gl.uniformMatrix4fv(pArch.uniforms.uModel, false, wheelMat);
@@ -859,7 +880,7 @@
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, foliageAtlas);
       gl.uniform1i(pFoliage.uniforms.uFoliageAtlas, 0);
-      drawMesh(gl, flora.foliageMesh);
+      drawMesh(gl, flora.foliageMesh, frustum);
 
       // Optional Waterfall & Mist ribbons inside the reflection pass too!
       if (drawTransparent) {
@@ -969,8 +990,11 @@
         const bt = boats[i];
         const u = (bt.t + tSec * bt.speed) % 1;
         const p = sampleSpline(bt.path, u, true);
-        const p2 = sampleSpline(bt.path, u + 0.015, true);
-        const heading = Math.atan2(-(p2[2] - p[2]), p2[0] - p[0]);
+        const p1 = sampleSpline(bt.path, (u + .997) % 1, true);
+        const p2 = sampleSpline(bt.path, (u + .003) % 1, true);
+        const heading = Math.atan2(-(p2[2] - p1[2]), p2[0] - p1[0]);
+        wakes[4*i]=p[0]; wakes[4*i+1]=p[2];
+        wakes[4*i+2]=Math.cos(heading); wakes[4*i+3]=-Math.sin(heading);
         const bob = Math.sin(tSec * 1.6 + i * 2.1) * 0.08;
         boatMats.push({ type: bt.type, mat: buildModelMatrix(p[0], bob, p[2], heading, bt.scale) });
       }
@@ -997,24 +1021,26 @@
       ];
       const target = v3.add(cam.pos, lookDir);
       const aspect = viewW / Math.max(1, viewH);
-      const proj = m4.perspective(50 * Math.PI / 180, aspect, 0.4, 860);
+      cam.fov = lerp(cam.fov,cam.lens,1-Math.exp(-4.2*dt));
+      const fov = cam.fov / Math.min(1,Math.max(.782,Math.sqrt(aspect)));
+      const proj = m4.perspective(fov * Math.PI / 180, aspect, 0.4, 860);
       const view = m4.lookAt(cam.pos, target, [0, 1, 0]);
       const vp = m4.multiply(proj, view);
       const invVP = m4.invert(vp);
 
-      // On slow devices reproject one reflection for up to two frames. Always
+      // Reproject the last mirror view between updates. Always
       // use the matrix belonging to the texture. Refresh on a turn or teleport.
-      if (still || quality > .71 || !reflection || reflection.age >= 2 ||
-          Math.abs(cam.yaw-reflection.yaw)+Math.abs(cam.pitch-reflection.pitch) > .1 ||
-          v3.len(v3.sub(cam.pos,reflection.pos)) > 5) {
+      if (still || !reflection || tSec-reflection.time >= (quality>.71?.028:.15) ||
+          Math.abs(cam.yaw-reflection.yaw)+Math.abs(cam.pitch-reflection.pitch) > .042 ||
+          Math.abs(cam.fov-reflection.fov)>.55 || v3.len(v3.sub(cam.pos,reflection.pos)) > 1.8) {
         const eye = [cam.pos[0], -cam.pos[1], cam.pos[2]];
         const aim = [target[0], -target[1], target[2]];
         const mirror = m4.multiply(proj,m4.lookAt(eye,aim,[0,1,0]));
         gl.bindFramebuffer(gl.FRAMEBUFFER, reflFbo.fbo);
         gl.viewport(0, 0, reflFbo.width, reflFbo.height);
         renderWorldPass(mirror,m4.invert(mirror),eye,-.15,tSec,boatMats,birdMats,wheelMat,true);
-        reflection = {vp:mirror,pos:cam.pos.slice(),yaw:cam.yaw,pitch:cam.pitch,age:0};
-      } else reflection.age++;
+        reflection = {vp:mirror,pos:cam.pos.slice(),yaw:cam.yaw,pitch:cam.pitch,fov:cam.fov,time:tSec};
+      }
 
       // === PASS 2: Render Full-Resolution Main Viewport ===
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1026,6 +1052,7 @@
       gl.depthMask(true);
       gl.disable(gl.BLEND);
       gl.useProgram(pWater.program);
+      gl.uniform4fv(pWater.uniforms['uBoats[0]'],wakes);
       gl.uniformMatrix4fv(pWater.uniforms.uVP, false, vp);
       gl.uniformMatrix4fv(pWater.uniforms.uReflVP, false, reflection.vp);
       gl.uniform3fv(pWater.uniforms.uCamPos, cam.pos);

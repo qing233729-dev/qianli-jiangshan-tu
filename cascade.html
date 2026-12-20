@@ -1710,6 +1710,225 @@ if(typeof document==='undefined') {
 }</script>
   <script>function createTour($,exit,fallback){
   'use strict';
+// Both viewers draw the land twice, with different view frusta. Partition the
+// *index* stream only. Neighbouring tiles keep shared vertices and normals.
+const SceneChunks = (() => {
+  function partition(points, indices, stride, size) {
+    const cells = new Map();
+    for (let i=0; i<indices.length; i+=3) {
+      const a = indices[i]*stride, b = indices[i+1]*stride, c = indices[i+2]*stride;
+      const kind = stride===10 ? points[a+8] : 0;
+      const x = points[a], z = points[a+2];
+      const key = kind===8 ? Infinity : Math.floor(z/size)*8192 + Math.floor(x/size);
+      if (points[a+1]<-.38 && points[b+1]<-.38 && points[c+1]<-.38 &&
+          (kind===0 || kind===1 || kind===2)) continue;
+      let cell = cells.get(key);
+      if (!cell) {
+        cell = { key, lo:[Infinity,Infinity,Infinity], hi:[-Infinity,-Infinity,-Infinity], ids:[] };
+        cells.set(key,cell);
+      }
+      // Include all three vertices, including any which cross a tile boundary.
+      for(let j=i; j<i+3; j++) {
+        const v=indices[j]*stride;
+        const pad=kind===3 ? Math.hypot(points[v+6],points[v+7])+.18 :
+          kind===6 ? 6 : kind===8 ? 64 : .24;
+        for(let k=0;k<3;k++) {
+          cell.lo[k]=Math.min(cell.lo[k],points[v+k]-pad);
+          cell.hi[k]=Math.max(cell.hi[k],points[v+k]+pad);
+        }
+        cell.ids.push(indices[j]);
+      }
+    }
+    // The approach from the river faces north. Submit nearby banks before
+    // the overlapping ranges so depth rejection can save fragment work.
+    const tiles = [...cells.values()].sort((a,b)=>b.key-a.key);
+    let end=0;
+    for(const tile of tiles) {
+      tile.first=end;
+      for(let i=0;i<tile.ids.length;i++) indices[end++]=tile.ids[i];
+      tile.end=end;
+      tile.ids=null;
+    }
+    return {tiles,count:end};
+  }
+
+  // Homogeneous clip half-spaces w ± x, w ± y and w. Near/far are left to GL.
+  function planes(w,x,y) {
+    const out=[w];
+    for(const row of [x,y]) for(const sign of [-1,1])
+      out.push(w.map((v,i)=>v+sign*row[i]));
+    return out;
+  }
+  function fromMatrix(m) {
+    const row=i=>[m[i],m[4+i],m[8+i],m[12+i]];
+    return planes(row(3),row(0),row(1));
+  }
+  function fromCamera(eye,dir,right,up,hx,hy,mirror) {
+    function row([a,b,c],scale) {
+      return [scale*a,scale*(mirror?-b:b),scale*c,-scale*(eye[0]*a+eye[1]*b+eye[2]*c)];
+    }
+    return planes(row(dir,1),row(right,hx),row(up,hy));
+  }
+  function visible(tile,frustum) {
+    const {lo,hi}=tile;
+    for(let i=0;i<frustum.length;i++){
+      const p=frustum[i];
+      const d=p[0]*(p[0]<0?lo[0]:hi[0])+p[1]*(p[1]<0?lo[1]:hi[1])
+        +p[2]*(p[2]<0?lo[2]:hi[2])+p[3];
+      if (d<-.001) return false;
+    }
+    return true;
+  }
+  function draw(gl,mesh,frustum) {
+    gl.bindVertexArray(mesh.vao);
+    if (!mesh.tiles || !frustum) {
+      gl.drawElements(gl.TRIANGLES,mesh.count,mesh.idxType,0);
+      return;
+    }
+    const bytes=mesh.idxType===gl.UNSIGNED_INT ? 4 : 2;
+    let start=0,end=0;
+    for(const tile of mesh.tiles) {
+      if(!visible(tile,frustum)) continue;
+      // A very small hidden strip costs less than another driver call.
+      if(tile.first-end>540) {
+        if(end>start) gl.drawElements(gl.TRIANGLES,end-start,mesh.idxType,start*bytes);
+        start=tile.first;
+      }
+      end=tile.end;
+    }
+    if(end>start) gl.drawElements(gl.TRIANGLES,end-start,mesh.idxType,start*bytes);
+  }
+  return {partition, fromMatrix, fromCamera, draw};
+})();
+// One repeating, seed-stable set of washes for both landscapes. Channels
+// are data, not opacity. Upload the bytes directly to avoid premultiplication.
+// R: pigment pooling, G: tapered rock strokes, B: paired ripples, A: silk.
+function makeBrushwork(gl) {
+  const N=1024, tau=2*Math.PI, bytes=new Uint8ClampedArray(N*N*4);
+  let seed=111312;
+  const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+  const range=(a,b)=>a+(b-a)*random();
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=N;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  function clear() {
+    ctx.globalAlpha=1;
+    ctx.fillStyle='#888';
+    ctx.fillRect(0,0,N,N);
+  }
+  function store(channel) {
+    const pixels=ctx.getImageData(0,0,N,N).data;
+    for(let i=0;i<pixels.length;i+=4)bytes[i+channel]=pixels[i];
+  }
+  // Narrow at both ends. All wrapped copies share the same sampled path.
+  function stroke(path, width, ink, strength, horizontal=false) {
+    ctx.fillStyle=ink;
+    ctx.globalAlpha=strength;
+    const mid=path.length-1;
+    ctx.beginPath();
+    let left=N,right=0,top=N,bottom=0;
+    for(const [x,y] of path) {
+      left=Math.min(left,x-width);right=Math.max(right,x+width);
+      top=Math.min(top,y-width);bottom=Math.max(bottom,y+width);
+    }
+    for(let ox=right>N?-N:0;ox<=(left<0?N:0);ox+=N) {
+      for(let oy=bottom>N?-N:0;oy<=(top<0?N:0);oy+=N) {
+        for(let i=0;i<=2*mid;i++) {
+          const j=mid-Math.abs(mid-i), p=path[j];
+          const v=j/mid, d=(i<mid?1:-1)*width*2*v*(1-v);
+          const x=p[0]+ox+(horizontal?0:d), y=p[1]+oy+(horizontal?d:0);
+          if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+        }
+        ctx.closePath();
+      }
+    }
+    ctx.fill();
+  }
+  clear();
+  for(let i=0;i<1650;i++){
+    const x=range(0,N), y=range(0,N), bend=range(-32,32), h=range(42,358);
+    const path=Array.from({length:11},(_,j)=>{
+      const t=j/10;
+      return [x+bend*(.4*Math.sin(t*6)+t)+range(-2,2),y+t*h];
+    });
+    stroke(path,range(1.1,22),random()<.58?'#231c18':'#ffefd0',range(.06,.28));
+  }
+  // Successive rock shoulders. Dark double hooks on one side, a broken light
+  // edge on the other, with pooled dots at occasional junctions.
+  for(let i=0;i<112;i++) {
+    const x=range(0,N), y=range(0,N), reach=range(24,87), fall=range(56,243);
+    const wind=range(-33,29);
+    for (let n=0;n<5;n++) {
+      for (const side of [-1,1]){
+        const w=side*reach*range(.27,.94),h=fall*range(.37,1.2);
+        const line=Array.from({length:13},(_,j)=>{
+          const t=j/12;
+          return [x+wind*t+w*(1-(1-t)**3)+range(-1.4,1.4),
+                  y+n*range(8,10)+h*(t**1.45)+range(-1.7,1.7)];
+        });
+        stroke(line,range(4.6,17),'#120e0b',.23);
+        stroke(line,range(1,3.8),'#100e0a',range(.45,.91));
+        stroke(line.map(([u,v])=>[u+side*2.7,v-1.6]),range(.8,3),'#fff5ca',.68);
+      }
+    }
+    for(let j=0;j<range(6,23);j++){
+      ctx.fillStyle=j%4?'#16130c':'#fff';
+      ctx.globalAlpha=range(.39,.91);
+      ctx.beginPath();
+      ctx.ellipse(x+range(-23,23),y+range(-11,10),range(1,4),range(.9,3),range(-1,1),0,tau);
+      ctx.fill();
+    }
+  }
+  store(1);
+  clear();
+  for(let i=0;i<1440;i++){
+    const x=range(0,N),y=range(0,N),span=range(36,188);
+    const phase=range(0,tau),drift=range(-7,7);
+    const p=Array.from({length:16},(_,j)=>{
+      const t=j/15;
+      return [x+t*span,y+Math.sin(t*6+phase)*2.4+t*drift+range(-.35,.35)];
+    });
+    stroke(p,range(1.1,4.4),'#221a11',range(.34,.81),true);
+    stroke(p.map(([a,b])=>[a,b-2.6]),range(.9,3.3),'#fff',range(.38,.9),true);
+  }
+  store(2);
+
+  // Periodic interpolated dye pools, from a few large bleeds down to flecks.
+  const wash=new Float32Array(N*N).fill(128);
+  for(let grid=8, amplitude=68;grid<=512;grid*=2,amplitude*=.74){
+    const samples=Float32Array.from({length:grid*grid},()=>range(-amplitude,amplitude));
+    const step=N/grid;
+    for(let y=0;y<N;y++) {
+      const row=Math.floor(y/step), a=row*grid,b=((row+1)%grid)*grid;
+      const v=(y%step)/step, t=v*v*(3-2*v);
+      for(let x=0;x<grid;x++) {
+        const next=(x+1)%grid;
+        const l=samples[a+x]*(1-t)+samples[b+x]*t;
+        const r=samples[a+next]*(1-t)+samples[b+next]*t;
+        for(let i=0;i<step;i++){
+          const u=i/step;
+          wash[y*N+x*step+i]+=l+(r-l)*u*u*(3-2*u);
+        }
+      }
+    }
+  }
+  const warp=Float32Array.from({length:N},()=>range(-17,17));
+  const weft=Float32Array.from({length:N},()=>range(-19,19));
+  for(let y=0;y<N;y++) for(let x=0;x<N;x++) {
+    const i=y*N+x;
+    const raised=(x^y)&1;
+    const yarn=raised?warp[x]+8:weft[y]-8;
+    bytes[4*i]=wash[i]+range(-11,11);
+    bytes[4*i+3]=128+yarn+warp[x]*.42+weft[y]*.47+(wash[i]-128)*.25+range(-42,42);
+  }
+  const tex=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,N,N,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(bytes.buffer));
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  return tex;
+}
 // ── tour/tools.js ──
 // 入画使用自己的随机序列，不改变绢本临摹中的任何一笔。
 const {sin,cos,hypot,pow,abs,max,min,atan2,sqrt,floor}=Math;
@@ -1794,7 +2013,7 @@ function sprite(batch,p,r,c,k,w=0,stretch=1){
 }
 
 // ── tour/pigment.js ──
-// 四种小幅笔触都在启动时生成。山石笔路顺母线展开，头尾相接。
+// 云气、颗粒及点叶纹理。山石、水纹和绢丝使用两处游览共用的笔触。
 function paintTiles() {
   const tile=n=>{const c=document.createElement('canvas');c.width=c.height=n;return c.getContext('2d')};
   const N=512,g=tile(N),img=g.createImageData(N,N);
@@ -1808,51 +2027,7 @@ function paintTiles() {
     img.data[i+3]=255;
   }
   g.putImageData(img,0,0);
-  const b=tile(1024);
-  b.fillStyle='#808080'; b.fillRect(0,0,1024,1024);
-  function stroke(line,w,tone,a,off=0){
-    b.fillStyle=tone;b.globalAlpha=a;
-    b.beginPath();
-    for(let side of [1,-1])for(let i=0;i<line.length;i++) {
-      const idx=side===1?i:line.length-1-i;
-      const [x,y]=line[idx],dx=w*sin(idx/(line.length-1)*PI)*side*.5+off;
-      b.lineTo(x+dx,y);
-    }
-    b.fill();
-  }
-  for(let i=0;i<2250;i++){
-    const x=range(-80,1104),y=range(-320,1000),h=range(50,520),dx=range(-59,50);
-    const p=Array.from({length:14},(_,j)=>{
-      const f=j/13;
-      return [x+dx*f+grain(x/24,(y+f*h)/170)*19+range(-1.3,1.3),y+f*h];
-    });
-    stroke(p,pick([range(.8,4),range(6,32)]),pick(['#090909','#fff']),range(.04,.18));
-  }
-  for(let i=0;i<145;i++){
-    const u=range(-30,1050),v=range(-90,965),span=range(40,200);
-    let k=0;
-    for(let n=0;n<range(2,6);n++){
-      k+=range(3,13);
-      for(const s of [-1,1]){
-        const h=range(.28,.99)*span,w=s*range(8,46);
-        const line=Array.from({length:10},(_,j)=>{
-          const f=j/9;
-          return [u+w*(1-pow(1-f,2))+grain(u,v+f*4)*6+range(-2,2),v+k+h*pow(f,1.18)+range(-3,3)];
-        });
-        stroke(line,range(3,13),'#080808',.20);
-        stroke(line,range(1.1,3.6),'#030303',range(.45,.87));
-        stroke(line,range(.7,2.2),'#fff',.48,range(1.5,4));
-      }
-    }
-    for(let j=0;j<18;j++) {
-      b.fillStyle=j%5?'#000':'#fff';b.globalAlpha=range(.26,.86);b.beginPath();
-      b.ellipse(u+range(-16,16),v+range(-6,10),range(.8,4),range(.9,3),range(-1,1),0,tau);b.fill();
-    }
-  }
-  for(let i=0;i<24000;i++){
-    b.globalAlpha=range(.02,.31);b.fillStyle=unit()<.53?'#151515':'#fff';
-    b.fillRect(unit()*1024,unit()*1024,range(.5,2.1),range(.6,4.5));
-  }
+  // Unit 1 is the shared packed stroke texture, uploaded by the renderer.
   // 每团树叶用小枝连接，叶片分墨底、石绿、提白三层。
   const l=tile(256);
   for(let i=0;i<30;i++) {
@@ -1867,7 +2042,7 @@ function paintTiles() {
       l.beginPath();l.ellipse(u,v-1,size*.78,size*.44,turn,0,tau);l.fill();
     }
   }
-  return [g.canvas,b.canvas,l.canvas];
+  return [g.canvas,null,l.canvas];
 }
 
 // ── tour/terrain.js ──
@@ -1942,25 +2117,30 @@ function terrain(){
 function mountain(x,z,h,rx,rz,name='blue',tilt=0,back=0,y=-2,detail=1) {
   const colors=pigments[name].map(rgb);
   const offset=range(0,48),a=range(0,tau),curl=range(-1,1);
-  const n=detail===2?58:detail?34:12, m=detail===2?48:detail?28:8;
+  const n=detail===2?46:detail?30:10, m=detail===2?38:detail?24:7;
   const steps=[0,.11,.27,.53,.78,1];
   solid.grid(n,m,(u,v,i,j)=>{
     const ang=u*tau,dx=cos(ang),dz=sin(ang);
     const rough=grain(dx*3+offset+v*2,dz*3+v*1.75);
     const ridge=.105*sin(5*ang+v*3+a)+.054*sin(9*ang-1.8*v)+.031*sin(17*ang+a+v*4);
-    const r=(pow(v,.62)*.71+pow(v,2.42)*.29)*(1+ridge+.145*rough+.033*grain(dx*9+offset,dz*9+v*6));
+    const tall=detail?smooth(12,36,h):0;
+    const shelf=Math.exp(-(((v-.28-.13*cos(a))/.111)**2));
+    const cap=(.74+.26*sin(a*8))*.32;
+    const r=(pow(v,.62-cap*tall)*.71+pow(v,2.42)*.29)*
+      (1+ridge+.15*rough+.036*grain(dx*9+offset,dz*9+v*6)+tall*shelf*(.16+.17*cos(ang+a)));
     const run=sin(v*PI);
-    const X=x+tilt*(1-v)+rx*(r*dx+.12*curl*run+.06*sin(9*v+a)*run);
+    const X=x+tilt*(1-v)+rx*(r*dx+.16*curl*run+.079*sin(9*v+a)*run);
     const Z=z+back*(1-v)+rz*(r*dz+.11*run*cos(a+v*4));
     const Y=y+h*(1-v+.045*run*grain(dx*2+v*5,dz*2+offset)+.011*run*grain(dx*7+v*22,dz*9));
     const f=clamp(v+.092*rough+.11*ridge-.054*sin(ang*4+a+v*6)+.082*dx-.048*run,0,.999);
     let layer=0;
     while(f>steps[layer+1])layer++;
     let color=blend(colors[layer],colors[layer+1],smooth(steps[layer],steps[layer+1],f));
-    const light=1.03-.185*dx+.057*dz+.065*rough+.145*sin(5*ang+v*3+a)+.092*sin(9*ang-1.8*v)+.065*sin(17*ang+a+v*4);
+    const light=.995-.138*dx+.05*dz+.073*rough+.097*sin(5*ang+v*3+a)+.062*sin(9*ang-1.8*v)+.034*sin(17*ang+a+v*4);
     color=mul(color,light+.04*grain(dx*13,dz*13+v*11));
-    if(detail&&v<.64&&i>0&&j>0&&(rough>.39||ridge>.079)&&grain(i*8,j*6)>.33)
-      tufts.push([[X,Y,Z],min(h*.019,.69)*(.75+.35*sin(i*7+j)),color]);
+    if(detail&&v<.71&&i>0&&j>0&&(rough>.43||ridge>.085||j<=2)&&
+       grain(dx*4+offset+v*7,dz*3+v*5)>(j<=2?.07:.23)&&grain(i*8,j*6)>-.12)
+      tufts.push([[X,Y,Z],min(h*.021,.73)*(.76+.37*sin(i*7+j)),color]);
     return solid.point([X,Y,Z],color,u*(detail===2?3:detail?2:1),v,1);
   });
 }
@@ -2203,10 +2383,17 @@ function pine(x,z,h,amber=false) {
 function grove3D() {
   for(const [p,r,tone] of tufts) {
     const color=blend(rgb(pick(['#123428','#313b1a','#264233','#28593b'])),tone,.28);
+    const tall=unit()<.18&&r>.38, a=unit()*tau;
+    const top=tall?add(p,[r*.31,1.5*r,r*.07]):p;
+    if(tall)pole(add(p,[0,-.09,0]),top,r*.068,'#35301d',r*.017,3);
     for(let j=-1;j<=1;j++){
-      sprite(solid,add(p,[j*r*.34,range(-.08,.15)*r,0]),r*range(.44,1.04),color,unit()*6,range(.41,.82));
+      const d=j*r*range(.29,.81);
+      const q=add(top,[d*cos(a),r*range(-.06,.47)-abs(d)*.35,d*sin(a)]);
+      sprite(solid,q,r*range(.38,.89),color,3,unit()*6,range(.49,.97));
     }
   }
+  // 改动山脊苔点不会挪动山脚的树和游船。
+  state=11130;
   // 贴着坡脚的小树与矮灌木，留出桥和转轮的视线。
   for(let i=0;i<290;i++){
     const x=range(-94,92),z=range(-26,28),y=height(x,z);
@@ -2365,6 +2552,18 @@ function riverStones(){
     const x=-79-.11*max(z-3,0)+pick([-1,1])*(5.39+.19*max(z-10,0));
     stone(x,-.17,z,r,r*range(.51,1.33));
   }
+  // 浅滩石分组点缀，只取临水的低处，不覆盖行走路线。
+  const saved=state;
+  for(let i=0;i<640;i++){
+    const x=range(-105,98),z=range(16,42),y=height(x,z);
+    if(y<-.95||y>.6||abs(x)<16||roadDist(x,z)<3)continue;
+    const size=range(.45,1.2);
+    for(let j=0;j<3;j++){
+      const u=x+size*range(-.96,.96),v=z+size*range(-.74,.74),r=size*(1-.24*j);
+      stone(u,-.35,v,r,r*range(.75,1.25),.81);
+    }
+  }
+  state=saved;
 }
 function scenery(){
   state=1113;blocks.length=0;trunks.length=0;tufts.length=0;
@@ -2456,12 +2655,8 @@ void main(){
   vec2 p=d.xz/(max(d.y+.14,.065)*8.);
   vec2 wind=vec2(.00061*time,.0);
   float cloud=texture(grainTex,p*.67+wind).r*.66+texture(grainTex,p*1.74+wind*1.3).r*.34;
-  vec3 sky=mix(vec3(.925,.771,.496),vec3(.329,.528,.538),smoothstep(.02,.86,d.y+.064*(cloud-.5)));
-  sky=mix(sky,vec3(1.,.87,.644),smoothstep(.38,.85,cloud)*.69);
-  vec3 sun=normalize(vec3(-.54,.39,-1.));
-  float dist=length(d-sun);
-  sky+=vec3(.23,.128,.013)*exp(-dist*3.8);
-  sky=mix(sky,vec3(1.,.936,.683),1.-smoothstep(.054,.056,dist));
+  vec3 sky=mix(vec3(.87,.76,.536),vec3(.63,.501,.29),smoothstep(-.14,.58,d.y+.064*(cloud-.5)));
+  sky+=vec3(.087,.077,.046)*(cloud-.45);
   frag=vec4(sky,1.);
 }`;
 
@@ -2477,7 +2672,7 @@ out vec4 frag;
 uniform sampler2D grainTex,brushTex,leafTex,mirrorTex;
 uniform sampler2DShadow shadeTex;
 uniform vec3 eye;
-uniform vec2 resolution;
+uniform vec3 lastEye,lastRight,lastUp,lastForward;
 uniform int pass;
 uniform float time;
 
@@ -2502,19 +2697,25 @@ void main(){
   vec2 pt=world.xz+vec2(.28,.15)*world.y;
   float wax=texture(grainTex,pt*.039).r-.5;
   if(kind==1) {
-    float wash=texture(brushTex,uv).r-.5;
-    float trace=texture(brushTex,uv*vec2(3.6,1.77)).r-.5;
-    color*=.94+wash*1.18+trace*.37+.26*wax;
-    color*=vec3(.89,.954,1.006);
-    color=mix(color,color*vec3(.72,.885,1.085),smoothstep(-.03,.22,color.b-color.r)*.79);
-    color+=vec3(.97,.89,.51)*max(0.,wash-.13)*.38;
+    vec4 face=texture(brushTex,uv*vec2(1.,1.26));
+    vec4 fold=texture(brushTex,uv*vec2(2.1,2.42)+.15);
+    float line=(face.g-.52)*1.11+(fold.g-.52)*.49;
+    float pool=face.r*.52+fold.r*.23+wax*.25-.375;
+    float azurite=smoothstep(-.04,.21,col.b-col.r);
+    color*=clamp(.99+line*.58+pool*.29+(face.a-.5)*.29,.56,1.39);
+    color*=mix(vec3(1.,1.,.945),vec3(.76,1.05,1.025),azurite);
+    color=mix(color,vec3(.121,.094,.047),.46*max(0.,-line-.16));
+    color+=vec3(.22,.20,.14)*max(0.,pool+line-.23);
   }else if(kind==2) {
     vec3 n=texture(grainTex,pt*.154).rgb-.5;
     vec3 normal=normalize(cross(dFdx(world),dFdy(world)));
     float hill=1.-abs(normal.y);
     color*=1.+wax*.29+.18*n.x+.092*n.y+.10*n.z;
     color=mix(color,color*vec3(.96,.83,.76),hill*.49);
-    color+=vec3(.32,.22,.11)*hill*(texture(brushTex,pt*.096).r-.5);
+    color+=vec3(.32,.22,.11)*hill*(texture(brushTex,pt*.074).g-.52);
+    float stain=world.y+.33*n.y+.25*n.x;
+    color=mix(color,vec3(.18,.15,.074),.53*(1.-smoothstep(.04,1.2,stain)));
+    color+=vec3(.12,.092,.04)*(1.-smoothstep(.02,.13,abs(stain-.68)));
   }else if(kind==3) {
     color*=leaf.rgb*1.78;
   }else if(kind==4) {
@@ -2525,22 +2726,19 @@ void main(){
     color=mix(color*vec3(.78,.85,.87),vec3(1.,.986,.834),white*.91+.065);
   }else if(kind==5) {
     vec2 p=world.xz;
-    vec2 a=p*vec2(.022,.104);
-    vec3 r=texture(grainTex,a+vec2(time*.007,-time*.016)).rgb-.5;
-    vec3 g=texture(grainTex,a*.53+vec2(-time*.0077,-time*.008)).rgb-.5;
-    float wave=sin(p.y*8.4+g.r*11.+r.r*4.48+cos(p.x*1.17)*.54-time*2.4);
-    vec2 off=vec2(r.x+g.y*.25,r.y+g.x+.22*wave)*.038;
-    vec2 uvR=gl_FragCoord.xy/resolution;
+    vec2 a=p*vec2(.027,.067);
+    vec4 far=texture(brushTex,a*.54+vec2(.003,-.005)*time);
+    vec4 nearWave=texture(brushTex,a*1.51-vec2(.006,-.007)*time+.006*far.rr);
+    float wave=(far.b-.52)+.68*(nearWave.b-.52);
+    vec2 off=vec2(nearWave.r-.5,far.r-.5+wave)*vec2(.012,.021);
+    vec3 ray=world-lastEye;
+    vec2 uvR=.5+.5*vec2(dot(ray,lastRight),dot(ray,lastUp))/max(.001,dot(ray,lastForward));
     vec3 refl=texture(mirrorTex,clamp(uvR+off,vec2(.003),vec2(.997))).rgb;
-    float glint=smoothstep(.62,.99,wave)*smoothstep(.01,.31,r.x+g.x);
     float grazing=abs((world.y-eye.y)/max(.01,d));
-    color=mix(vec3(.228,.421,.338),vec3(.541,.621,.346),.5+g.x);
-    float strength=.64-.46*grazing;
-    if(world.y>0.)strength*=.47;
+    color=mix(vec3(.254,.352,.254),vec3(.524,.556,.335),far.r);
+    float strength=(.50-.33*grazing)*(world.y>0.?.54:1.);
     color=mix(color,refl,strength);
-    color+=vec3(.125,.123,.074)*(r.y+wave*.34+g.y);
-    color+=vec3(.48,.365,.173)*glint*(1.-smoothstep(27.,99.,d));
-    color+=vec3(.99,.74,.38)*max(0.,r.y-.27)*2.2;
+    color+=vec3(.317,.286,.147)*wave+vec3(.073,.066,.031)*(nearWave.r-.5);
   }else if(kind==7||kind==11) {
     float t=length(uv-.5)*2.;
     float edge=texture(grainTex,uv*.21+world.xz*.031+time*.011).r;
@@ -2550,7 +2748,7 @@ void main(){
     color*=.83+.19*n.r+.15*n.g;
     if(kind==10)color*=.86+.18*smoothstep(.12,.24,abs(fract(uv.x)-.5));
   }
-  if(pass==0 && d<157. && kind!=4 && kind!=7 && kind!=11){
+  if(pass==0 && d<157. && kind!=4 && kind!=7 && kind!=11 && kind!=5){
     float shade=(1.-shadow(world))*(1.-smoothstep(85.,157.,d));
     color*=mix(vec3(1.),vec3(.647,.728,.772),shade*(kind==1?.66:1.));
   }
@@ -2558,7 +2756,7 @@ void main(){
   float mist=smoothstep(22.,132.,d)*exp(-abs(world.y-16.+m*7.)*.072);
   float fog=1.-exp(-pow(d*.00416,2.24));
   fog=1.-(1.-fog)*(1.-mist*(.115+.41*m));
-  vec3 air=mix(vec3(.985,.807,.532),vec3(.76,.793,.638),smoothstep(0.,.59,(world.y-eye.y)/max(d,.2)));
+  vec3 air=mix(vec3(.85,.716,.458),vec3(.76,.724,.524),smoothstep(0.,.59,(world.y-eye.y)/max(d,.2)));
   color=mix(color,air,fog);
   frag=vec4(color,alpha);
 }`;
@@ -2567,7 +2765,7 @@ void main(){
 const silkShader=`#version 300 es
 precision highp float;
 in vec2 st;
-uniform sampler2D sceneTex,depthTex,grainTex;
+uniform sampler2D sceneTex,depthTex,grainTex,brushTex;
 uniform vec2 resolution;
 out vec4 frag;
 float depth(vec2 q){return max(1.e-5,1.0001-texture(depthTex,q).r);}
@@ -2581,10 +2779,10 @@ void main(){
   vec3 c=texture(sceneTex,u).rgb;
   float ink=smoothstep(.021,.24,edge)*(.49+.28*noise.g)*smoothstep(.00024,.0014,z);
   c=mix(c,c*vec3(.27,.32,.33)+vec3(.042,.029,.017),ink);
-  c+=vec3(.026,.015,-.006);
-  c=(c-.46)*1.073+.46;
-  float thread=sin(gl_FragCoord.x*2.74)*.012+sin(gl_FragCoord.y*2.58)*.011;
-  c+=vec3(noise.z*.053+noise.y*.025+noise.x*.036+thread*.79);
+  c*=vec3(.988,.971,.921);
+  c=(c-.46)*1.027+.46;
+  vec4 cloth=texelFetch(brushTex,ivec2(gl_FragCoord.xy)&ivec2(1023),0);
+  c+=vec3(noise.y*.022+(cloth.a-.5)*.153+(cloth.r-.5)*.043);
   c*=1.017-.23*dot(st-.5,st-.5);
   frag=vec4(c,1.);
 }`;
@@ -2625,26 +2823,30 @@ function renderer(gl,compact) {
     return t;
   }
   for(const [i,img] of paintTiles().entries()){
+    if (i===1) {
+      gl.activeTexture(gl.TEXTURE1);
+      makeBrushwork(gl);
+      continue;
+    }
     texture(i,gl.LINEAR,i===2?gl.CLAMP_TO_EDGE:gl.REPEAT);
     gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
     gl.generateMipmap(target);
     gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
   }
-  function buffer(data){
+  function buffer(data,which){
     const {verts,index}=data;
     const vao=gl.createVertexArray();gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);
-    const count=index.length;
+    const batch = which===0 ? SceneChunks.partition(verts,index,10,19) : {count:index.length};
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(index),gl.STATIC_DRAW);
     verts.length=index.length=0;
     [3,3,4].forEach((n,i)=>{
       gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,40,12*i);
     });
-    return ()=>{
-      gl.bindVertexArray(vao);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);
-    };
+    const mesh={vao,...batch,idxType:gl.UNSIGNED_INT};
+    return frustum=>SceneChunks.draw(gl,mesh,frustum);
   }
   const [mountains,water,spray]=scenery().map(buffer);
   function depthMap(compare){
@@ -2688,11 +2890,13 @@ function renderer(gl,compact) {
   shade.open(size,size);
   gl.useProgram(view.p);gl.uniform1i(view.pass,2);gl.uniform3fv(view.axle,wheel);mountains();
   gl.deleteTexture(dummy);bind(3,shade.depth);
+  let mirror;
   function draw(cam,time,quality){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     const scale=quality*min(devicePixelRatio,compact?1.68:1.5,sqrt((compact?1100000:2750000)/(w*h)));
     const width=max(2,Math.round(w*scale)),height=max(2,Math.round(h*scale));
     if(width!==canvas.width||height!==canvas.height){
+      mirror=null;
       canvas.width=width;canvas.height=height;
     }
     const {x,y,z,yaw,pitch,fov}=cam;
@@ -2706,17 +2910,32 @@ function renderer(gl,compact) {
       gl.uniform1f(p.time,time);gl.uniform1i(p.pass,pass);
     }
     function render(pass){
-      gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);
-      prepare(sky,pass);gl.drawArrays(gl.TRIANGLES,0,3);
       gl.enable(gl.DEPTH_TEST);
       prepare(view,pass);gl.uniform3f(view.eye,x,y,z);
-      gl.uniform2f(view.resolution,width,height);mountains();
+      mountains(SceneChunks.fromCamera([x,y,z],dir,side,vertical,k*h/w,k,pass===1));
       if(pass===0){
+        gl.uniform3fv(view.lastEye,mirror.eye);
+        gl.uniform3fv(view.lastRight,mirror.right);
+        gl.uniform3fv(view.lastUp,mirror.up);
+        gl.uniform3fv(view.lastForward,mirror.dir);
         water();
+      }
+      gl.bindVertexArray(null);
+      prepare(sky,pass);gl.drawArrays(gl.TRIANGLES,0,3);
+      if(pass===0){
+        gl.useProgram(view.p);
         gl.depthMask(false);gl.enable(gl.BLEND);spray();gl.disable(gl.BLEND);gl.depthMask(true);
       }
     }
-    bind(4,null);reflected.open(width>>1,height>>1);render(1);
+    // Water occupies a small fraction of most views. Reuse the mirror for
+    // nearby frames only, reprojecting every surface sample in its old lens.
+    const interval=quality<.78?.105:.034;
+    if(!mirror || time<mirror.time || time-mirror.time>=interval || abs(mirror.k-k)>.012 ||
+       abs(mirror.pitch-pitch)+abs(mirror.yaw-yaw)>.029 ||
+       hypot(x-mirror.eye[0],y-mirror.eye[1],z-mirror.eye[2])>.6){
+      mirror={time,k,eye:[x,y,z],dir,right:mul(side,k*h/w),up:mul(vertical,k),pitch,yaw};
+      bind(4,null);reflected.open(width>>1,height>>1);render(1);
+    }
     bind(4,reflected.color);scene.open(width,height);render(0);
     gl.bindFramebuffer(fb,null);gl.viewport(0,0,width,height);
     gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);

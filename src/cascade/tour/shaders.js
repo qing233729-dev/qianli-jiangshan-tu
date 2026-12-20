@@ -77,12 +77,8 @@ void main(){
   vec2 p=d.xz/(max(d.y+.14,.065)*8.);
   vec2 wind=vec2(.00061*time,.0);
   float cloud=texture(grainTex,p*.67+wind).r*.66+texture(grainTex,p*1.74+wind*1.3).r*.34;
-  vec3 sky=mix(vec3(.925,.771,.496),vec3(.329,.528,.538),smoothstep(.02,.86,d.y+.064*(cloud-.5)));
-  sky=mix(sky,vec3(1.,.87,.644),smoothstep(.38,.85,cloud)*.69);
-  vec3 sun=normalize(vec3(-.54,.39,-1.));
-  float dist=length(d-sun);
-  sky+=vec3(.23,.128,.013)*exp(-dist*3.8);
-  sky=mix(sky,vec3(1.,.936,.683),1.-smoothstep(.054,.056,dist));
+  vec3 sky=mix(vec3(.87,.76,.536),vec3(.63,.501,.29),smoothstep(-.14,.58,d.y+.064*(cloud-.5)));
+  sky+=vec3(.087,.077,.046)*(cloud-.45);
   frag=vec4(sky,1.);
 }`;
 
@@ -98,7 +94,7 @@ out vec4 frag;
 uniform sampler2D grainTex,brushTex,leafTex,mirrorTex;
 uniform sampler2DShadow shadeTex;
 uniform vec3 eye;
-uniform vec2 resolution;
+uniform vec3 lastEye,lastRight,lastUp,lastForward;
 uniform int pass;
 uniform float time;
 
@@ -123,19 +119,25 @@ void main(){
   vec2 pt=world.xz+vec2(.28,.15)*world.y;
   float wax=texture(grainTex,pt*.039).r-.5;
   if(kind==1) {
-    float wash=texture(brushTex,uv).r-.5;
-    float trace=texture(brushTex,uv*vec2(3.6,1.77)).r-.5;
-    color*=.94+wash*1.18+trace*.37+.26*wax;
-    color*=vec3(.89,.954,1.006);
-    color=mix(color,color*vec3(.72,.885,1.085),smoothstep(-.03,.22,color.b-color.r)*.79);
-    color+=vec3(.97,.89,.51)*max(0.,wash-.13)*.38;
+    vec4 face=texture(brushTex,uv*vec2(1.,1.26));
+    vec4 fold=texture(brushTex,uv*vec2(2.1,2.42)+.15);
+    float line=(face.g-.52)*1.11+(fold.g-.52)*.49;
+    float pool=face.r*.52+fold.r*.23+wax*.25-.375;
+    float azurite=smoothstep(-.04,.21,col.b-col.r);
+    color*=clamp(.99+line*.58+pool*.29+(face.a-.5)*.29,.56,1.39);
+    color*=mix(vec3(1.,1.,.945),vec3(.76,1.05,1.025),azurite);
+    color=mix(color,vec3(.121,.094,.047),.46*max(0.,-line-.16));
+    color+=vec3(.22,.20,.14)*max(0.,pool+line-.23);
   }else if(kind==2) {
     vec3 n=texture(grainTex,pt*.154).rgb-.5;
     vec3 normal=normalize(cross(dFdx(world),dFdy(world)));
     float hill=1.-abs(normal.y);
     color*=1.+wax*.29+.18*n.x+.092*n.y+.10*n.z;
     color=mix(color,color*vec3(.96,.83,.76),hill*.49);
-    color+=vec3(.32,.22,.11)*hill*(texture(brushTex,pt*.096).r-.5);
+    color+=vec3(.32,.22,.11)*hill*(texture(brushTex,pt*.074).g-.52);
+    float stain=world.y+.33*n.y+.25*n.x;
+    color=mix(color,vec3(.18,.15,.074),.53*(1.-smoothstep(.04,1.2,stain)));
+    color+=vec3(.12,.092,.04)*(1.-smoothstep(.02,.13,abs(stain-.68)));
   }else if(kind==3) {
     color*=leaf.rgb*1.78;
   }else if(kind==4) {
@@ -146,22 +148,19 @@ void main(){
     color=mix(color*vec3(.78,.85,.87),vec3(1.,.986,.834),white*.91+.065);
   }else if(kind==5) {
     vec2 p=world.xz;
-    vec2 a=p*vec2(.022,.104);
-    vec3 r=texture(grainTex,a+vec2(time*.007,-time*.016)).rgb-.5;
-    vec3 g=texture(grainTex,a*.53+vec2(-time*.0077,-time*.008)).rgb-.5;
-    float wave=sin(p.y*8.4+g.r*11.+r.r*4.48+cos(p.x*1.17)*.54-time*2.4);
-    vec2 off=vec2(r.x+g.y*.25,r.y+g.x+.22*wave)*.038;
-    vec2 uvR=gl_FragCoord.xy/resolution;
+    vec2 a=p*vec2(.027,.067);
+    vec4 far=texture(brushTex,a*.54+vec2(.003,-.005)*time);
+    vec4 nearWave=texture(brushTex,a*1.51-vec2(.006,-.007)*time+.006*far.rr);
+    float wave=(far.b-.52)+.68*(nearWave.b-.52);
+    vec2 off=vec2(nearWave.r-.5,far.r-.5+wave)*vec2(.012,.021);
+    vec3 ray=world-lastEye;
+    vec2 uvR=.5+.5*vec2(dot(ray,lastRight),dot(ray,lastUp))/max(.001,dot(ray,lastForward));
     vec3 refl=texture(mirrorTex,clamp(uvR+off,vec2(.003),vec2(.997))).rgb;
-    float glint=smoothstep(.62,.99,wave)*smoothstep(.01,.31,r.x+g.x);
     float grazing=abs((world.y-eye.y)/max(.01,d));
-    color=mix(vec3(.228,.421,.338),vec3(.541,.621,.346),.5+g.x);
-    float strength=.64-.46*grazing;
-    if(world.y>0.)strength*=.47;
+    color=mix(vec3(.254,.352,.254),vec3(.524,.556,.335),far.r);
+    float strength=(.50-.33*grazing)*(world.y>0.?.54:1.);
     color=mix(color,refl,strength);
-    color+=vec3(.125,.123,.074)*(r.y+wave*.34+g.y);
-    color+=vec3(.48,.365,.173)*glint*(1.-smoothstep(27.,99.,d));
-    color+=vec3(.99,.74,.38)*max(0.,r.y-.27)*2.2;
+    color+=vec3(.317,.286,.147)*wave+vec3(.073,.066,.031)*(nearWave.r-.5);
   }else if(kind==7||kind==11) {
     float t=length(uv-.5)*2.;
     float edge=texture(grainTex,uv*.21+world.xz*.031+time*.011).r;
@@ -171,7 +170,7 @@ void main(){
     color*=.83+.19*n.r+.15*n.g;
     if(kind==10)color*=.86+.18*smoothstep(.12,.24,abs(fract(uv.x)-.5));
   }
-  if(pass==0 && d<157. && kind!=4 && kind!=7 && kind!=11){
+  if(pass==0 && d<157. && kind!=4 && kind!=7 && kind!=11 && kind!=5){
     float shade=(1.-shadow(world))*(1.-smoothstep(85.,157.,d));
     color*=mix(vec3(1.),vec3(.647,.728,.772),shade*(kind==1?.66:1.));
   }
@@ -179,7 +178,7 @@ void main(){
   float mist=smoothstep(22.,132.,d)*exp(-abs(world.y-16.+m*7.)*.072);
   float fog=1.-exp(-pow(d*.00416,2.24));
   fog=1.-(1.-fog)*(1.-mist*(.115+.41*m));
-  vec3 air=mix(vec3(.985,.807,.532),vec3(.76,.793,.638),smoothstep(0.,.59,(world.y-eye.y)/max(d,.2)));
+  vec3 air=mix(vec3(.85,.716,.458),vec3(.76,.724,.524),smoothstep(0.,.59,(world.y-eye.y)/max(d,.2)));
   color=mix(color,air,fog);
   frag=vec4(color,alpha);
 }`;
@@ -188,7 +187,7 @@ void main(){
 const silkShader=`#version 300 es
 precision highp float;
 in vec2 st;
-uniform sampler2D sceneTex,depthTex,grainTex;
+uniform sampler2D sceneTex,depthTex,grainTex,brushTex;
 uniform vec2 resolution;
 out vec4 frag;
 float depth(vec2 q){return max(1.e-5,1.0001-texture(depthTex,q).r);}
@@ -202,10 +201,10 @@ void main(){
   vec3 c=texture(sceneTex,u).rgb;
   float ink=smoothstep(.021,.24,edge)*(.49+.28*noise.g)*smoothstep(.00024,.0014,z);
   c=mix(c,c*vec3(.27,.32,.33)+vec3(.042,.029,.017),ink);
-  c+=vec3(.026,.015,-.006);
-  c=(c-.46)*1.073+.46;
-  float thread=sin(gl_FragCoord.x*2.74)*.012+sin(gl_FragCoord.y*2.58)*.011;
-  c+=vec3(noise.z*.053+noise.y*.025+noise.x*.036+thread*.79);
+  c*=vec3(.988,.971,.921);
+  c=(c-.46)*1.027+.46;
+  vec4 cloth=texelFetch(brushTex,ivec2(gl_FragCoord.xy)&ivec2(1023),0);
+  c+=vec3(noise.y*.022+(cloth.a-.5)*.153+(cloth.r-.5)*.043);
   c*=1.017-.23*dot(st-.5,st-.5);
   frag=vec4(c,1.);
 }`;

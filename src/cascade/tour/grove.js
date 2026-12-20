@@ -39,10 +39,17 @@ function pine(x,z,h,amber=false) {
 function grove3D() {
   for(const [p,r,tone] of tufts) {
     const color=blend(rgb(pick(['#123428','#313b1a','#264233','#28593b'])),tone,.28);
+    const tall=unit()<.18&&r>.38, a=unit()*tau;
+    const top=tall?add(p,[r*.31,1.5*r,r*.07]):p;
+    if(tall)pole(add(p,[0,-.09,0]),top,r*.068,'#35301d',r*.017,3);
     for(let j=-1;j<=1;j++){
-      sprite(solid,add(p,[j*r*.34,range(-.08,.15)*r,0]),r*range(.44,1.04),color,unit()*6,range(.41,.82));
+      const d=j*r*range(.29,.81);
+      const q=add(top,[d*cos(a),r*range(-.06,.47)-abs(d)*.35,d*sin(a)]);
+      sprite(solid,q,r*range(.38,.89),color,3,unit()*6,range(.49,.97));
     }
   }
+  // 改动山脊苔点不会挪动山脚的树和游船。
+  state=11130;
   // 贴着坡脚的小树与矮灌木，留出桥和转轮的视线。
   for(let i=0;i<290;i++){
     const x=range(-94,92),z=range(-26,28),y=height(x,z);

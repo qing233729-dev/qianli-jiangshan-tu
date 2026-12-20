@@ -105,11 +105,23 @@ def river(browser):
             p.locator('#btn-mood').click()
             moods.add(stats()['mood'])
         assert len(moods)==4
-        for btn in p.locator('.vista-chip').all():
+        vistas = p.locator('.vista-chip').all()
+        assert len(vistas) == 7 and p.locator('[data-vista=handscroll]').count() == 1
+        for btn in vistas:
             btn.click()
             p.wait_for_function('!__QLJS3D__.getStats().flying', timeout=9000)
             s=stats()
             assert s['pos'][1]>=s['surface']+1.5 and btn.evaluate("b=>b.matches('.active')")
+            if btn.get_attribute('data-vista') == 'handscroll':
+                assert abs(s['fov']-62) < .1
+                p.mouse.move(650,315)
+                p.mouse.down()
+                p.mouse.move(720,315,steps=6)
+                p.mouse.up()
+                p.wait_for_timeout(500)
+                after=stats()
+                assert abs(after['yaw']-s['yaw'])>.25 and after['pos']==s['pos']
+                assert abs(after['fov']-s['fov'])<.1, (s,after)
         p.locator('[data-mode=walk]').click()
         p.mouse.move(480,330)
         p.mouse.wheel(0,-2000)
@@ -153,7 +165,7 @@ def river(browser):
         p.locator('a[href="./scroll.html"]').click()
         ready(p)
         assert p.url.endswith(SCROLL)
-    print('PASS modes, radar, clearance, wheel, blur, 6 vistas, 4 moods, sound and screenshot',flush=True)
+    print('PASS modes, radar, clearance, wheel, blur, 7 vistas, free-look FOV, 4 moods, sound and screenshot',flush=True)
 
 
 def scroll(browser):
@@ -298,8 +310,33 @@ def failures(browser):
           flush=True)
 
 
+def comparison(browser):
+    with page(browser,'docs/compare.html','') as p:
+        for view in ('overview','walk','boat','long-bridge','falls','overview'):
+            p.locator(f'button[data-id="{view}"]').click()
+            p.wait_for_function("!document.querySelector('output').textContent")
+            # Compare a downsampled grid instead of serializing two full-size images.
+            delta = p.evaluate("""()=>{
+              const out=document.createElement('canvas');
+              out.width=64;out.height=36;
+              const ctx=out.getContext('2d',{willReadFrequently:true});
+              const [left,right]=['before','after'].map(id=>{
+                ctx.drawImage(document.getElementById(id),0,0,64,36);
+                return ctx.getImageData(0,0,64,36).data;
+              });
+              if(!left[3]||!right[3])return 0;
+              return left.reduce((sum,c,i)=>sum+Math.abs(c-right[i]),0)/left.length;
+            }""")
+            assert delta > 1, (view,delta)
+        p.locator('input').press('Home')
+        assert p.locator('#left').is_hidden()
+        p.locator('input').press('End')
+        assert p.locator('#right').is_hidden()
+    print('PASS five before/after views and slider endpoints',flush=True)
+
+
 if __name__=='__main__':
-    tests=(river,scroll,gestures,history,failures)
+    tests=(river,scroll,gestures,history,failures,comparison)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--channel',default='chrome')
     parser.add_argument('--only',choices=[t.__name__ for t in tests])

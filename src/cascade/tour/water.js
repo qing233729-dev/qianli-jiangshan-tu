@@ -61,6 +61,18 @@ function riverStones(){
     const x=-79-.11*max(z-3,0)+pick([-1,1])*(5.39+.19*max(z-10,0));
     stone(x,-.17,z,r,r*range(.51,1.33));
   }
+  // 浅滩石分组点缀，只取临水的低处，不覆盖行走路线。
+  const saved=state;
+  for(let i=0;i<640;i++){
+    const x=range(-105,98),z=range(16,42),y=height(x,z);
+    if(y<-.95||y>.6||abs(x)<16||roadDist(x,z)<3)continue;
+    const size=range(.45,1.2);
+    for(let j=0;j<3;j++){
+      const u=x+size*range(-.96,.96),v=z+size*range(-.74,.74),r=size*(1-.24*j);
+      stone(u,-.35,v,r,r*range(.75,1.25),.81);
+    }
+  }
+  state=saved;
 }
 function scenery(){
   state=1113;blocks.length=0;trunks.length=0;tufts.length=0;

@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const read = name => fs.readFileSync(new URL('../src/tour3d/'+name+'.js', import.meta.url), 'utf8');
 const context = vm.createContext({window:{}, console});
-for (const file of ['math','gl','terrain','navigation','architecture3d']) {
+for (const file of ['../scene-chunks','math','gl','terrain','navigation','architecture3d']) {
   vm.runInContext(read(file),context);
 }
 const {math,gl,terrain,navigation,arch3d} = context.window.QLJS3D;
@@ -61,9 +61,10 @@ function inspect(name,path,scale) {
       assert(y>=world.flyFloor(x,z),'tour at '+i);
       continue;
     }
-    // The same forward sample and hull dimensions as the rendered vessel.
-    const [ax,,az] = math.sampleSpline(path,t+.015,true);
-    const angle = Math.atan2(az-z,ax-x);
+    // Same centred tangent and hull dimensions as the rendered vessel.
+    const [ax,,az] = math.sampleSpline(path,(t+.997)%1,true);
+    const [bx,,bz] = math.sampleSpline(path,(t+.003)%1,true);
+    const angle = Math.atan2(bz-az,bx-ax);
     const c = scale*Math.cos(angle), s = scale*Math.sin(angle);
     for (const [u,v] of [[0,0],[3.7,0],[-3.5,0],[2.7,.83],[2.7,-.83],[-2.7,.83],[-2.7,-.83]]) {
       depth = Math.min(depth, -world.surface(x+u*c-v*s,z+u*s+v*c));

@@ -63,6 +63,8 @@ bundleApp({
   templateFile: 'template3d.html',
   cssFile: 'styles3d.css',
   jsOrder: [
+    '../scene-chunks.js',
+    '../brushwork.js',
     'math.js',
     'textures.js',
     'gl.js',

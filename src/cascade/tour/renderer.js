@@ -33,26 +33,30 @@ function renderer(gl,compact) {
     return t;
   }
   for(const [i,img] of paintTiles().entries()){
+    if (i===1) {
+      gl.activeTexture(gl.TEXTURE1);
+      makeBrushwork(gl);
+      continue;
+    }
     texture(i,gl.LINEAR,i===2?gl.CLAMP_TO_EDGE:gl.REPEAT);
     gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
     gl.generateMipmap(target);
     gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
   }
-  function buffer(data){
+  function buffer(data,which){
     const {verts,index}=data;
     const vao=gl.createVertexArray();gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);
-    const count=index.length;
+    const batch = which===0 ? SceneChunks.partition(verts,index,10,19) : {count:index.length};
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(index),gl.STATIC_DRAW);
     verts.length=index.length=0;
     [3,3,4].forEach((n,i)=>{
       gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,40,12*i);
     });
-    return ()=>{
-      gl.bindVertexArray(vao);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);
-    };
+    const mesh={vao,...batch,idxType:gl.UNSIGNED_INT};
+    return frustum=>SceneChunks.draw(gl,mesh,frustum);
   }
   const [mountains,water,spray]=scenery().map(buffer);
   function depthMap(compare){
@@ -96,11 +100,13 @@ function renderer(gl,compact) {
   shade.open(size,size);
   gl.useProgram(view.p);gl.uniform1i(view.pass,2);gl.uniform3fv(view.axle,wheel);mountains();
   gl.deleteTexture(dummy);bind(3,shade.depth);
+  let mirror;
   function draw(cam,time,quality){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     const scale=quality*min(devicePixelRatio,compact?1.68:1.5,sqrt((compact?1100000:2750000)/(w*h)));
     const width=max(2,Math.round(w*scale)),height=max(2,Math.round(h*scale));
     if(width!==canvas.width||height!==canvas.height){
+      mirror=null;
       canvas.width=width;canvas.height=height;
     }
     const {x,y,z,yaw,pitch,fov}=cam;
@@ -114,17 +120,32 @@ function renderer(gl,compact) {
       gl.uniform1f(p.time,time);gl.uniform1i(p.pass,pass);
     }
     function render(pass){
-      gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);
-      prepare(sky,pass);gl.drawArrays(gl.TRIANGLES,0,3);
       gl.enable(gl.DEPTH_TEST);
       prepare(view,pass);gl.uniform3f(view.eye,x,y,z);
-      gl.uniform2f(view.resolution,width,height);mountains();
+      mountains(SceneChunks.fromCamera([x,y,z],dir,side,vertical,k*h/w,k,pass===1));
       if(pass===0){
+        gl.uniform3fv(view.lastEye,mirror.eye);
+        gl.uniform3fv(view.lastRight,mirror.right);
+        gl.uniform3fv(view.lastUp,mirror.up);
+        gl.uniform3fv(view.lastForward,mirror.dir);
         water();
+      }
+      gl.bindVertexArray(null);
+      prepare(sky,pass);gl.drawArrays(gl.TRIANGLES,0,3);
+      if(pass===0){
+        gl.useProgram(view.p);
         gl.depthMask(false);gl.enable(gl.BLEND);spray();gl.disable(gl.BLEND);gl.depthMask(true);
       }
     }
-    bind(4,null);reflected.open(width>>1,height>>1);render(1);
+    // Water occupies a small fraction of most views. Reuse the mirror for
+    // nearby frames only, reprojecting every surface sample in its old lens.
+    const interval=quality<.78?.105:.034;
+    if(!mirror || time<mirror.time || time-mirror.time>=interval || abs(mirror.k-k)>.012 ||
+       abs(mirror.pitch-pitch)+abs(mirror.yaw-yaw)>.029 ||
+       hypot(x-mirror.eye[0],y-mirror.eye[1],z-mirror.eye[2])>.6){
+      mirror={time,k,eye:[x,y,z],dir,right:mul(side,k*h/w),up:mul(vertical,k),pitch,yaw};
+      bind(4,null);reflected.open(width>>1,height>>1);render(1);
+    }
     bind(4,reflected.color);scene.open(width,height);render(0);
     gl.bindFramebuffer(fb,null);gl.viewport(0,0,width,height);
     gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);

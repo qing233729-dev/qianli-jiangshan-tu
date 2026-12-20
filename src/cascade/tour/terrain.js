@@ -69,25 +69,30 @@ function terrain(){
 function mountain(x,z,h,rx,rz,name='blue',tilt=0,back=0,y=-2,detail=1) {
   const colors=pigments[name].map(rgb);
   const offset=range(0,48),a=range(0,tau),curl=range(-1,1);
-  const n=detail===2?58:detail?34:12, m=detail===2?48:detail?28:8;
+  const n=detail===2?46:detail?30:10, m=detail===2?38:detail?24:7;
   const steps=[0,.11,.27,.53,.78,1];
   solid.grid(n,m,(u,v,i,j)=>{
     const ang=u*tau,dx=cos(ang),dz=sin(ang);
     const rough=grain(dx*3+offset+v*2,dz*3+v*1.75);
     const ridge=.105*sin(5*ang+v*3+a)+.054*sin(9*ang-1.8*v)+.031*sin(17*ang+a+v*4);
-    const r=(pow(v,.62)*.71+pow(v,2.42)*.29)*(1+ridge+.145*rough+.033*grain(dx*9+offset,dz*9+v*6));
+    const tall=detail?smooth(12,36,h):0;
+    const shelf=Math.exp(-(((v-.28-.13*cos(a))/.111)**2));
+    const cap=(.74+.26*sin(a*8))*.32;
+    const r=(pow(v,.62-cap*tall)*.71+pow(v,2.42)*.29)*
+      (1+ridge+.15*rough+.036*grain(dx*9+offset,dz*9+v*6)+tall*shelf*(.16+.17*cos(ang+a)));
     const run=sin(v*PI);
-    const X=x+tilt*(1-v)+rx*(r*dx+.12*curl*run+.06*sin(9*v+a)*run);
+    const X=x+tilt*(1-v)+rx*(r*dx+.16*curl*run+.079*sin(9*v+a)*run);
     const Z=z+back*(1-v)+rz*(r*dz+.11*run*cos(a+v*4));
     const Y=y+h*(1-v+.045*run*grain(dx*2+v*5,dz*2+offset)+.011*run*grain(dx*7+v*22,dz*9));
     const f=clamp(v+.092*rough+.11*ridge-.054*sin(ang*4+a+v*6)+.082*dx-.048*run,0,.999);
     let layer=0;
     while(f>steps[layer+1])layer++;
     let color=blend(colors[layer],colors[layer+1],smooth(steps[layer],steps[layer+1],f));
-    const light=1.03-.185*dx+.057*dz+.065*rough+.145*sin(5*ang+v*3+a)+.092*sin(9*ang-1.8*v)+.065*sin(17*ang+a+v*4);
+    const light=.995-.138*dx+.05*dz+.073*rough+.097*sin(5*ang+v*3+a)+.062*sin(9*ang-1.8*v)+.034*sin(17*ang+a+v*4);
     color=mul(color,light+.04*grain(dx*13,dz*13+v*11));
-    if(detail&&v<.64&&i>0&&j>0&&(rough>.39||ridge>.079)&&grain(i*8,j*6)>.33)
-      tufts.push([[X,Y,Z],min(h*.019,.69)*(.75+.35*sin(i*7+j)),color]);
+    if(detail&&v<.71&&i>0&&j>0&&(rough>.43||ridge>.085||j<=2)&&
+       grain(dx*4+offset+v*7,dz*3+v*5)>(j<=2?.07:.23)&&grain(i*8,j*6)>-.12)
+      tufts.push([[X,Y,Z],min(h*.021,.73)*(.76+.37*sin(i*7+j)),color]);
     return solid.point([X,Y,Z],color,u*(detail===2?3:detail?2:1),v,1);
   });
 }

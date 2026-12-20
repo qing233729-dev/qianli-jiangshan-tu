@@ -7,6 +7,8 @@ const modules=['ink','cliffs','groves','village','horizon','west','east','gorge'
 const paint=modules.map(name=>'// ── '+name+'.js ──\n'+read(name+'.js')).join('\n\n');
 const trip=['tools','pigment','terrain','timber','grove','water','shaders','renderer','path','map','player'];
 const tour="function createTour($,exit,fallback){\n  'use strict';\n"+
+  read('../scene-chunks.js')+'\n'+
+  read('../brushwork.js')+'\n'+
   trip.map(name=>'// ── tour/'+name+'.js ──\n'+read('tour/'+name+'.js')).join('\n\n')+'\n}';
 const html = read('template.html')
   .replace('/* STYLE */',()=>read('style.css')+'\n'+read('tour/panel.css'))

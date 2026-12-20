@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>千里江山图 · 游览前后对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#151f1b;color:#e9d8b2;font:16px/1.6 "Noto Serif SC","SimSun",serif}
+main{max-width:1740px;width:94vw;margin:0 auto;padding:clamp(12px,3vh,32px) 0}
+header,nav,footer,h1{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,footer{justify-content:space-between}
+h1{font-size:clamp(19px,2vw,30px);letter-spacing:.11em;font-weight:500;margin:0}
+b{background:#9a402d;color:#ffebc7;padding:5px;line-height:1.1;font-size:13px;border-radius:3px}
+button,a{font:inherit;text-decoration:none;color:inherit;padding:5px 14px;border:1px solid #e9d8b24a;background:none;border-radius:4px;cursor:pointer}
+button[aria-pressed=true],button:hover,a:hover{background:#d9bd82;color:#172f24}
+section{margin:14px 0;position:relative;aspect-ratio:16/9;overflow:hidden;background:#28382c;border:1px solid #ab8f5a}
+canvas{width:100%;height:100%;position:absolute;inset:0}
+#before{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:ew-resize;touch-action:none}
+section:focus-within{outline:1px solid #fbefc3}
+i{position:absolute;left:var(--x);width:2px;height:100%;background:#ffe6a5;pointer-events:none;transform:translateX(-50%)}
+i:after{content:"◂  ▸";white-space:pre;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:7px;border-radius:18px;background:#f1dfb8;color:#2d4838;font:18px system-ui}
+span{position:absolute;top:10px;padding:3px 12px;background:#192015bc;border-radius:3px;font-size:14px;pointer-events:none}
+#left{left:10px}#right{right:10px}
+output{position:absolute;inset:0;display:grid;place-items:center;background:#15251cf5;text-align:center;pointer-events:none}
+output:empty{display:none}
+p{margin:0;font-size:14px;letter-spacing:.03em;color:#c3b491}
+iframe{position:fixed;top:0;left:0;opacity:0;pointer-events:none;z-index:-2}
+@media(max-width:900px){nav{font-size:14px}button,a{padding:4px 8px}span{font-size:12px;padding:1px 5px}p{font-size:13px}}
+</style></head>
+<body><main>
+<header><h1><b>青绿<br>山水</b>千里江山图 · 游览对照</h1>
+<nav><button data-id="overview" aria-pressed="true">长桥全景</button><button data-id="long-bridge">水亭近景</button><button data-id="walk">桥上漫步</button><button data-id="boat">江上泛舟</button><button data-id="falls">双瀑溪桥</button></nav></header>
+<section style="--x:50%"><canvas width="1600" height="900" id="after"></canvas><canvas width="1600" height="900" id="before"></canvas>
+<i></i><span id="left">优化前</span><span id="right">优化后</span>
+<input type="range" min="0" max="100" value="50" aria-label="优化前画面的占比">
+<output aria-live="polite" role="status">正在绘制两版山水…</output></section>
+<footer><p>拖动分界线，或用左右方向键比较。两版均由离线代码在同一机位、同一时刻绘制。<br>向左拉至尽头，可看优化后的完整画面。</p>
+<a href="https://qing233729-dev.github.io/qianli-jiangshan-tu/" target="_blank" rel="noopener">进入新版实时游览 ↗</a></footer>
+</main><script>
+// Two self-contained builds. Only the comparison page loads the reference version.
+const source=__PAGES__;
+const q=s=>document.querySelector(s);
+const bar=q('input'),statusLine=q('output');
+bar.oninput=()=>{
+  q('section').style.setProperty('--x',bar.value+'%');
+  q('#left').hidden=bar.value<12;
+  q('#right').hidden=bar.value>88;
+};
+// Both renderers get one frame at the same time. Moving the slider
+// reveals the existing canvas pixels without rendering the scenes again.
+const clock="Object.defineProperty(window,'devicePixelRatio',{value:1});performance.now=()=>100;{let seq=0,list=new Map;window.requestAnimationFrame=f=>{list.set(++seq,f);return seq};window.cancelAnimationFrame=i=>list.delete(i);window.step=t=>{const a=[...list.values()];list.clear();for(const f of a)f(t)}}";
+const live="https://qing233729-dev.github.io/qianli-jiangshan-tu/";
+const cache=new Map();
+let turn=0;
+async function paint(which,scene,serial){
+  const falls=scene==='falls';
+  const key=which+(falls?'falls':'river');
+  if(!cache.has(key)){
+    const frame=document.createElement('iframe');
+    frame.width=innerWidth<760?960:1600;
+    frame.height=frame.width*9/16;
+    frame.inert=true;frame.tabIndex=-1;frame.setAttribute('aria-hidden','true');
+    const loaded=new Promise(resolve=>frame.onload=resolve);
+    let html=source[which][falls?1:0].replace('<head>', '<head><script>'+clock+'<\/script>');
+    if(falls)html=html.replaceAll("location.hash==='#tour'","true");
+    frame.srcdoc=html;
+    document.body.appendChild(frame);
+    cache.set(key,(async()=>{
+      await loaded;
+      const w=frame.contentWindow;
+      if(falls){w.step(100);w.step(100)}
+      else{
+        for(let i=0;i<400&&!w.__QLJS3D__?.ready;i++)await new Promise(r=>setTimeout(r,50));
+        w.__QLJS3D__.setUiHidden(true,true);
+      }
+      return w;
+    })());
+  }
+  const w=await cache.get(key);
+  if(serial!==turn)return;
+  if(!falls){
+    const tour=w.__QLJS3D__;
+    if(scene==='boat'||scene==='walk')tour.setMode(scene);else tour.setVista(scene);
+  }
+  w.step(100);
+  const sourceCanvas=w.document.querySelector(falls?'#world':'#stage');
+  const gl=sourceCanvas.getContext('webgl2');
+  if(!gl||gl.isContextLost()||gl.getError()||sourceCanvas.width<400)throw Error('WebGL 2');
+  q('#'+which).getContext('2d').drawImage(sourceCanvas,0,0,1600,900);
+}
+async function select(button){
+  const serial=++turn,scene=button.dataset.id;
+  document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+  q('a').href=live+(scene==='falls'?'cascade.html#tour':scene==='boat'||scene==='walk'?'?mode='+scene:'?vista='+scene);
+  statusLine.textContent='正在绘制两版山水…';
+  try{
+    await Promise.all(['before','after'].map(which=>paint(which,scene,serial)));
+    if(serial===turn)statusLine.textContent='';
+  }catch(e){if(serial!==turn)return;console.error(e);statusLine.textContent='请用启用 WebGL 2 的 Chrome 或 Edge 打开此文件。'}
+}
+for(const b of document.querySelectorAll('button'))b.onclick=()=>select(b);
+select(q('button'));
+</script></body></html>

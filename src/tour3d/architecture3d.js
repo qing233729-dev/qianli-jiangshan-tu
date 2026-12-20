@@ -103,24 +103,33 @@
           b.addBeam([inner[0], inner[1] - 0.22, inner[2]], [e0[0], e0[1] - 0.12, e0[2]], 0.055, C.cedarDark, 4);
         }
       }
+      return grid;
     }
 
-    buildSlope(1);
-    buildSlope(-1);
-
-    // End hip triangles closing gables
-    for (const signX of [-1, 1]) {
-      const topP = xf(signX * rx, height, 0);
-      const eF = xf(signX * hx, lift * 1.68, hz);
-      const eB = xf(signX * hx, lift * 1.68, -hz);
-      const eM = xf(signX * hx, lift * 0.45, 0);
-      const triUv = { uvPts: [[uvBox[0] + 0.2, uvBox[1]], [uvBox[0], uvBox[3]], [uvBox[2], uvBox[3]]], flag: 1 };
-      if (signX > 0) {
-        b.addFlatTri(topP, eM, eF, tintCol, triUv);
-        b.addFlatTri(topP, eB, eM, tintCol, triUv);
-      } else {
-        b.addFlatTri(topP, eF, eM, tintCol, triUv);
-        b.addFlatTri(topP, eM, eB, tintCol, triUv);
+    // End hips share their edges with the curved eaves, including the last
+    // upturn. A straight triangle left visible sky through the old roof.
+    const front=buildSlope(1), rear=buildSlope(-1);
+    b.addFlatQuad(front[0][0],front[0][segX],rear[0][segX],rear[0][0],C.roofDark);
+    for(const end of [0,segX]){
+      const sign=end ? 1 : -1;
+      function at(j,t) {
+        const a=front[j][end],q=rear[j][end],w=j/segZ;
+        const p=a.map((v,i)=>v+(q[i]-v)*t);
+        p[1]-=(1-Math.pow(Math.abs(2*t-1),2.35))*Math.pow(w,1.85)*lift*1.48;
+        return p;
+      }
+      const n=6;
+      for(let j=0;j<segZ;j++){
+        for(let i=0;i<n;i++) {
+          const s=sign>0?1-i/n:i/n, t=s-sign/n;
+          const a=at(j,s),q=at(j,t),r=at(j+1,t),p=at(j+1,s);
+          const du=(uvBox[2]-uvBox[0])/n, dv=(uvBox[3]-uvBox[1])/segZ;
+          b.addFlatQuad(a,q,r,p,tintCol,{flag:1,uvRect:[uvBox[0]+du*i,uvBox[1]+dv*j,
+            uvBox[0]+du*(i+1),uvBox[1]+dv*(j+1)]});
+          if(j===segZ-1)b.addFlatQuad(p,r,[r[0],r[1]-.18,r[2]],[p[0],p[1]-.18,p[2]],C.roofDark);
+        }
+        if(sx>8)for(const face of [front,rear])
+          b.addBeam(face[j][end],face[j+1][end],.075,C.roofDark,4);
       }
     }
 
@@ -589,12 +598,33 @@
 
   function buildBoatMesh(gl, type = 'awning') {
     const b = createMeshBuilder();
-    b.addBox(0, 0.25, 0, 5.4, 0.56, 1.65, C.deckTint, 0, { uvRect: UV.WOOD, topUvRect: UV.WOOD, flag: 1 });
-    b.addBeam([2.5, 0.35, 0], [3.7, 1.05, 0], 0.36, C.cedarDark, 6);
-    b.addBeam([-2.5, 0.35, 0], [-3.5, 0.96, 0], 0.36, C.cedarDark, 6);
-    if (type === 'awning') {
-      b.addEllipsoid(0.15, 0.72, 0, 1.5, 1.08, 0.92, C.bamboo, 8, 5);
-      b.addEllipsoid(0.15, 0.86, 0, 0.28, 0.3, 0.28, C.lantern, 6, 4, 0, 2.0);
+    // A shallow crescent hull with slim gunwales, exposed ribs and a
+    // ribbed bamboo awning. The two open ends remain visible from the bank.
+    const station=(t,side,top)=>{
+      const w=.82*(1-.94*Math.pow(Math.abs(t),3));
+      return [3.58*t,.49*Math.pow(Math.abs(t),4)+(top?.53:-.12),side*w*(top?1:.64)];
+    };
+    for(let i=0;i<16;i++){
+      const u=i/8-1,v=u+.125;
+      const l=station(u,1,true),r=station(v,1,true),a=station(u,-1,true),c=station(v,-1,true);
+      b.addFlatQuad(l,r,c,a,C.deckTint,{uvRect:UV.WOOD,flag:1});
+      for(const side of [1,-1]){
+        const p=station(u,side,true),q=station(v,side,true);
+        b.addFlatQuad(p,q,station(v,side,false),station(u,side,false),C.cedar);
+        b.addBeam(p,q,.055,C.cedarDark,4);
+      }
+      if(i%2===1)b.addBeam(l,a,.038,C.cedarDark,4);
+    }
+    if(type==='awning'){
+      function hoop(x,j){
+        const a=j*Math.PI/10;
+        return [x,.5+Math.sin(a)*1.22,Math.cos(a)*.79];
+      }
+      for(let j=0;j<10;j++){
+        b.addFlatQuad(hoop(-1.27,j),hoop(-1.27,j+1),hoop(1.6,j+1),hoop(1.6,j),C.bamboo,
+          {uvRect:UV.THATCH,flag:1});
+        for(const x of [-1.27,-.42,.69,1.6]) b.addBeam(hoop(x,j),hoop(x,j+1),.033,C.cedarDark,4);
+      }
       // Refined Song bamboo-hatted boatman silhouette
       b.addTaperedCyl([-1.95, 0.48, 0], [-1.95, 1.58, 0], 0.24, 0.14, hexRGB('#ece2ca'), 7);
       b.addEllipsoid(-1.95, 1.72, 0, 0.13, 0.14, 0.13, hexRGB('#e2c79d'), 6, 4);

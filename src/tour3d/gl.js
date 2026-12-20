@@ -229,12 +229,14 @@
         const p1 = [cx + ca * hw, cy - hh, cz + sa * hw];
         const p2 = [cx + ca * hw + tx, cy + hh, cz + sa * hw + tz];
         const p3 = [cx - ca * hw + tx, cy + hh, cz - sa * hw + tz];
-        addFlatQuad(p0, p1, p2, p3, tint, { uvRect, sway: swayBot, swayTop, flag, doubleSided: true });
+        // Foliage uses absolute lighting and GL face culling is disabled.
+        addFlatQuad(p0, p1, p2, p3, tint, { uvRect, sway: swayBot, swayTop, flag });
       }
     }
 
     function upload(gl, record) {
       if (record) record(pos, idx);
+      const batch = idx.length>6000 ? SceneChunks.partition(pos,idx,3,24) : {count:idx.length};
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
       const bindAttr = (loc, data, size) => {
@@ -260,7 +262,7 @@
         gl.STATIC_DRAW
       );
       gl.bindVertexArray(null);
-      return { vao, count: idx.length, idxType, buffers: [b0, b1, b2, b3, b4, ebo] };
+      return { vao, ...batch, idxType, buffers: [b0, b1, b2, b3, b4, ebo] };
     }
 
     return {
@@ -279,10 +281,7 @@
     };
   }
 
-  function drawMesh(gl, mesh) {
-    gl.bindVertexArray(mesh.vao);
-    gl.drawElements(gl.TRIANGLES, mesh.count, mesh.idxType, 0);
-  }
+  const drawMesh = SceneChunks.draw;
 
   global.QLJS3D = global.QLJS3D || {};
   global.QLJS3D.gl = {
